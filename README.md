@@ -1,2 +1,3 @@
 # blue.ml
-Time series prediction, simplified
+Time series prediction, simplified.
+In progress.

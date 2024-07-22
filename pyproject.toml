@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "blue.ml"
+name = "blue_ml"
 version = "0.0.1"
 dependencies = [
     "numpy>=1.15.0",  # first version with numpy.quantile

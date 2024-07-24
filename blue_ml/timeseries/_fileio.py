@@ -189,23 +189,46 @@ class Timeseries:
         '''
         raise NotImplementedError('Not implemented yet')
 
+    def split(self, locations=[70,90] , incl_start=True, incl_end=True):
+        '''
+        Split data into subsets, e.g. train, val and test
+        '''
+        def _split_idx(ds,i):
+            if isinstance(i, int) | isinstance(i, float):
+                
+                return ds.time[int(i*len(ds.time))].values
+            else:
+                return ds.time.sel(time=i,method='nearest').values
 
-    def train_test_split(self, split_threshold = [70, 20, 10]):
-        # Define split threshold(s)
-        if not np.isclose(np.sum(split_threshold), 100):
-            raise ValueError('Split threshold must sum to 100')
+        if not hasattr(locations, '__len__'):
+            locations = np.array([locations])
 
-        # Pct to index
-        split_threshold_i = split_threshold[0]/100, split_threshold[1]/100 + split_threshold[0]/100
+        splits = []
 
+        if incl_start:
+            idx = _split_idx(self._data_arrays_xy_,locations[0])
+            splits.append(
+                self.sel(time=slice(None, idx)).isel(time=slice(None,-1))
+                )
+            first=1
+        for i in range(len(locations)-1):
+            idx1 = _split_idx(self._data_arrays_xy_,locations[i])
+            idx2 = _split_idx(self._data_arrays_xy_,locations[i+1])
+            splits.append(
+                self.sel(time=slice(idx1,idx2)).isel(time=slice(None,-1))
+                )
 
-        # Split data
-        time_ax = self._data_arrays_xy_.time
-        ds_XY_train = self._data_arrays_xy_.sel(time=slice(time_ax[0],time_ax[int(split_threshold_i[0]*len(time_ax))]))
-        ds_XY_val = self._data_arrays_xy_.sel(time=slice(time_ax[int(split_threshold_i[0]*len(time_ax))],time_ax[int(split_threshold_i[1]*len(time_ax))]))
-        ds_XY_test = self._data_arrays_xy_.sel(time=slice(time_ax[int(split_threshold_i[1]*len(time_ax))],time_ax[len(time_ax)-1]))
+        if incl_end:
+            idx = _split_idx(self._data_arrays_xy_,locations[-1])
+            splits.append(
+                self.sel(time=slice(idx,None))
+                ) # the isel is to skip 1 timestep
 
-        return Timeseries(ds_XY_train), Timeseries(ds_XY_val), Timeseries(ds_XY_test)
+        return splits
+
+    def train_test_split(self, split_threshold = [0.7,0.9]):
+        # Legacy
+        return self.split(locations=split_threshold)
 
     def to_dataframe(self):
         return pd.concat([

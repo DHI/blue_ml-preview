@@ -1,75 +1,243 @@
 import tensorflow as tf
+import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 from ._windowgenerator import WindowGenerator
+from ..timeseries import Timeseries
 
 class ModelSetup:
-    def __init__(self, ts_object):
-        self.ts_object = ts_object
-    def setup_model(self, model, input_width=1,label_width=1,shift=0, loss=tf.keras.losses.MeanSquaredError(),optimizer='rmsprop', metrics=None):
+    '''
+    Class for handling the model setup and window functions.
+    
+    '''
+
+    def  __init__(self, model, loss, optimizer,timesteps_input=1,window=None,metrics=None,callbacks=None,):
         self.model = model
-        #self.model.build(input_shape=(None, self.ts_object.n_features))
+        
+        self.loss = loss
+        self.optimizer = optimizer
+        self.metrics = metrics
+        self.callbacks = callbacks
+
+        # Window function
+        if window is None:
+            self.window = WindowGenerator(timesteps_input=timesteps_input, timesteps_output=1, shift=0)
+        else:
+            self.window = window
+
         self.model.compile(loss=loss, optimizer=optimizer, metrics=metrics)
 
-        # split train, val, test
-        self.ds_XY_train, self.ds_XY_val, self.ds_XY_test = self.ts_object.train_test_split()
-
-        # Setup window
-        w = WindowGenerator(input_width=input_width, label_width=label_width, shift=shift, train_df=self.ds_XY_train, val_df=self.ds_XY_val, test_df=self.ds_XY_test)
-        self.window = w
-
-    def fit(self, epochs=10, **kwargs):
-        self.model.fit(self.window.train, epochs=epochs,
-                validation_data=self.window.val, **kwargs)
-
-    def evaluate(self):
-        val_performance = self.model.evaluate(self.window.val, verbose=0, return_dict=True)
-        performance = self.model.evaluate(self.window.test, verbose=0, return_dict=True)
-        return val_performance, performance
-
-    def predict(self, data=None):
-
-        if data is None:
-            data = self.window.test_df.features
-
-        if isinstance(data, pd.DataFrame):
-            nd_data = data.values
-            time_ax = data.index
-
-        # Getcolumn labels from ts_object
-        column_labels = list(self.window.test_df.labels.columns)
-
-        # Apply prediction
-        nd_pred = self.model.predict(nd_data)
-        # To dataframe
-        df_pred = pd.DataFrame(nd_pred, index=time_ax, columns = column_labels)
-
-        return df_pred
-
     @property
+    def name(self):
+        return self.model.name
+
+    def compile(self):
+        self.model.compile(loss=self.loss, optimizer=self.optimizer, metrics=self.metrics)
+
     def summary(self):
-        return self.model.summary()
+        if self.model.built:
+            self.model.summary()
+        else:
+            print(f'Model: {self.model}')
+        self.window.summary()
+        print(f'Loss: {self.loss}')
+        print(f'Metrics: {self.metrics}')
+        print(f'Optimizer: {self.optimizer}')
+        print(f'Callbacks: {self.callbacks}')
+
+    @staticmethod
+    def from_preset( preset):
+        model = ModelSetup(
+            model = preset['model'],
+            window = preset['window'],
+            loss = preset['loss'],
+            optimizer = preset['optimizer'],
+            metrics = preset['metrics'],
+            callbacks = preset['callbacks'],
+        )
+        return model
+
+    def fit(self, ts_train, ts_validate=None, batch_size=32, epochs=20, **kwargs):
+
+        # Data handling
+        if isinstance(ts_train, Timeseries):
+            self.ts_train = ts_train
+            self.feature_names = ts_train.features.columns.values
+            self.label_names = ts_train.labels.columns.values
+            self.n_labels = len(self.label_names)
+            self.n_features = len(self.feature_names)
+
+            nd_train_features = ts_train.features.values
+            nd_train_labels = ts_train.labels.values
+
+        else:
+            # TODO: Add support for other data types
+            raise NotImplementedError('Only Timeseries objects are supported')
+
+        tf_train = self.window(nd_train_features, nd_train_labels, batch_size=batch_size)
+        tf_validate = None
+        if ts_validate is not None:
+            self.ts_validate = ts_validate
+            # Currently no way of handling earlystop monitor if validation is not specified
+            tf_validate = self.window(ts_validate.features.values, ts_validate.labels.values,batch_size=batch_size)
+
+        self.history = self.model.fit(tf_train, epochs=epochs,
+                validation_data=tf_validate,callbacks=self.callbacks, **kwargs)
+
+        return self.history
+
+    def predict(self, ts, as_dataframe=True):
+        if  isinstance(ts, Timeseries):
+            time_ax = ts.time
+            ts = ts.features.values
+        elif isinstance(ts, pd.DataFrame):
+            time_ax = ts.index
+            ts = ts.values
+        elif isinstance(ts, np.ndarray):
+            time_ax = None
+
+        # Create windowed dataset
+        ts_window = self.window.make_dataset(ts, shuffle=False)
+
+        # Predict
+        nd_pred= self.model.predict(ts_window) # (batch size, sequence length, labels
+
+        # reshape
+        nd_pred = nd_pred.reshape(-1,self.n_labels)
+    
+        
+        if as_dataframe:
+
+            # To Dataframe
+            ## Column names
+            column_labels = list(self.label_names)
+            ## Time ax window adjustment
+            time_ax = time_ax[self.window.total_window_size-1:] # TODO: This may not work if there is a shift
+            ## Df
+            nd_pred = pd.DataFrame(nd_pred,index=time_ax,columns=column_labels) 
+
+        return nd_pred
+
+    def plot_history(self):
+        history = self.history
+        hist = pd.DataFrame(self.history.history,index=pd.Index(self.history.epoch,name='epoch'))
+
+        plt.figure()
+        plt.plot(hist.index, hist['loss'],label='Train')
+        plt.plot(hist.index, hist['val_loss'],label='Validation')
+        plt.legend()
+        plt.xlabel('Epoch')
+        plt.ylabel('Loss') 
+        plt.xlim(0,)
+        plt.ylim(0,)
+
+    def evaluate(self, ts_test=None):
+        dict_score = {}
+        dict_score['Validation'] = self.model.evaluate(
+            self.window(
+                self.ts_validate.features.values,
+                self.ts_validate.labels.values),
+            verbose=0, return_dict=True)
+
+        if ts_test is not None:
+            dict_score['Test'] = self.model.evaluate(
+                self.window(
+                    ts_test.features.values,
+                    ts_test.labels.values),
+                verbose=0, return_dict=True)
+
+        return dict_score
 
 class ModelPresets:
+    '''Preset models for the timeseries prediction
+    '''
     @staticmethod
-    def Linear():
+    def linear():
+        # The model
         seq_model = tf.keras.Sequential([
             tf.keras.layers.Dense(units=1)
-        ])
+        ],name = "Linear")
 
-        return seq_model
-    
+        # The window
+        w = WindowGenerator(timesteps_input=1, timesteps_output=1, shift=0)
+
+        # Model dictionary
+        model = dict(model = seq_model,window = w)
+
+        # Add the generic settings
+        model.update(ModelPresets.generic_settings())
+       
+        return model
+
     @staticmethod
-    def Dense():
+    def dense():
+        # The model
         seq_model = tf.keras.Sequential([
             tf.keras.layers.Dense(units=64, activation='relu'),
             tf.keras.layers.Dense(units=64, activation='relu'),
             tf.keras.layers.Dense(units=1)
-        ])
-        return seq_model
-    
+        ],name = "Dense")
+
+        # The window
+        w = WindowGenerator(timesteps_input=1, timesteps_output=1, shift=0)
+
+        # Model dictionary
+        model = dict(model = seq_model,window = w)
+
+        # Add the generic settings
+        model.update(ModelPresets.generic_settings())
+        
+        return model
+
+
     @staticmethod
-    def MultiStepDense():
+    def lstm(timesteps_input):
         seq_model = tf.keras.Sequential([
+            tf.keras.layers.LSTM(64, return_sequences=True),
+            tf.keras.layers.LSTM(64, return_sequences=False),
+            tf.keras.layers.Dense(units=1)
+        ],name = "LSTM")
+        
+
+        # The window
+        w = WindowGenerator(timesteps_input=timesteps_input, timesteps_output=1, shift=0)
+
+        # Model dictionary
+        model = dict(model = seq_model,window = w)
+
+        # Add the generic settings
+        model.update(ModelPresets.generic_settings())
+        
+        return model
+
+
+    @staticmethod
+    def conv(timesteps_input):
+        seq_model = tf.keras.Sequential([
+            tf.keras.layers.Conv1D(filters=32,
+                                kernel_size=(timesteps_input,),
+                                activation='relu'),
+            tf.keras.layers.Dense(units=32, activation='relu'),
+            tf.keras.layers.Dense(units=1),
+        ],name='ColvoluitonalNN')
+        
+
+        # The window
+        w = WindowGenerator(timesteps_input=timesteps_input, timesteps_output=1, shift=0)
+
+        # Model dictionary
+        model = dict(model = seq_model,window = w)
+
+        # Add the generic settings
+        model.update(ModelPresets.generic_settings())
+        
+        return model
+
+    @staticmethod
+    def multistepdense(timesteps_input):
+        # The model
+        seq_model = tf.keras.Sequential([
+            
             # Shape: (time, features) => (time*features)
             tf.keras.layers.Flatten(),
             tf.keras.layers.Dense(units=32, activation='relu'),
@@ -78,13 +246,41 @@ class ModelPresets:
             # Add back the time dimension.
             # Shape: (outputs) => (1, outputs)
             tf.keras.layers.Reshape([1, -1]),
-        ])
-        return seq_model
-    
+        ],name = "MultiStepDense")
+        
+        # The window
+        w = WindowGenerator(timesteps_input=timesteps_input, timesteps_output=1, shift=0)
+
+        # Model dictionary
+        model = dict(model = seq_model,window = w)
+
+        # Add the generic settings
+        model.update(ModelPresets.generic_settings())
+        
+        return model
+
     @staticmethod
-    def LSTM():
-        seq_model = tf.keras.Sequential([
-            tf.keras.layers.LSTM(32, return_sequences=True),
-            tf.keras.layers.Dense(units=1)
-        ])
-        return seq_model
+    def generic_settings():
+        # Loss
+        loss=[tf.keras.losses.MeanSquaredError(),tf.keras.losses.MeanAbsoluteError()]
+        
+
+        # Optimizer
+        optimizer=tf.keras.optimizers.Adam()
+        
+        # Metrics
+        metrics = tf.keras.metrics.MeanAbsoluteError()
+
+        # Early stopping
+        early_stopping = tf.keras.callbacks.EarlyStopping(monitor='val_loss',
+                                                    patience=2,
+                                                    mode='min')
+
+        callbacks = [early_stopping]
+
+        return {
+            'loss':loss,
+            'optimizer':optimizer,
+            'metrics':metrics,
+            'callbacks':callbacks,
+        }

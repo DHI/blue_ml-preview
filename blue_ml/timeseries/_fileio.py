@@ -1,4 +1,5 @@
 import xarray as xr
+import enum
 import pandas as pd
 import numpy as np
 import mikeio
@@ -6,6 +7,11 @@ import matplotlib.pyplot as plt
 import os
 import platform
 import datetime
+from typing import (
+    Iterable
+
+)
+
 
 from ._featuretransform import FeatureEngineering
 
@@ -51,6 +57,8 @@ def _as_xarray(ds):
     else:
         raise ValueError('Input must be a xarray Dataset, DataArray or list of DataArrays')
 
+
+
 def _sel_xr_data(ds, feature_name):
     if not isinstance(ds, xr.Dataset):
         raise ValueError('Input must be a xarray Dataset')
@@ -76,44 +84,80 @@ class Timeseries:
     _data_arrays_xy_ = xr.Dataset()
 
 
-    def __init__(self, data=None):
-        if data is not None:
-            if isinstance(data, xr.Dataset):
-                self._data_arrays_xy_ = data
+    def __init__(self,data=None,*, features=None, labels=None):
+        '''
+        data = data array
+            array of features and labels
+        features = data array
+            array of features
+        labels = data array 
+            array of labels
+        '''
+
+
+        if features is not None:
+            self.add_feature(features)
+
+        if labels is not None:
+            self.add_label(labels)
 
 
     def __repr__(self):
         # Date time info
+        
         str_features = 'no features'
-        if 'n_features' in self._data_arrays_xy_:
-            lst_features = self._data_arrays_xy_.n_features.values
-            feature_str = '\n'.join([f'   {s}' for s in  lst_features])
+        str_features_h = 'features: 0'
+        if 'features' in self._data_arrays_xy_:
+            lst_features = self._data_arrays_xy_.features.values
+            feature_str = '\n'.join([f'   [{i}] {s}' for i,s in  enumerate(lst_features)])
             str_features = f'X = features ({len(lst_features)}):\n{feature_str}'
+            str_features_h = f'features: {len(lst_features)}'
 
         str_labels = 'no labels'
-        if 'n_labels' in self._data_arrays_xy_:
-            lst_labels = self._data_arrays_xy_.n_labels.values
-            labels_str = '\n'.join([f'   {s}' for s in  lst_labels])
+        str_labels_h = 'labels: 0'
+        if 'labels' in self._data_arrays_xy_:
+            lst_labels = self._data_arrays_xy_.labels.values
+            labels_str = '\n'.join([f'   [{i}] {s}' for i,s in enumerate(lst_labels)])
             str_labels = f'Y = labels ({len(lst_labels)}):\n{labels_str}'
+            str_labels_h = f'labels: {len(lst_labels)}'
         
         str_time = 'no time index'
+        str_time_h = 'time: 0'
         if 'time' in self._data_arrays_xy_:
             lst_time = pd.to_datetime(self._data_arrays_xy_.time.values)
             date_str = f'   {lst_time[0]:%Y-%m-%d %H:%M:%S} - {lst_time[-1]:%Y-%m-%d %H:%M:%S}'
             str_time = f'time ({len(lst_time)}):\n{date_str}'
+            str_time_h = f'time: {len(lst_time)}'
+
+        str_header = ' '.join([str_features_h,str_labels_h,str_time_h])
+        str_header = f'Timeseries data ({str_header})'
         
-        repr_str = '\n'.join([str_time, str_features, str_labels])
+        repr_str = '\n'.join([str_header,str_time, str_features, str_labels])
 
         return repr_str
+
+    @staticmethod
+    def _from_xarray(ds):
+        '''Hidden construction method'''
+        ts = Timeseries()
+        ts._data_arrays_xy_ = ds
+        return ts
+
+    def __getitem__(self, idx):
+        def _class_name(self):
+            return [k for k,v in globals().items() if v is self][0]
+        cn = _class_name(self)
+        raise ValueError(f'Access using {cn}.labels[index] or {cn}.features[index]')
+        return self.itemArray[idx]
 
     # Dunder methods =================================================
     def isel(self, **kwargs):
         selection = self._data_arrays_xy_.isel(**kwargs)
-        return Timeseries(selection)
+        return self.__class__._from_xarray(selection)
 
     def sel(self, **kwargs):
         selection = self._data_arrays_xy_.sel(**kwargs)
-        return Timeseries(selection)
+        return self.__class__._from_xarray(selection)
 
     # Class methods =================================================
     def add_feature(self, ds, feature_name=None, transforms=None, args=None, prefix=None,suffix=None):
@@ -130,7 +174,7 @@ class Timeseries:
         # Rename variables
         ds_sel = _raname_vars(ds_sel, prefix=prefix,suffix=suffix)
 
-        ds_sel_x  = ds_sel.to_dataarray(dim='n_features',name='X')
+        ds_sel_x  = ds_sel.to_dataarray(dim='features',name='X').transpose('time', 'features')
 
         # Save
         self._data_arrays_xy_ = self._data_arrays_xy_.merge(ds_sel_x)
@@ -146,7 +190,7 @@ class Timeseries:
         # Apply rename
         ds_sel = _raname_vars(ds_sel, prefix=prefix,suffix=suffix)
 
-        ds_sel_y  = ds_sel.to_dataarray(dim='n_labels',name='Y')
+        ds_sel_y  = ds_sel.to_dataarray(dim='labels',name='Y').transpose('time', 'labels')
 
         # Save
         self._data_arrays_xy_ = self._data_arrays_xy_.merge(ds_sel_y)
@@ -174,7 +218,7 @@ class Timeseries:
                         f'{label}_sin': (['time'], time_sin)},
                         coords={'time': timeax})
         
-        ds_sel_x  = ds.to_dataarray(dim='n_features',name='X')
+        ds_sel_x  = ds.to_dataarray(dim='features',name='X')
 
         # Save
         self._data_arrays_xy_ = self._data_arrays_xy_.merge(ds_sel_x)
@@ -239,41 +283,232 @@ class Timeseries:
     def to_xarray(self):
         return self._data_arrays_xy_
 
+
+    # Remove
+    @property
+    def _features_(self):
+        return self._data_arrays_xy_.X.to_dataframe().unstack(0)['X']
+
     @property
     def features(self):
-        return self._data_arrays_xy_.X.to_dataframe().unstack(0)['X']
+        if self.n_features > 0:
+            return TimeseriesFeatures(self._data_arrays_xy_['X'].to_dataset(dim='features'))
+        else:
+            return TimeseriesFeatures(None)
     
     @property
     def n_features(self):
-        return len(self._data_arrays_xy_.X)
+        if 'X' in self._data_arrays_xy_:
+            return len(self._data_arrays_xy_.X)
+        else:
+            return 0
     
+    # Remove
     @property
-    def labels(self):
+    def _labels_(self):
         return self._data_arrays_xy_.Y.to_dataframe().unstack(0)['Y']
     
     @property
+    def labels(self):
+        if self.n_labels > 0:
+            return TimeseriesLabels(self._data_arrays_xy_['Y'].to_dataset(dim='labels'))
+        else:
+            return TimeseriesLabels(None)
+    
+
+    @property
     def n_labels(self):
-        return len(self._data_arrays_xy_.Y)
+        if 'Y' in self._data_arrays_xy_:
+            return len(self._data_arrays_xy_.Y)
+        else:
+            return 0
     
     @property
     def time(self):
         return self._data_arrays_xy_.time.values
     
     
+
     @property
-    def train(self):
-        return self._data_arrays_xy_.sel(time=slice(self._data_arrays_xy_.time[0],self._data_arrays_xy_.time[int(split_threshold_i[0]*len(self._data_arrays_xy_.time))]))
-    
-    @property
-    def val(self):
-        return self._data_arrays_xy_.sel(time=slice(self._data_arrays_xy_.time[int(split_threshold_i[0]*len(self._data_arrays_xy_.time))],self._data_arrays_xy_.time[int(split_threshold_i[1]*len(self._data_arrays_xy_.time))]))
-    
-    @property
-    def test(self):
-        return self._data_arrays_xy_.sel(time=slice(self._data_arrays_xy_.time[int(split_threshold_i[1]*len(self._data_arrays_xy_.time))],self._data_arrays_xy_.time[len(self._data_arrays_xy_.time)-1]))
+    def values(self):
+        return {
+            'features': self.features.names,
+            'labels': self.labels.names
+        }
 
 
     @property
-    def ds(self):
-        return self._data_arrays_xy_
+    def values(self):
+        return {
+            'features': self.features.values,
+            'labels': self.labels.values
+        }
+
+
+
+class _TimeseriesSubset(Timeseries):
+    '''Hidden class for subset of timeseries data (olabels or features)  
+    '''
+
+
+    def __init__(self, features=None,labels=None,_id_xy=None, _id_ds=None, _Class=None):
+        super().__init__(features=features, labels=labels)
+        self._id_xy = _id_xy
+        self._id_ds = _id_ds
+        self._Class = _Class
+
+
+    def __getitem__(self, key):
+        
+        key = self._key_to_str(key)
+
+        if isinstance(key, str):
+            if key in self.names:
+                ds_ =  self.to_dataset()
+                ds_sel = ds_[key]
+                return self._Class(ds_sel)
+            else:
+                item_names = ",".join(self.names)
+                raise KeyError(f"No item named: {key}. Valid items: {item_names}")
+
+        if isinstance(key, Iterable):
+            raise NotImplementedError(f"Multi-indexed selection is not (yet) supported")
+
+        raise TypeError(f"indexing with a {type(key)} is not (yet) supported")
+
+        return self._Class(self.to_xarray()[key])
+
+
+    def _key_to_str(self, key):
+        '''Supporting function for __getitem__ to convert key to string
+        '''
+        if isinstance(key, str):
+            return key
+        if isinstance(key, int):
+            return list(self.names)[key]
+
+        raise TypeError(f"indexing with type {type(key)} is not supported")
+
+    def to_xarray(self, as_dataset=True):
+        if as_dataset:
+            return self.to_dataset()
+        else:
+            return self.to_dataarray()
+
+    def to_dataset(self):
+        return self.to_dataarray().to_dataset(dim=self._id_ds)
+
+    def to_dataarray(self):
+        return self._data_arrays_xy_[self._id_xy].transpose('time', self._id_ds)
+
+    def to_dataframe(self):
+        return self.to_dataset().to_dataframe()
+
+    @property
+    def values(self):
+        return self.to_dataarray().values
+
+    @property
+    def names(self):
+        return list(self._data_arrays_xy_[self._id_ds].values)
     
+class TimeseriesFeatures(_TimeseriesSubset):
+    def __init__(self, features=None):
+        super().__init__(features=features, _id_xy='X', _id_ds='features', _Class=TimeseriesFeatures)
+
+
+    def __repr__(self):
+        # Date time info
+        
+        str_features = 'no features'
+        str_features_h = 'features: 0'
+        if 'features' in self._data_arrays_xy_:
+            lst_features = self._data_arrays_xy_.features.values
+            feature_str = '\n'.join([f'   [{i}] {s}' for i,s in  enumerate(lst_features)])
+            str_features = f'X = features ({len(lst_features)}):\n{feature_str}'
+            str_features_h = f'features: {len(lst_features)}'
+
+        
+        str_time = 'no time index'
+        str_time_h = 'time: 0'
+        if 'time' in self._data_arrays_xy_:
+            lst_time = pd.to_datetime(self._data_arrays_xy_.time.values)
+            date_str = f'   {lst_time[0]:%Y-%m-%d %H:%M:%S} - {lst_time[-1]:%Y-%m-%d %H:%M:%S}'
+            str_time = f'time ({len(lst_time)}):\n{date_str}'
+            str_time_h = f'time: {len(lst_time)}'
+
+        str_header = ' '.join([str_features_h,str_time_h])
+        str_header = f'Timeseries Features data ({str_header})'
+        
+        repr_str = '\n'.join([str_header,str_time, str_features])
+
+        return repr_str
+
+
+    @staticmethod
+    def _from_xarray(ds):
+        '''Hidden construction method'''
+        ts = TimeseriesFeatures()
+        ts._data_arrays_xy_ = ds
+        return ts
+
+
+
+class TimeseriesLabels(_TimeseriesSubset):
+    def __init__(self, labels=None):
+        super().__init__(labels=labels, _id_xy='Y', _id_ds='labels', _Class=TimeseriesLabels)
+
+    def __repr__(self):
+        # Date time info
+
+        str_labels = 'no labels'
+        str_labels_h = 'labels: 0'
+        if 'labels' in self._data_arrays_xy_:
+            lst_labels = self._data_arrays_xy_.labels.values
+            labels_str = '\n'.join([f'   [{i}] {s}' for i,s in enumerate(lst_labels)])
+            str_labels = f'Y = labels ({len(lst_labels)}):\n{labels_str}'
+            str_labels_h = f'labels: {len(lst_labels)}'
+        
+        str_time = 'no time index'
+        str_time_h = 'time: 0'
+        if 'time' in self._data_arrays_xy_:
+            lst_time = pd.to_datetime(self._data_arrays_xy_.time.values)
+            date_str = f'   {lst_time[0]:%Y-%m-%d %H:%M:%S} - {lst_time[-1]:%Y-%m-%d %H:%M:%S}'
+            str_time = f'time ({len(lst_time)}):\n{date_str}'
+            str_time_h = f'time: {len(lst_time)}'
+
+        str_header = ' '.join([str_labels_h,str_time_h])
+        str_header = f'Timeseries Labels data ({str_header})'
+        
+        repr_str = '\n'.join([str_header,str_time,  str_labels])
+
+        return repr_str
+
+    @staticmethod
+    def _from_xarray(ds):
+        '''Hidden construction method'''
+        ts = TimeseriesLabels()
+        ts._data_arrays_xy_ = ds
+        return ts
+
+class ItemType(enum.Enum):
+    Undefined = 0,
+    SigWaveHeight = 1,
+    WavePeriod = 2,
+    PeakWavePeriod = 3,
+    DirectionalDistribution = 4,
+    WaveDirection = 5,
+    WindSpeed = 6,
+    WindDirection = 7,
+    CurrentSpeed = 8,
+    CurrentDirection = 9,
+    WaterLevel= 10,
+    VectorX = 11,
+    VectorY = 12,
+   
+
+class TimeseriesItem():
+    def __init__(self, data=None, time=None, name=None):
+        self.data = data
+        self.time = time
+        self.name = name

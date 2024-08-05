@@ -62,8 +62,8 @@ class ModelSetup:
         # Data handling
         if isinstance(ts_train, Timeseries):
             self.ts_train = ts_train
-            self.feature_names = ts_train.features.columns.values
-            self.label_names = ts_train.labels.columns.values
+            self.feature_names = ts_train.features.names
+            self.label_names = ts_train.labels.names
             self.n_labels = len(self.label_names)
             self.n_features = len(self.feature_names)
 

@@ -1,0 +1,30 @@
+from enum import Enum
+
+
+class ModelScope(Enum):
+    Waves = 1
+    Ocean = 2
+    Atmosphere = 3
+
+
+class Magnitude(Enum):
+    SignWaveHeight = 1
+    WaveDirection = 2
+    WavePeriod = 3
+    WindSpeed = 4
+    CurrentSpeed = 5
+    WaterLevel = 6
+    AirPressure = 7
+    DirectionalStdDev = 8
+
+
+class WaveSource(Enum):
+    WindSea = 1
+    Swell = 2
+    Combined = 3
+
+
+class WaveFeature(Enum):
+    Mean = 1
+    Peak = 2
+    ZeroCrossing = 3

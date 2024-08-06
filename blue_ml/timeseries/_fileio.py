@@ -54,6 +54,10 @@ def _as_xarray(ds):
         return ds.to_dataset()
     elif isinstance(ds, pd.DataFrame):
         return ds.to_xarray()
+    elif isinstance(ds, mikeio.Dataset):
+        return ds.to_xarray()
+    elif isinstance(ds, mikeio.DataArray):
+        return ds.to_xarray().to_dataset()
     else:
         raise ValueError('Input must be a xarray Dataset, DataArray or list of DataArrays')
 
@@ -75,6 +79,57 @@ def _sel_xr_data(ds, feature_name):
         return ds[feature_name]
     else: # Single feature
         raise ValueError('Feature name must be a string or list of strings')
+
+
+class _Attributes():
+    _item_type = 'N/A'
+    _location_name = 'N/A'
+
+
+    def __init__(self):
+        pass
+
+    def __getitem__(self, key):
+        if key == 'item_type':
+            return self._item_type
+        elif key == 'location_name':
+            return self._location_name
+        elif key in self.__dict__.keys():
+            return self.__dict__[key]
+        else:
+            raise KeyError(f'{key} not found in attributes')
+
+
+    def add(self, key, value):
+        self.__setattr__(key, value)
+
+    # Item tpye
+    def set_item_type(self, item_type):
+        self._item_type = item_type
+    
+    
+    @property
+    def item_type(self):
+        return self._item_type
+
+    
+    # Location name
+    def set_location_name(self, location_name):
+        self._location_name = location_name
+    @property
+    def location_name(self):
+        return self._location_name
+
+    def __repr__(self):
+        # Attributes
+        str_attr_header = 'Attributes:'
+        # item type
+        str_item_type = f'   item_type: {self.item_type}'
+        str_location_name = f'   location_name: {self.location_name}'
+
+        str_custom = '\n'.join([f'   {i}: {j}' for i,j in self.__dict__.items()])
+
+        return '\n'.join([str_attr_header,str_item_type,str_location_name,str_custom])
 
 
 
@@ -100,6 +155,8 @@ class Timeseries:
 
         if labels is not None:
             self.add_label(labels)
+
+        self.attrs = _Attributes()
 
 
     def __repr__(self):
@@ -144,11 +201,9 @@ class Timeseries:
         return ts
 
     def __getitem__(self, idx):
-        def _class_name(self):
-            return [k for k,v in globals().items() if v is self][0]
-        cn = _class_name(self)
-        raise ValueError(f'Access using {cn}.labels[index] or {cn}.features[index]')
-        return self.itemArray[idx]
+
+        raise ValueError(f'Timeseries class is not subscriptable. Access using .labels[index] or .features[index]')
+
 
     # Dunder methods =================================================
     def isel(self, **kwargs):
@@ -451,8 +506,6 @@ class TimeseriesFeatures(_TimeseriesSubset):
         ts = TimeseriesFeatures()
         ts._data_arrays_xy_ = ds
         return ts
-
-
 
 class TimeseriesLabels(_TimeseriesSubset):
     def __init__(self, labels=None):

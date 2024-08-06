@@ -1,6 +1,9 @@
-from ._fileio import Timeseries
-from ._timeseries_item import QuantityType, ItemType, TimeseriesItem
+#from ._fileio import Timeseries
+from ._itemtype import ItemType
+from ._timeseries import Timeseries
+from ._timeseries_item import TimeseriesItem
 from ._featuretransform import FeatureEngineering
-from .transforms import _transforms as Transforms
+#from .transforms import _transforms as Transforms
 
-__all__ = ["Timeseries", "FeatureEngineering", "QuantityType", "ItemType", "TimeseriesItem", "Transforms"]
+
+__all__ = ["Timeseries", "FeatureEngineering", "ItemType", "TimeseriesItem"]

@@ -1,42 +1,9 @@
 import enum
 import numpy as np
 import pandas as pd
+from mikeio import DataArray, Dataset
 from copy import deepcopy
-
-class QuantityType(enum.Enum):
-    Magnitude = 0
-    Direction = 1
-    VectorComponent =2
-
-    def __repr__(self):
-        return self.name
-
-    @staticmethod
-    def _validate(qty):
-        if not isinstance(qty, QuantityType):
-            raise ValueError(f'Quantity type must be a QuantityType enum, not {type(qty)}')
-
-        return True
-
-class ItemType(enum.Enum):
-    Undefined = 0
-    SigWaveHeight = 1
-    WavePeriod = 2
-    PeakWavePeriod = 3
-    DirectionalDistribution = 4
-    WaveDirection = 5
-    WindSpeed = 6
-    WindDirection = 7
-    CurrentSpeed = 8
-    CurrentDirection = 9
-    WaterLevel= 10
-    VectorX = 11
-    VectorY = 12
-
-
-    def __repr__(self):
-        return self.name
-   
+from ._itemtype import ItemType
 
 class _tsIndexer():
     def __init__(self,ts):
@@ -56,14 +23,43 @@ class _tsiIndexer():
 
 
 
+
 class _Attributes():
-    _item_type = ItemType.Undefined
-    _transforms = None
-    _location_name = None
 
 
     def __init__(self):
-        pass
+        self._item_type = 'N/A'
+        self._location_name = 'N/A'
+
+    def _repr_str(self, sep = '\n',tab='   ', str_header = 'Attributes:\n'):
+        str_custom = sep.join([f'{tab}{i}: {j}' for i,j in self.to_dict().items()])
+
+        return ''.join([str_header, str_custom])
+
+    def __repr__(self):
+        str_custom = self._repr_str(sep='\n',tab='   ')
+
+        return str_custom
+
+
+    def __getitem__(self, key):
+        if key == 'item_type':
+            return self._item_type
+        elif key == 'location_name':
+            return self._location_name
+        elif key in self.__dict__.keys():
+            return self.__dict__[key]
+        else:
+            raise KeyError(f'{key} not found in attributes')
+
+    def to_dict(self):
+        dict_tmp = {'item_type':self.item_type, 'location_name':self.location_name}
+        user_dict = {i:j for i,j in self.__dict__.items() if i not in ['_item_type','_location_name']}
+        dict_tmp.update(user_dict)
+        return dict_tmp
+
+    def add(self, key, value):
+        self.__setattr__(key, value)
 
     # Item tpye
     def set_item_type(self, item_type):
@@ -88,83 +84,80 @@ class _Attributes():
     def location_name(self):
         return self._location_name
 
-    def __repr__(self):
-        # Attributes
-        str_attr_header = 'Attributes:'
-        # item type
-        str_item_type = f'   item_type: {self.item_type}'
-        str_transforms = f'   transforms: {str(self.transforms)}'
-        str_location_name = f'   location_name: {self.location_name}'
+    @property
+    def keys(self):
+        return list(self.to_dict().keys())
+    
+    @property
+    def values(self):
+        return list(self.to_dict().values())
 
-        return '\n'.join([str_attr_header,str_item_type,str_transforms,str_location_name])
 
 
 class TimeseriesItem():
 
-    def __init__(self, data=None,*, time=None, quantity_type=QuantityType.Magnitude, item_type=ItemType.Undefined, transforms=None, location_name=None, attrs=None):
+    def __init__(self, data=None,*, time=None, item_type=ItemType.Undefined, attrs=None):
+        self._init_data(data,time)
+        self._init_attrs(data,item_type,attrs)
+        self.loc = _tsIndexer(self)
+        self.iloc = _tsiIndexer(self)
+    
+    def _init_data(self,data,time):
         # pandas.Series
         if isinstance(data, pd.Series):
+            # Data
             self._ds = pd.DataFrame(data)
+
         # pandas.DataFrame
         elif isinstance(data, pd.DataFrame):
+            # Data
+            if data.shape[1] != 1:
+                raise ValueError('Size of dataframe must be 1')
             self._ds = data.copy()
+
+        # Mikeio.DataArray
+        elif isinstance(data, DataArray):
+            # Get data
+            self._ds = data.to_dataframe()
+
         # numpy array or List
         elif isinstance(data, np.ndarray) | isinstance(data, list):
+            # Data
             self._ds = pd.DataFrame(data)
             if time is not None:
                 self._ds.index = pd.to_datetime(time) 
+
         elif isinstance(data, TimeseriesItem):
-            self = data.copy()
+            # Data
+            self._ds = data._ds
+            
         else:
             raise ValueError('Data must be a pandas series or numpy array')
-        
 
-        # Inheret indexers from Pandas series
-        self.loc = _tsIndexer(self)
-        self.iloc = _tsiIndexer(self)
-
-
-        # Quantity type
-        self.set_quantity_type(quantity_type)
-
+    def _init_attrs(self,data,item_type,attrs):
         # Set attributes
-        if attrs is None:
-            self.attrs = _Attributes()
-            self.attrs.set_item_type(item_type)
-            self.attrs.set_transforms(transforms)
-            self.attrs._is_trans_fitted = False
-            self.attrs.set_location_name(location_name)
-        else:
+        self.attrs = _Attributes()
+        self.attrs.set_item_type(item_type)
+
+        if isinstance(data, DataArray):
+            item_type_ = ItemType.parse_from_eum(data.item.type)
+            # This will overwrite the item type, no matter the user input
+            self.attrs.set_item_type(item_type_)
+        if isinstance(data, TimeseriesItem):
+            self.attrs = data.attrs
+        
+        if isinstance(attrs, dict):
+            for key, value in attrs.items():
+                self.attrs.add(key,value)
+        elif isinstance(attrs, _Attributes):
             self.attrs = attrs
 
-    
     def __getitem__(self, key):
-        return TimeseriesItem(self._ds[key])
-
+        return TimeseriesItem(self._ds.loc[key],attrs=self.attrs)
+    
 
     def __len__(self):
         return len(self._ds)
-
-    def set_quantity_type(self, quantity_type):
-        shp = self.shape
-        no_items = shp[1]
-        if no_items > 1:
-            if not hasattr(quantity_type, '__len__'):
-                raise ValueError(f'Number of quantity types must match number of items ({no_items})')
-            else:
-                if len(quantity_type) != no_items:
-                    raise ValueError(f'Number of quantity types must match number of items ({no_items})')
-                else:
-                    self._quantity_type = quantity_type
-
-        else:
-            if not hasattr(quantity_type, '__len__'):
-                self._quantity_type = [quantity_type]
-            else:
-                self._quantity_type = quantity_type
-
-        for qty in self._quantity_type:
-            QuantityType._validate(qty)
 
 
     @property
@@ -215,121 +208,6 @@ class TimeseriesItem():
 
 
 
-    # Transform data
-    def fit_transform(self):
-        transform_pipeline = self.attrs._transforms
-        ts_tmp = self.copy()
-
-        # Items to transform
-        trans_values = ts_tmp.values
-        trans_names = ts_tmp.names
-        trans_qty = ts_tmp._quantity_type
-        trans_time = ts_tmp.time
-        
-        if transform_pipeline is not None:
-            
-            for transform in transform_pipeline:
-                # Transform values only
-                trans_values = transform.fit_transform(trans_values)
-
-                # Custom Timeseries tranforms
-                ## Transform names
-                if hasattr(transform,'transform_name'):
-                    trans_names = transform.transform_name(trans_names)
-                ## Transform quantity
-                if hasattr(transform, 'transform_quantity'):
-                    trans_qty = transform.transform_quantity(trans_qty)
-
-                ## Transform quantity
-                if hasattr(transform, 'transform_time'):
-                    trans_time = transform.transform_time(trans_time)
-
-
-        _ds = pd.DataFrame(trans_values, index=trans_time, columns=trans_names) 
-        ts_tmp._ds = _ds
-        ts_tmp.set_quantity_type(trans_qty)
-
-        # Update transforms in copied Timeseries (because of inplace operations)
-        ts_tmp.attrs.set_transforms(transform_pipeline, is_fitted=True)
-        return ts_tmp
-
-    def transform(self):
-        if not self.attrs._is_trans_fitted:
-            raise ValueError('.fit_transform() must be called before transform()')   
-        transform_pipeline = self.attrs._transforms
-        ts_tmp = self.copy()
-
-        # Items to transform
-        trans_values = ts_tmp.values
-        trans_names = ts_tmp.names
-        trans_qty = ts_tmp._quantity_type
-        trans_time = ts_tmp.time
-        
-        if transform_pipeline is not None:
-            
-            for transform in transform_pipeline:
-                # Transform values only
-                trans_values = transform.transform(trans_values)
-
-                # Custom Timeseries tranforms
-                ## Transform names
-                if hasattr(transform,'transform_name'):
-                    trans_names = transform.transform_name(trans_names)
-                ## Transform quantity
-                if hasattr(transform, 'transform_quantity'):
-                    trans_qty = transform.transform_quantity(trans_qty)
-
-                ## Transform quantity
-                if hasattr(transform, 'transform_time'):
-                    trans_time = transform.transform_time(trans_time)
-
-
-        _ds = pd.DataFrame(trans_values, index=trans_time, columns=trans_names) 
-        ts_tmp._ds = _ds
-        ts_tmp.set_quantity_type(trans_qty)
-
-        return ts_tmp
-
-
-    def inverse_transform(self):
-        transform_pipeline = self.attrs._transforms
-        ts_tmp = self.copy()
-
-        # Items to transform
-        trans_values = ts_tmp.values
-        trans_names = ts_tmp.names
-        trans_qty = ts_tmp._quantity_type
-        trans_time = ts_tmp.time
-        
-        if transform_pipeline is not None:
-            
-            for transform in np.flip(transform_pipeline):
-                # Transform values only
-                if hasattr(transform, 'inverse_transform'):
-                    trans_values = transform.inverse_transform(trans_values)
-                else:
-                    raise ValueError(f'Inverse transform not implemented for {transform}')
-
-                # Custom Timeseries tranforms
-                ## Transform names
-                if hasattr(transform,'transform_name'):
-                    trans_names = transform.transform_name(trans_names)
-                ## Transform quantity
-                if hasattr(transform, 'transform_quantity'):
-                    trans_qty = transform.transform_quantity(trans_qty)
-                ## Transform quantity
-                if hasattr(transform, 'transform_time'):
-                    trans_time = transform.transform_time(trans_time)
-
-
-        _ds = pd.DataFrame(trans_values, index=trans_time, columns=trans_names) 
-        ts_tmp._ds = _ds
-        ts_tmp.set_quantity_type(trans_qty)
-
-        # Update transforms in copied Timeseries (because of inplace operations)
-        ts_tmp.attrs._transforms = transform_pipeline
-        return ts_tmp
-
     # Return data
     def to_series(self):
         return self._ds
@@ -342,7 +220,7 @@ class TimeseriesItem():
     def __repr__(self):
 
         def str_names(names):
-            return ' '*25 +''+', '.join("{:10}".format(x) for x in names) + ','
+            return ', '.join("{:10}".format(x) for x in names) + ','
 
         def str_vals(vals):
             return ', '.join("{:10.4f}".format(x) for x in vals)
@@ -352,7 +230,7 @@ class TimeseriesItem():
 
         def str_col(time, val):
             str_val = str_vals(val)
-            return f'   {time:%Y-%m-%d %H:%M:%S} : [{str_val}],'
+            return f'   {time:%Y-%m-%d %H:%M:%S} : {str_val},'
         # Name
         str_name = str_names(self.names)
         str_time_hdr = f"'' (time : {len(self.time)})"
@@ -372,16 +250,16 @@ class TimeseriesItem():
                 str_values.append(str_col(self.time[i],self.values[i]))
         str_values = '\n'.join(str_values)
 
-        # Qty types
-        str_types = str_types(self._quantity_type)
 
         # Attributes
         str_attr = self.attrs.__repr__()
 
 
         # Combine
-        repr_str = '\n'.join([str_name,str_types,str_values,str_attr])
+        repr_str = '\n'.join([str_name,str_values,str_attr])
         return repr_str
+
+
 
 
 

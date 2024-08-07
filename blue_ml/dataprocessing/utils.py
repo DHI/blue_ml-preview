@@ -1,9 +1,11 @@
 import os
+import re
+
 import xarray as xr
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from typing import List
+from typing import List, Literal, Optional, Union
 
 from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
@@ -44,11 +46,41 @@ def compile_dfs0_dataset(datapath: os.PathLike) -> xr.Dataset:
 
     for md in mood_datasets:
         compiled_ds[md.alias].attrs["coords"] = md.coords
+        compiled_ds[md.alias].attrs["is_local"] = md.is_local
 
     return compiled_ds
 
 
-def select_from_dataset(ds: xr.Dataset, tslice: slice = None, **kwargs) -> xr.Dataset:
+def select_variable_names(**kwargs) -> List[str]:
+    """Select variables from ds based on predefined variable categories defined in variable_dictionary.
+    Accepts kwargs {"scope", "magnitude", "source", "feature"} of type ModelScope, Magnitude or WindSource, WaveFeature. See variables.py for more info.
+
+    Returns
+    -------
+    List[str]
+        List of variables matching the passed criteria
+    """
+    return [
+        varname
+        for varname, vardict in variable_dictionary.items()
+        if all(
+            (
+                vardict[arg] == value
+                if not isinstance(value, list)
+                else vardict[arg] in value
+            )
+            for arg, value in kwargs.items()
+        )
+    ]
+
+
+def select_from_dataset(
+    ds: xr.Dataset,
+    scale: Literal["local", "global", "all"] = "all",
+    models: Optional[Union[str, List[str]]] = None,
+    tslice: Optional[slice] = None,
+    **kwargs,
+) -> xr.Dataset:
     """Select variables from ds based on predefined variable categories defined in variable_dictionary.
     Accepts kwargs {"scope", "magnitude", "source", "feature"} of type ModelScope, Magnitude or WindSource, WaveFeature. See variables.py for more info.
 
@@ -65,13 +97,6 @@ def select_from_dataset(ds: xr.Dataset, tslice: slice = None, **kwargs) -> xr.Da
         Subset of the original dataset containing variables matching the passed criteria
     """
 
-    def select_variable_names(**kwargs) -> List[str]:
-        return [
-            varname
-            for varname, vardict in variable_dictionary.items()
-            if all(vardict[arg] == value for arg, value in kwargs.items())
-        ]
-
     def is_all_nan(da) -> bool:
         return da.isnull().all()
 
@@ -84,21 +109,51 @@ def select_from_dataset(ds: xr.Dataset, tslice: slice = None, **kwargs) -> xr.Da
     vars_to_drop = [var for var in newds.data_vars if is_all_nan(newds[var])]
 
     newds = newds.drop_vars(vars_to_drop)
+    if scale == "local":
+        global_vars = [var for var in newds.keys() if not newds[var].attrs["is_local"]]
+        newds = newds.drop_vars(global_vars).copy()
+    elif scale == "global":
+        local_vars = [var for var in newds.keys() if newds[var].attrs["is_local"]]
+        newds = newds.drop_vars(local_vars).copy()
+
+    if models:
+        if isinstance(models, str):
+            models = [models]
+        newds = newds[models].copy()
+
     if tslice:
-        newds = newds.sel(time=tslice)
-    return newds
+        newds = newds.sel(time=tslice).copy()
+    return newds.dropna(dim="variable", how="all")
 
 
-def write_dataset_as_dataframe(ds: xr.Dataset) -> pd.DataFrame:
+def write_dataset_as_dataframe(
+    ds: xr.Dataset, short_varname: bool = False
+) -> pd.DataFrame:
     df = (
         ds.to_dataframe()
         .reorder_levels(["variable", "time"])
         .reset_index(level=0)
         .pivot(columns="variable")
     )
+    if short_varname:
+        df.columns = pd.MultiIndex.from_tuples(
+            [
+                (model_alias, create_column_shorthand(variable_name))
+                for model_alias, variable_name in df.columns
+            ]
+        )
+
     df.columns.names = ["model", "variable"]
 
     return df
+
+
+def create_column_shorthand(text: str) -> str:
+    # Use regex to find all substrings within parentheses and following optional characters
+    pattern = r"\((.*?)\)(\w*)"
+    matches = re.findall(pattern, text)
+    substring = ["".join(match) for match in matches][0]
+    return substring.replace("{", "").replace("}", "")
 
 
 def plot_variables_by_model(df: pd.DataFrame):

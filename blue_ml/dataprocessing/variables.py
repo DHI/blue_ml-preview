@@ -13,7 +13,9 @@ swh = Magnitude.SignWaveHeight
 wvd = Magnitude.WaveDirection
 wvp = Magnitude.WavePeriod
 wds = Magnitude.WindSpeed
+wdd = Magnitude.WindDirection
 crs = Magnitude.CurrentSpeed
+crd = Magnitude.CurrentDirection
 wtl = Magnitude.WaterLevel
 arp = Magnitude.AirPressure
 dsd = Magnitude.DirectionalStdDev
@@ -35,7 +37,7 @@ variable_dictionary = {
     },
     "Current Direction (CD)": {
         "scope": ocn,
-        "magnitude": wvd,
+        "magnitude": crd,
         "source": None,
         "feature": None,
     },
@@ -161,13 +163,13 @@ variable_dictionary = {
     },
     "Wind Direction at 100m (WD_{100})": {
         "scope": atm,
-        "magnitude": wvd,
+        "magnitude": wdd,
         "source": None,
         "feature": None,
     },
     "Wind Direction at 10m (WD_{10})": {
         "scope": atm,
-        "magnitude": wvd,
+        "magnitude": wdd,
         "source": None,
         "feature": None,
     },

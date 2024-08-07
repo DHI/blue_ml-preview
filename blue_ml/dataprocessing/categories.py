@@ -12,10 +12,12 @@ class Magnitude(Enum):
     WaveDirection = 2
     WavePeriod = 3
     WindSpeed = 4
-    CurrentSpeed = 5
-    WaterLevel = 6
-    AirPressure = 7
-    DirectionalStdDev = 8
+    WindDirection = 5
+    CurrentSpeed = 6
+    CurrentDirection = 7
+    WaterLevel = 8
+    AirPressure = 9
+    DirectionalStdDev = 10
 
 
 class WaveSource(Enum):

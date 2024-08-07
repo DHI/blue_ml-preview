@@ -1,5 +1,9 @@
 import os
 import xarray as xr
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from typing import List
 
 from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
@@ -16,7 +20,7 @@ def make_alias(fn: str) -> str:
     return alias
 
 
-def compile_dfs0_dataset(datapath):
+def compile_dfs0_dataset(datapath: os.PathLike) -> xr.Dataset:
 
     filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
 
@@ -38,12 +42,37 @@ def compile_dfs0_dataset(datapath):
     return xr.combine_by_coords(list(mood_dataarrays))
 
 
-def get_variable_from_dataset(
-    ds: xr.Dataset, variable_names: str, tslice: slice = None
-) -> xr.Dataset:
+def select_from_dataset(ds: xr.Dataset, tslice: slice = None, **kwargs) -> xr.Dataset:
+    """Select variables from ds based on predefined variable categories defined in variable_dictionary.
+    Accepts kwargs {"scope", "magnitude", "source", "feature"} of type ModelScope, Magnitude or WindSource, WaveFeature. See variables.py for more info.
 
-    def is_all_nan(da):
+    Parameters
+    ----------
+    ds : xr.Dataset
+        Dataset compiled from dfs0 files from MOOD
+    tslice : slice, optional
+        Time slice to filter data, by default None
+
+    Returns
+    -------
+    xr.Dataset
+        Subset of the original dataset containing variables matching the passed criteria
+    """
+
+    def select_variable_names(**kwargs) -> List[str]:
+        return [
+            varname
+            for varname, vardict in variable_dictionary.items()
+            if all(vardict[arg] == value for arg, value in kwargs.items())
+        ]
+
+    def is_all_nan(da) -> bool:
         return da.isnull().all()
+
+    if len(kwargs) > 0:
+        assert set(kwargs.keys()).issubset({"scope", "magnitude", "source", "feature"})
+
+    variable_names = select_variable_names(**kwargs)
 
     newds = ds.sel(variable=variable_names)
     vars_to_drop = [var for var in newds.data_vars if is_all_nan(newds[var])]
@@ -54,21 +83,25 @@ def get_variable_from_dataset(
     return newds
 
 
-def select_variable_names(**kwargs):
-    """
-    Select variables from variable_dict based on predefined variable categories.
-    Any of the kwargs should contain an element of type ModelScope, Magnitude or WindSource, WaveFeature.
-    See variables.py for more info.
+def write_dataset_as_dataframe(ds: xr.Dataset) -> pd.DataFrame:
+    df = (
+        ds.to_dataframe()
+        .reorder_levels(["variable", "time"])
+        .reset_index(level=0)
+        .pivot(columns="variable")
+    )
+    df.columns.names = ["model", "variable"]
 
-    Args:
-        **kwargs: Currently accepting "scope", "magnitude", "source", "feature"
+    return df
 
-    Returns:
-        list: A list of variable names that match all specified criteria.
 
-    """
-    return [
-        varname
-        for varname, vardict in variable_dictionary.items()
-        if all(vardict[arg] == value for arg, value in kwargs.items())
-    ]
+def plot_variables_by_model(df: pd.DataFrame):
+
+    models, variables = df.columns.levels
+
+    fig, axes = plt.subplots(
+        len(variables), 1, sharex=True, figsize=(15, 3 * len(variables))
+    )
+    for i, vn in enumerate(variables):
+        df.reorder_levels(["variable", "model"], axis=1)[vn].plot(ax=axes[i])
+    plt.tight_layout()

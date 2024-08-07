@@ -39,7 +39,13 @@ def compile_dfs0_dataset(datapath: os.PathLike) -> xr.Dataset:
         join="inner",
         exclude="variable",
     )
-    return xr.combine_by_coords(list(mood_dataarrays))
+
+    compiled_ds = xr.combine_by_coords(list(mood_dataarrays))
+
+    for md in mood_datasets:
+        compiled_ds[md.alias].attrs["coords"] = md.coords
+
+    return compiled_ds
 
 
 def select_from_dataset(ds: xr.Dataset, tslice: slice = None, **kwargs) -> xr.Dataset:

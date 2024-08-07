@@ -2,4 +2,6 @@
 
 # blue_ml
 Time series prediction, simplified.
-In progress.
+
+Getting Started
+- [Notebooks](./notebooks/README.md)  

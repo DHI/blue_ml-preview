@@ -4,6 +4,7 @@ import pandas as pd
 import numpy as np
 import mikeio
 import matplotlib.pyplot as plt
+from copy import deepcopy
 import os
 import platform
 import datetime
@@ -540,23 +541,74 @@ class Timeseries:
         
         return dct_unique
 
+    def copy(self):
+        return deepcopy(self)
+
     # Plotting 
-    def plot(self, ax=None, **kwargs):
-        if ax is None:
-            fig, ax = plt.subplots()
+    def plot(self,group_by_attr=None,figsize=None):
         
-        for k,v in self._data_vars_features.items():
-            x = v.time
-            y = v.values[:,0]
-            ax.plot(x,y,label=k)
 
-        for k,v in self._data_vars_labels.items():
-            x = v.time
-            y = v.values[:,0]
-            ax.plot(x,y,label=k)
+        if group_by_attr is None:
+            if figsize is None:
+                figsize = (8,4)
+            fig, ax = plt.subplots()
 
-        ax.legend()
-        return ax
+
+            n_features = self.n_features
+            n_labels = self.n_labels
+            n_items = n_features + n_labels
+            names = self.features.names + self.labels.names
+        
+            for k,v in self._data_vars_features.items():
+                x = v.time
+                y = v.values[:,0]
+                ax.plot(x,y,label=k)
+
+            for k,v in self._data_vars_labels.items():
+                x = v.time
+                y = v.values[:,0]
+                ax.plot(x,y,label=k)
+
+            ax.legend()
+
+        else:
+            unique_groups = self.attrs_unique(group_by_attr)
+            valid_groups_features = ([self.sel_attr({group_by_attr:ug}).n_features!=0 for ug in unique_groups ])
+            valid_group_labels = ([self.sel_attr({group_by_attr:ug}).n_labels!=0 for ug in unique_groups ])
+            n_features = np.sum(valid_groups_features)
+            n_labels = np.sum(valid_group_labels)
+            n_items = n_features + n_labels
+            names = [i for i,j in zip(unique_groups,valid_groups_features) if j] + [i for i,j in zip(unique_groups,valid_group_labels) if j]
+
+            # Init plot
+            if figsize is None:
+                figsize = (8,3*n_items)
+            fig, axs = plt.subplots(nrows=n_items,figsize=figsize, sharex=True)
+
+            c = 0
+            for i,(g,cond) in enumerate(zip(unique_groups,valid_groups_features)):
+                if cond:
+                    ts_subset = self.features.sel_attr({group_by_attr:g})
+                    for k,v in ts_subset._data_vars_features.items():
+                        x = v.time
+                        y = v.values[:,0]
+                        axs[c].plot(x,y,label=k)
+                    axs[c].legend()
+                    axs[c].set_title('Features: '+str(g))
+                    c+=1
+
+            for i,(g,cond) in enumerate(zip(unique_groups,valid_group_labels)):
+                if cond:
+                    ts_subset = self.labels.sel_attr({group_by_attr:g})
+                    for k,v in ts_subset._data_vars_labels.items():
+                        x = v.time
+                        y = v.values[:,0]
+                        axs[c].plot(x,y,label=k)
+                    axs[c].legend()
+                    axs[c].set_title('Labels: '+str(g))
+                    c+=1
+
+
 
 
 

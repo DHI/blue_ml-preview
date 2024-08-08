@@ -1,4 +1,4 @@
-<img src="images\logo.png" width="450">
+<img src="images\logo.svg" width="450">
 
 # blue_ml
 Time series prediction, simplified.

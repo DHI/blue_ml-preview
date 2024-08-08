@@ -145,7 +145,7 @@ def write_dataset_as_dataframe(
 
     df.columns.names = ["model", "variable"]
 
-    return df
+    return df.dropna(axis=1, how="all")
 
 
 def create_column_shorthand(text: str) -> str:

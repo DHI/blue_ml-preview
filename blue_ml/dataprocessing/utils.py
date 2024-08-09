@@ -1,5 +1,6 @@
 import os
 import re
+import warnings
 
 import xarray as xr
 import pandas as pd
@@ -154,6 +155,96 @@ def create_column_shorthand(text: str) -> str:
     matches = re.findall(pattern, text)
     substring = ["".join(match) for match in matches][0]
     return substring.replace("{", "").replace("}", "")
+
+
+def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
+
+    melted_data = (
+        pd.DataFrame(df.unstack())
+        .reset_index()
+        .set_index("time")
+        .rename(columns={0: "value"})
+        .dropna()
+    )
+    melted_data["magnitude"] = melted_data["variable"].apply(
+        lambda x: variable_dictionary[x]["magnitude"].name
+    )
+
+    return melted_data
+
+
+def column_levels_map(df: pd.DataFrame, how: Literal["var2mod", "mod2var"] = "mod2var"):
+    assert isinstance(df.columns, pd.MultiIndex), "Only valid for Multiindex Dataframes"
+    if how == "var2mod":
+        df = df.reorder_levels(order=["variable", "model"], axis=1).sort_index(axis=1)
+    return {
+        col: list(df[col].columns)
+        for col in df.columns.get_level_values(level=0).unique()
+    }
+
+
+# TODO: find a way to prioritize the models in priority models (whenever a variable is found in two models)
+
+
+def prune_duplicated_variables(
+    df: pd.DataFrame,
+    priority_models: Optional[Union[str, List[str]]] = [],
+    models_to_drop: List[str] = [],
+) -> pd.DataFrame:
+    """Selects the final variables to use during the modelling. Drops the model colum row.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Dataframe with multiindex (model, variable)
+    priority_models : Union[str, List[str]]
+        How to prioritize in case of a variable present in multiple model. Importance decreases from left to right.
+
+    models_to_drop : List[str], optional
+        List of model names that can be ruled out initially, by default []
+
+    Returns
+    -------
+    pd.DataFrame
+        Data with one single level of columns containing the final variables to use
+
+    Raises
+    ------
+        Warning to remember that there are models chosen by default if no further user input
+    """
+
+    if not isinstance(priority_models, list):
+        priority_models = [priority_models]
+
+    def choose_model(variable, models):
+        assert len(models) > 0, "Empty list of models!"
+        if len(models) == 1:
+            chosen_model = models[0]
+        else:
+            chosen_models = [m for m in models if m in priority_models]
+            if len(chosen_models) > 0:
+                return chosen_models[0]
+            else:
+                chosen_model = models[0]
+                warnings.warn(
+                    f"Multiple available models found and none is prioritized. Choosing {chosen_model} for {variable}",
+                    UserWarning,
+                )
+        return chosen_model
+
+    if len(models_to_drop) > 0:
+        df.drop(columns=models_to_drop, inplace=True)
+
+    models_by_variable = column_levels_map(df, how="var2mod")
+    column_pairs = []
+    for variable, models in models_by_variable.items():
+        chosen_model = choose_model(variable, models)
+        column_pairs.append((chosen_model, variable))
+
+    return df[column_pairs].droplevel(axis=1, level=0)
+
+
+# PLOTTING #####################################################################################
 
 
 def plot_variables_by_model(df: pd.DataFrame):

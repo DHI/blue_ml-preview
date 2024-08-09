@@ -30,3 +30,8 @@ class WaveFeature(Enum):
     Mean = 1
     Peak = 2
     ZeroCrossing = 3
+
+
+class WindHeight(Enum):
+    Ten = 1
+    Hundred = 2

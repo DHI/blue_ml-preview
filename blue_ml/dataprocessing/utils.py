@@ -186,7 +186,7 @@ def column_levels_map(df: pd.DataFrame, how: Literal["var2mod", "mod2var"] = "mo
 # TODO: find a way to prioritize the models in priority models (whenever a variable is found in two models)
 
 
-def prune_duplicated_variables(
+def prune_variables(
     df: pd.DataFrame,
     priority_models: Optional[Union[str, List[str]]] = [],
     models_to_drop: List[str] = [],
@@ -232,6 +232,7 @@ def prune_duplicated_variables(
                 )
         return chosen_model
 
+    df = df.copy()
     if len(models_to_drop) > 0:
         df.drop(columns=models_to_drop, inplace=True)
 
@@ -241,7 +242,7 @@ def prune_duplicated_variables(
         chosen_model = choose_model(variable, models)
         column_pairs.append((chosen_model, variable))
 
-    return df[column_pairs].droplevel(axis=1, level=0)
+    return df[column_pairs]
 
 
 # PLOTTING #####################################################################################

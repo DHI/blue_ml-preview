@@ -10,8 +10,13 @@ import platform
 import datetime
 import warnings
 from ._itemtype import ItemType
+from .preprocessing._transforms import Transformer, TransformMaps, ToComponents
 from ._timeseries_item import TimeseriesItem
+from .plotting._plot import _Plotter
 from typing import Iterable
+
+# TODO
+# Add. sel/ .isel for attrs without dict
 
 
 class _tsIndexer:
@@ -66,6 +71,9 @@ class Timeseries:
         if labels is not None:
             self.add_label(labels)
 
+        # Init sub classes
+        self.plot = _Plotter(self)
+
     def _repr_features_(self):
         str_features = "no features"
         str_features_h = "features: 0"
@@ -114,10 +122,10 @@ class Timeseries:
                 lst_time_in = pd.to_datetime(self.time)
                 date_str_out = f"   {lst_time_out[0]:%Y-%m-%d %H:%M:%S} - {lst_time_out[-1]:%Y-%m-%d %H:%M:%S}"
                 date_str_in = f"   {lst_time_in[0]:%Y-%m-%d %H:%M:%S} - {lst_time_in[-1]:%Y-%m-%d %H:%M:%S}"
-                str_time = f"time ({len(date_str_out)}, {len(lst_time_in)}):\n{date_str_out} (all)\n{date_str_in} (joint)"
-                str_time_h = (
-                    f"time: {len(lst_time_out)} (all), {len(lst_time_in)} (joint)"
+                str_time = (
+                    f"time ({len(date_str_out)}, {len(lst_time_in)}):\n{date_str_out} (all)\n{date_str_in} (joint)"
                 )
+                str_time_h = f"time: {len(lst_time_out)} (all), {len(lst_time_in)} (joint)"
 
         return str_time, str_time_h
 
@@ -154,49 +162,63 @@ class Timeseries:
             "_data_vars_features": _data_vars_features,
             "_data_vars_labels": _data_vars_labels,
         }
-        return Timeseries(dct_cons)
+        return self.__class__(dct_cons)
         # raise ValueError(f'Timeseries class is not subscriptable. Access using .labels[index] or .features[index]')
 
     # Dunder methods =================================================
-    def isel(self, time=None):
-        """Select by index. Only time supported"""
-        if not self.is_time_valid:
-            warnings.warn(
-                "Time axes may not be aligned. Use .joint() to align time axes"
-            )
+    def isel(self, time=None, feature=None, label=None):
+        if time is not None:
+            """Select by index. Only time supported"""
+            if not self.is_time_valid:
+                warnings.warn("Time axes may not be aligned. Use .joint() to align time axes")
 
-        _data_vars_features = {}
-        for k, v in self.features.items():
-            _data_vars_features[k] = v.iloc[time]
+            _data_vars_features = {}
+            for k, v in self.features.items():
+                _data_vars_features[k] = v.iloc[time]
 
-        _data_vars_labels = {}
-        for k, v in self.labels.items():
-            _data_vars_labels[k] = v.iloc[time]
+            _data_vars_labels = {}
+            for k, v in self.labels.items():
+                _data_vars_labels[k] = v.iloc[time]
 
-        dct_cons = {
-            "_data_vars_features": _data_vars_features,
-            "_data_vars_labels": _data_vars_labels,
-        }
-        ts_out = self.__class__(dct_cons)
-        return ts_out
+            dct_cons = {
+                "_data_vars_features": _data_vars_features,
+                "_data_vars_labels": _data_vars_labels,
+            }
+            ts_out = self.__class__(dct_cons)
+            return ts_out
 
-    def sel(self, time=None):
-        """Select by index. Only time supported"""
-        _data_vars_features = {}
-        for k, v in self.features.items():
-            _data_vars_features[k] = v.loc[time]
+        if feature is not None:
+            feature_i = list(self._data_vars_features.keys())[feature]
+            return self._data_vars_features[feature_i]
 
-        _data_vars_labels = {}
-        for k, v in self.labels.items():
-            _data_vars_labels[k] = v.loc[time]
+        if label is not None:
+            label_i = list(self._data_vars_labels.keys())[label]
+            return self._data_vars_labels[label_i]
 
-        dct_cons = {
-            "_data_vars_features": _data_vars_features,
-            "_data_vars_labels": _data_vars_labels,
-        }
-        ts_out = self.__class__(dct_cons)
+    def sel(self, time=None, feature=None, label=None):
+        if time is not None:
+            """Select by index. Only time supported"""
+            _data_vars_features = {}
+            for k, v in self.features.items():
+                _data_vars_features[k] = v.loc[time]
 
-        return ts_out
+            _data_vars_labels = {}
+            for k, v in self.labels.items():
+                _data_vars_labels[k] = v.loc[time]
+
+            dct_cons = {
+                "_data_vars_features": _data_vars_features,
+                "_data_vars_labels": _data_vars_labels,
+            }
+            ts_out = self.__class__(dct_cons)
+
+            return ts_out
+
+        if feature is not None:
+            return self._data_vars_features[feature]
+
+        if label is not None:
+            return self._data_vars_labels[label]
 
     # Class methods =================================================
 
@@ -220,23 +242,33 @@ class Timeseries:
             """Internal function to add a single label/feature. Handle conversion on the fly"""
 
             # TimeseriesItem class handles class conversion
+            data = TimeseriesItem(data, attrs=attrs)
+            key = data.names[0]
+
+            attrs_ = data.attrs
+
             if preprocessing == "auto":
-                if 'item_type' in attrs and attrs['item_type'] == ItemType.WaveDirection:
 
-                    data = TimeseriesItem(data, attrs=attrs)
-                    item_name = data.names[0] + '_x'
+                tr = TransformMaps.auto_transform(attrs_)
 
-                    if feature_or_label == "feature":
-                        self._data_vars_features[item_name] = data
-                    if feature_or_label == "label":
-                        self._data_vars_labels[item_name] = data
-            else:
+                if tr is not None:
+                    data_tr = tr.transform(data)
+                    names = tr.transform_name(data.names)
+                    time = tr.transform_time(data.time)
+                    qty = tr.transform_quantity(data.attrs.item_type)
+                    data = TimeseriesItem(data_tr, attrs=attrs_, names=names, time=time)
+                    data.attrs.set_transforms(tr, is_fitted=True)
 
-        if (
-            isinstance(data, pd.Series)
-            | isinstance(data, TimeseriesItem)
-            | isinstance(data, mikeio.DataArray)
-        ):
+            # Add (in special cases a TimeseriesItem may have more than one item)
+            for key in data.names:
+                data_i = TimeseriesItem(data[key], attrs=data.attrs)
+                if feature_or_label == "feature":
+                    self._data_vars_features[key] = data_i
+                if feature_or_label == "label":
+                    self._data_vars_labels[key] = data_i
+
+        # Single item from Series/TimeseriesItem/Mikeio
+        if isinstance(data, pd.Series) | isinstance(data, TimeseriesItem) | isinstance(data, mikeio.DataArray):
             _add_item(
                 self,
                 data,
@@ -244,6 +276,8 @@ class Timeseries:
                 preprocessing=preprocessing,
                 feature_or_label=feature_or_label,
             )
+
+        # Read multiple items from dataframe
         elif isinstance(data, pd.DataFrame):
             for i in data.columns:
                 _add_item(
@@ -253,6 +287,8 @@ class Timeseries:
                     preprocessing=preprocessing,
                     feature_or_label=feature_or_label,
                 )
+
+        # Read multiple items from MikeIO dataset
         elif isinstance(data, mikeio.Dataset):
             for i in data.items:
                 _add_item(
@@ -263,6 +299,7 @@ class Timeseries:
                     feature_or_label=feature_or_label,
                 )
 
+        # Read from internal Timeseries class
         elif isinstance(data, Timeseries):
             if feature_or_label == "feature":
                 self._data_vars_features = data._data_vars_features
@@ -276,9 +313,7 @@ class Timeseries:
             if "_data_vars_labels" in data.keys():
                 self._data_vars_labels = data["_data_vars_labels"]
 
-    def add_feature(
-        self, data, item_type=ItemType.Undefined, preprocessing="auto", attrs=None
-    ):
+    def add_feature(self, data, item_type=ItemType.Undefined, preprocessing="auto", attrs=None):
         # Covnert to XArray
         self._add_items(
             data,
@@ -288,9 +323,7 @@ class Timeseries:
             attrs=attrs,
         )
 
-    def add_label(
-        self, data, item_type=ItemType.Undefined, preprocessing="auto", attrs=None
-    ):
+    def add_label(self, data, item_type=ItemType.Undefined, preprocessing="auto", attrs=None):
         # Covnert to XArray
         self._add_items(
             data,
@@ -354,21 +387,15 @@ class Timeseries:
         splits = []
         if incl_start:
             idx = _split_idx(ts_split.time, locations[0])
-            splits.append(
-                ts_split.sel(time=slice(None, idx)).isel(time=slice(None, -1))
-            )
+            splits.append(ts_split.sel(time=slice(None, idx)).isel(time=slice(None, -1)))
         for i in range(len(locations) - 1):
             idx1 = _split_idx(ts_split.time, locations[i])
             idx2 = _split_idx(ts_split.time, locations[i + 1])
-            splits.append(
-                ts_split.sel(time=slice(idx1, idx2)).isel(time=slice(None, -1))
-            )
+            splits.append(ts_split.sel(time=slice(idx1, idx2)).isel(time=slice(None, -1)))
 
         if incl_end:
             idx = _split_idx(ts_split.time, locations[-1])
-            splits.append(
-                ts_split.sel(time=slice(idx, None))
-            )  # the isel is to skip 1 timestep
+            splits.append(ts_split.sel(time=slice(idx, None)))  # the isel is to skip 1 timestep
 
         return splits
 
@@ -380,9 +407,7 @@ class Timeseries:
         if self.n_features > 0:
             tlist = [j.to_dataframe() for i, j in self._data_vars_features.items()]
             df_features = pd.concat(tlist, axis=1, join=join)
-            multi_column = pd.MultiIndex.from_tuples(
-                [("x", k) for k in df_features.columns]
-            )
+            multi_column = pd.MultiIndex.from_tuples([("x", k) for k in df_features.columns])
             df_features.columns = multi_column
         else:
             df_features = pd.DataFrame()
@@ -390,9 +415,7 @@ class Timeseries:
         if self.n_labels > 0:
             tlist = [j.to_dataframe() for i, j in self._data_vars_labels.items()]
             df_labels = pd.concat(tlist, axis=1, join=join)
-            multi_column = pd.MultiIndex.from_tuples(
-                [("y", k) for k in df_labels.columns]
-            )
+            multi_column = pd.MultiIndex.from_tuples([("y", k) for k in df_labels.columns])
             df_labels.columns = multi_column
         else:
             df_labels = pd.DataFrame()
@@ -409,9 +432,7 @@ class Timeseries:
     @property
     def features(self):
         if self.n_features > 0:
-            return FeaturesView(
-                Timeseries({"_data_vars_features": self._data_vars_features})
-            )
+            return FeaturesView(Timeseries({"_data_vars_features": self._data_vars_features}))
         else:
             return FeaturesView(None)
 
@@ -438,123 +459,6 @@ class Timeseries:
     def time(self):
         df_ = self.to_dataframe(join="inner")
         return df_.index
-
-    def time_plot(self, ax=None, group_by_attr=None):
-        if ax is None:
-            fig, ax = plt.subplots(1, 1, figsize=(10, 5))
-
-        plt_sts = dict(solid_capstyle="butt", lw=1)
-        plt_sts_features = dict(c="r")
-        plt_sts_labels = dict(c="b")
-
-        if group_by_attr is None:
-            n_features = self.n_features
-            n_labels = self.n_labels
-            n_items = n_features + n_labels
-            names = self.features.names + self.labels.names
-
-            for i, (k, v) in enumerate(self.features.items()):
-                time = v.time
-                values = ~np.isnan(v.values)[:, 0] * i
-                ax.plot(time, values, **plt_sts_features, **plt_sts)
-
-            for i, (k, v) in enumerate(self.labels.items()):
-                time = v.time
-                values = ~np.isnan(v.values)[:, 0] * (i + n_features)
-                ax.plot(time, values, **plt_sts_labels, **plt_sts)
-
-        else:
-            unique_groups = self.attrs_unique(group_by_attr)
-            valid_groups_features = [
-                self.sel_attr({group_by_attr: ug}).n_features != 0
-                for ug in unique_groups
-            ]
-            valid_group_labels = [
-                self.sel_attr({group_by_attr: ug}).n_labels != 0 for ug in unique_groups
-            ]
-            n_features = np.sum(valid_groups_features)
-            n_labels = np.sum(valid_group_labels)
-            n_items = n_features + n_labels
-            names = [i for i, j in zip(unique_groups, valid_groups_features) if j] + [
-                i for i, j in zip(unique_groups, valid_group_labels) if j
-            ]
-
-            c = 0
-            for i, (g, cond) in enumerate(zip(unique_groups, valid_groups_features)):
-                if cond:
-                    ts_subset = self.features.sel_attr({group_by_attr: g})
-                    time = ts_subset.time
-                    values = ~np.isnan(ts_subset.values)[:, 0] * c
-                    ax.plot(time, values, **plt_sts_features, **plt_sts)
-                    c += 1
-
-            for i, (g, cond) in enumerate(zip(unique_groups, valid_group_labels)):
-                if cond:
-                    ts_subset = self.labels.sel_attr({group_by_attr: g})
-                    time = ts_subset.time
-                    values = ~np.isnan(ts_subset.values)[:, 0] * c
-                    ax.plot(time, values, **plt_sts_labels, **plt_sts)
-                    c += 1
-
-        # Dummy plots for legend
-        ax.plot(
-            [np.nan],
-            [np.nan],
-            label="Feature (n={})".format(n_features),
-            **plt_sts_features,
-        )
-        ax.plot(
-            [np.nan], [np.nan], label="Label (n={})".format(n_labels), **plt_sts_labels
-        )
-
-        # Plot time available
-        time_in = self.time
-        if not self.is_time_valid:
-            time_out = self._time_all
-            ax.plot(
-                time_out,
-                [-1] * len(time_out),
-                c="k",
-                ls="--",
-                solid_capstyle="butt",
-                label="Time, all",
-            )
-            ax.fill_betweenx(
-                [-1.5, n_items + 0.5],
-                time_out[0],
-                time_out[-1],
-                facecolor="k",
-                alpha=0.1,
-                zorder=-1,
-            )
-
-        ax.fill_betweenx(
-            [-1.5, n_items + 0.5],
-            time_in[0],
-            time_in[-1],
-            facecolor="k",
-            alpha=0.2,
-            zorder=-1,
-        )
-        ax.plot(
-            time_in,
-            [-1] * len(time_in),
-            c="k",
-            lw=2,
-            solid_capstyle="butt",
-            label="Time, joint",
-        )
-
-        # Format plot
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1))
-        ax.set_ylim(-1.5, n_items - 0.5)
-
-        ax.invert_yaxis()
-        ax.set_yticks(np.arange(-1, len(names)))
-        ax.set_yticklabels(["Time available"] + names)
-
-        ax.grid(axis="x")
-        ax.grid(axis="y", ls=":")
 
     @property
     def is_time_valid(self):
@@ -603,21 +507,12 @@ class Timeseries:
             for k, attr_k in dct_attrs.items():
                 # Conv _AttributeDict to dict
                 dct_attr_k = attr_k.to_dict()
-                if np.all(
-                    [
-                        (key in dct_attr_k and val == dct_attr_k[key])
-                        for key, val, in keyval_pair.items()
-                    ]
-                ):
+                if np.all([(key in dct_attr_k and val == dct_attr_k[key]) for key, val, in keyval_pair.items()]):
                     keys_found.append(k)
             return {k: dct_vars[k] for k in keys_found}
 
-        _data_vars_features = find_keys_in_dct(
-            keyval_pair, dct_attrs["features"], self._data_vars_features
-        )
-        _data_vars_labels = find_keys_in_dct(
-            keyval_pair, dct_attrs["labels"], self._data_vars_labels
-        )
+        _data_vars_features = find_keys_in_dct(keyval_pair, dct_attrs["features"], self._data_vars_features)
+        _data_vars_labels = find_keys_in_dct(keyval_pair, dct_attrs["labels"], self._data_vars_labels)
         dct_cons = {
             "_data_vars_features": _data_vars_features,
             "_data_vars_labels": _data_vars_labels,
@@ -652,75 +547,6 @@ class Timeseries:
     def copy(self):
         return deepcopy(self)
 
-    # Plotting
-    def plot(self, group_by_attr=None, figsize=None):
-
-        if group_by_attr is None:
-            if figsize is None:
-                figsize = (8, 4)
-            fig, ax = plt.subplots()
-
-            n_features = self.n_features
-            n_labels = self.n_labels
-            n_items = n_features + n_labels
-            names = self.features.names + self.labels.names
-
-            for k, v in self._data_vars_features.items():
-                x = v.time
-                y = v.values[:, 0]
-                ax.plot(x, y, label=k)
-
-            for k, v in self._data_vars_labels.items():
-                x = v.time
-                y = v.values[:, 0]
-                ax.plot(x, y, label=k)
-
-            ax.legend()
-
-        else:
-            unique_groups = self.attrs_unique(group_by_attr)
-            valid_groups_features = [
-                self.sel_attr({group_by_attr: ug}).n_features != 0
-                for ug in unique_groups
-            ]
-            valid_group_labels = [
-                self.sel_attr({group_by_attr: ug}).n_labels != 0 for ug in unique_groups
-            ]
-            n_features = np.sum(valid_groups_features)
-            n_labels = np.sum(valid_group_labels)
-            n_items = n_features + n_labels
-            names = [i for i, j in zip(unique_groups, valid_groups_features) if j] + [
-                i for i, j in zip(unique_groups, valid_group_labels) if j
-            ]
-
-            # Init plot
-            if figsize is None:
-                figsize = (8, 3 * n_items)
-            fig, axs = plt.subplots(nrows=n_items, figsize=figsize, sharex=True)
-
-            c = 0
-            for i, (g, cond) in enumerate(zip(unique_groups, valid_groups_features)):
-                if cond:
-                    ts_subset = self.features.sel_attr({group_by_attr: g})
-                    for k, v in ts_subset._data_vars_features.items():
-                        x = v.time
-                        y = v.values[:, 0]
-                        axs[c].plot(x, y, label=k)
-                    axs[c].legend()
-                    axs[c].set_title("Features: " + str(g))
-                    c += 1
-
-            for i, (g, cond) in enumerate(zip(unique_groups, valid_group_labels)):
-                if cond:
-                    ts_subset = self.labels.sel_attr({group_by_attr: g})
-                    for k, v in ts_subset._data_vars_labels.items():
-                        x = v.time
-                        y = v.values[:, 0]
-                        axs[c].plot(x, y, label=k)
-                    axs[c].legend()
-                    axs[c].set_title("Labels: " + str(g))
-                    c += 1
-
 
 class _TimeseriesView(Timeseries):
     """Hidden class for subset of timeseries data (olabels or features)"""
@@ -729,7 +555,6 @@ class _TimeseriesView(Timeseries):
         super().__init__(features=features, labels=labels)
         self._x_class_ = "_features_or_labels_"
 
-    # Not used currently
     def ____getitem__(self, key):
 
         key = self._key_to_str(key)

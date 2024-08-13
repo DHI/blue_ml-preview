@@ -29,6 +29,7 @@ class _Attributes:
     def __init__(self):
         self._item_type = "N/A"
         self._location_name = "N/A"
+        self._transforms = None
 
     def _repr_str(self, sep="\n", tab="   ", str_header="Attributes:\n"):
         str_custom = sep.join([f"{tab}{i}: {j}" for i, j in self.to_dict().items()])
@@ -39,6 +40,16 @@ class _Attributes:
         str_custom = self._repr_str(sep="\n", tab="   ")
 
         return str_custom
+
+    def __contains__(self, key):
+        if key == "item_type":
+            return True
+        elif key == "location_name":
+            return True
+        elif key in self.__dict__.keys():
+            return True
+        else:
+            return False
 
     def __getitem__(self, key):
         if key == "item_type":
@@ -51,12 +62,8 @@ class _Attributes:
             raise KeyError(f"{key} not found in attributes")
 
     def to_dict(self):
-        dict_tmp = {"item_type": self.item_type, "location_name": self.location_name}
-        user_dict = {
-            i: j
-            for i, j in self.__dict__.items()
-            if i not in ["_item_type", "_location_name"]
-        }
+        dict_tmp = {"item_type": self.item_type, "location_name": self.location_name, "transforms": self.transforms}
+        user_dict = {i: j for i, j in self.__dict__.items() if i not in ["_item_type", "_location_name", "_transforms"]}
         dict_tmp.update(user_dict)
         return dict_tmp
 
@@ -106,11 +113,13 @@ class TimeseriesItem:
         time=None,
         item_type=ItemType.Undefined,
         attrs=None,
+        names=None,
         preprocess="auto",
     ):
         # Initialize
         self._init_data(data, time)
         self._init_attrs(data, item_type, attrs)
+        self._init_names(names)
         self.loc = _tsIndexer(self)
         self.iloc = _tsiIndexer(self)
 
@@ -136,6 +145,7 @@ class TimeseriesItem:
         elif isinstance(data, np.ndarray) | isinstance(data, list):
             # Data
             self._ds = pd.DataFrame(data)
+            self._ds.columns = [f"Item_{i}" for i in range(len(self._ds.columns))]
             if time is not None:
                 self._ds.index = pd.to_datetime(time)
 
@@ -164,11 +174,26 @@ class TimeseriesItem:
         elif isinstance(attrs, _Attributes):
             self.attrs = attrs
 
+    def _init_names(self, names):
+        if names is not None:
+            self.names = names
+
     def __getitem__(self, key):
+        # Select by name
+        if isinstance(key, str) and key in self._ds.columns:
+            return self._ds[key]
+        # Select by index
         return TimeseriesItem(self._ds.loc[key], attrs=self.attrs)
 
     def __len__(self):
         return len(self._ds)
+
+    # Callable by numpy functions
+    def __array__(self):
+        return self._ds.values
+
+    def __array_wrap__(self, result):
+        return TimeseriesItem(result, attrs=self.attrs, names=self.names, time=self.time)
 
     @property
     def is_transform_fitted(self):
@@ -187,9 +212,7 @@ class TimeseriesItem:
         shp_in = self._ds.values.shape
         shp_out = values.shape
         if shp_in != shp_out:
-            raise ValueError(
-                f"Input shape {shp_in} does not match output shape {shp_out}"
-            )
+            raise ValueError(f"Input shape {shp_in} does not match output shape {shp_out}")
         self._ds = self._ds.where(np.full(self._ds.values.shape, False), values)
 
     @property
@@ -237,9 +260,7 @@ class TimeseriesItem:
             return ", ".join("{:10.4f}".format(x) for x in vals)
 
         def str_types(types):
-            return (
-                " " * 25 + "" + ", ".join("{:10}".format(x.name) for x in types) + ","
-            )
+            return " " * 25 + "" + ", ".join("{:10}".format(x.name) for x in types) + ","
 
         def str_col(time, val):
             str_val = str_vals(val)
@@ -250,9 +271,7 @@ class TimeseriesItem:
         str_time_hdr = f"'' (time : {len(self.time)})"
         # Time
         lst_time = pd.to_datetime(self.time.values)
-        date_str = (
-            f"   {lst_time[0]:%Y-%m-%d %H:%M:%S} - {lst_time[-1]:%Y-%m-%d %H:%M:%S}"
-        )
+        date_str = f"   {lst_time[0]:%Y-%m-%d %H:%M:%S} - {lst_time[-1]:%Y-%m-%d %H:%M:%S}"
 
         # Values
         str_values = []

@@ -35,13 +35,13 @@ def get_modelling_elements(
     if drop_features:
         features_df = features_df.drop(columns=drop_features)
 
-    global_covariates = TimeSeries.from_series(pd_series=features_df, freq="h")
+    covariates = TimeSeries.from_series(pd_series=features_df, freq="h")
 
     target_scaler = Scaler()
     covariate_scaler = Scaler()
 
     target_scaler.fit(target_as_series)
-    covariate_scaler.fit(global_covariates)
+    covariate_scaler.fit(covariates)
 
     train_test_cutoff = 0.8
     train_val_cutoff = 0.8
@@ -51,9 +51,8 @@ def get_modelling_elements(
 
     train_test_validation = (train, test, validation)
     scalers = (target_scaler, covariate_scaler)
-    covariates_scaled = covariate_scaler.transform(global_covariates)
 
-    return train_test_validation, scalers, covariates_scaled
+    return train_test_validation, scalers, covariates
 
 
 def get_index_tuples_for_training(

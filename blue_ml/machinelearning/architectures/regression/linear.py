@@ -7,10 +7,12 @@ from darts import TimeSeries
 from sklearn.linear_model import LinearRegression
 
 from blue_ml.machinelearning.utils import get_values
-from blue_ml.machinelearning.architectures.base_class import BlueMLModel
+from blue_ml.machinelearning.architectures.regression.base_class import (
+    BlueRegressionModel,
+)
 
 
-class BlueLinearModel(BlueMLModel):
+class BlueLinearModel(BlueRegressionModel):
     def __init__(self, **kwargs):
         self.model = LinearRegression(**kwargs)
 

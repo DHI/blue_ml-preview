@@ -10,7 +10,7 @@ from darts import TimeSeries
 from abc import ABC, abstractmethod
 
 
-class BlueMLModel(ABC):
+class BlueRegressionModel(ABC):
 
     @abstractmethod
     def fit(

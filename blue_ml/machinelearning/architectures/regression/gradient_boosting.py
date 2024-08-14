@@ -8,10 +8,12 @@ from darts import TimeSeries
 from xgboost import XGBRegressor
 
 from blue_ml.machinelearning.utils import get_index_tuples_for_training, get_values
-from blue_ml.machinelearning.architectures.base_class import BlueMLModel
+from blue_ml.machinelearning.architectures.regression.base_class import (
+    BlueRegressionModel,
+)
 
 
-class BlueXGBoost(BlueMLModel):
+class BlueXGBoost(BlueRegressionModel):
     def __init__(self, **kwargs):
         self._set_model(kwargs)
 

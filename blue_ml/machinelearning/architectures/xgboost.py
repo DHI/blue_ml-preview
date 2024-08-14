@@ -5,34 +5,26 @@ import pandas as pd
 from typing import Union
 
 from darts import TimeSeries
-
 from xgboost import XGBRegressor
-from blue_ml.machinelearning.utils import get_index_tuples_for_training
 
+from blue_ml.machinelearning.utils import get_index_tuples_for_training, get_values
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 
 
 class BlueXGBoost(BlueMLModel):
     def __init__(self, **kwargs):
-        self._best_params = kwargs
-        self.model = None
+        self._set_model(kwargs)
+
+    def _set_model(self, params: dict):
+        self.model = XGBRegressor(**params)
 
     def fit(
         self,
         train: Union[np.array, pd.Series, TimeSeries],
         covariates: Union[np.array, pd.DataFrame, TimeSeries],
     ):
-        self.model = XGBRegressor(**self._best_params)
 
         # TODO: assert train and covariates have same index
-
-        def get_values(array_like: Union[np.array, pd.Series, TimeSeries]):
-            if isinstance(array_like, pd.Series):
-                return array_like.values
-            elif isinstance(array_like, TimeSeries):
-                return array_like.values()
-            else:
-                return array_like
 
         y_ = get_values(train)
         X_ = get_values(covariates)
@@ -47,9 +39,10 @@ class BlueXGBoost(BlueMLModel):
         self,
         covariates: Union[np.array, pd.DataFrame, TimeSeries],
     ):
-        return self.model.predict(covariates)
+        X_ = get_values(covariates)
+        return self.model.predict(X_)
 
-    def finetune(self, train: TimeSeries, covariates: TimeSeries, n_iters: int = 100):
+    def finetune(self, target: TimeSeries, covariates: TimeSeries, n_iters: int = 100):
 
         def objective(trial):
 
@@ -78,11 +71,11 @@ class BlueXGBoost(BlueMLModel):
                 gamma=gamma,
             )
 
-            train_index_tuples = get_index_tuples_for_training(train)
+            train_index_tuples = get_index_tuples_for_training(target)
             rmses_ = []
             for train_idx, val_idx in train_index_tuples:
 
-                y_i = train[train_idx].values()
+                y_i = target[train_idx].values()
                 X_i = covariates[train_idx].values()
 
                 idx_fit = np.where(~np.isnan(y_i))[0]
@@ -93,7 +86,7 @@ class BlueXGBoost(BlueMLModel):
 
                 # Evaluate model accuracy on validation set
                 X_val_i = covariates[val_idx].values()
-                y_val_i = train[val_idx].values()
+                y_val_i = target[val_idx].values()
 
                 idx_fit = np.where(~np.isnan(y_val_i))[0]
                 y_val_i = y_val_i[idx_fit]
@@ -111,4 +104,4 @@ class BlueXGBoost(BlueMLModel):
         study.optimize(objective, n_trials=n_iters)
 
         # Print best parameters and best RMSE
-        self._best_params = study.best_params
+        self._set_model(study.best_params)

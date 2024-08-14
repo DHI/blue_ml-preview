@@ -1,11 +1,21 @@
 import pandas as pd
+import numpy as np
 
 from itertools import combinations
-from typing import List, Tuple
+from typing import List, Tuple, Union
 
 from darts import TimeSeries
 from darts.dataprocessing.transformers import Scaler
 from darts.utils.model_selection import train_test_split
+
+
+def get_values(array_like: Union[np.array, pd.Series, TimeSeries]):
+    if isinstance(array_like, pd.Series):
+        return array_like.values
+    elif isinstance(array_like, TimeSeries):
+        return array_like.values()
+    else:
+        return array_like
 
 
 def get_modelling_elements(

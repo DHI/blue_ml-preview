@@ -163,8 +163,202 @@ class ModelSetup:
         return dict_score
 
 
+class _Loss:
+    @staticmethod
+    def mae():
+        return tf.keras.losses.MeanAbsoluteError()
+
+    @staticmethod
+    def mse():
+        return tf.keras.losses.MeanSquaredError()
+
+    @staticmethod
+    def mape():
+        return tf.keras.losses.MeanAbsolutePercentageError()
+
+    @staticmethod
+    def huber():
+        return tf.keras.losses.Huber()
+
+    @staticmethod
+    def logcosh():
+        return tf.keras.losses.LogCosh()
+
+    @staticmethod
+    def msle():
+        return tf.keras.losses.MeanSquaredLogarithmicError()
+
+    @staticmethod
+    def sparse_categorical_crossentropy():
+        return tf.keras.losses.SparseCategoricalCrossentropy()
+
+    @staticmethod
+    def binary_crossentropy():
+        return tf.keras.losses.BinaryCrossentropy()
+
+    @staticmethod
+    def kullback_leibler_divergence():
+        return tf.keras.losses.KLDivergence()
+
+    @staticmethod
+    def cosine_similarity():
+        return tf.keras.losses.CosineSimilarity()
+
+
+class _Metrics:
+    @staticmethod
+    def mae():
+        return tf.keras.metrics.MeanAbsoluteError()
+
+    @staticmethod
+    def mse():
+        return tf.keras.metrics.MeanSquaredError()
+
+    @staticmethod
+    def mape():
+        return tf.keras.metrics.MeanAbsolutePercentageError()
+
+    @staticmethod
+    def huber():
+        return tf.keras.metrics.Huber()
+
+    @staticmethod
+    def logcosh():
+        return tf.keras.metrics.LogCosh()
+
+    @staticmethod
+    def msle():
+        return tf.keras.metrics.MeanSquaredLogarithmicError()
+
+    @staticmethod
+    def sparse_categorical_crossentropy():
+        return tf.keras.metrics.SparseCategoricalCrossentropy()
+
+    @staticmethod
+    def binary_crossentropy():
+        return tf.keras.metrics.BinaryCrossentropy()
+
+    @staticmethod
+    def kullback_leibler_divergence():
+        return tf.keras.metrics.KLDivergence()
+
+    @staticmethod
+    def cosine_similarity():
+        return tf.keras.metrics.CosineSimilarity()
+
+
+class _Optimizer:
+    @staticmethod
+    def adam():
+        return tf.keras.optimizers.Adam()
+
+    @staticmethod
+    def sgd():
+        return tf.keras.optimizers.SGD()
+
+    @staticmethod
+    def rmsprop():
+        return tf.keras.optimizers.RMSprop()
+
+    @staticmethod
+    def adagrad():
+        return tf.keras.optimizers.Adagrad()
+
+    @staticmethod
+    def adadelta():
+        return tf.keras.optimizers.Adadelta()
+
+    @staticmethod
+    def adamax():
+        return tf.keras.optimizers.Adamax()
+
+    @staticmethod
+    def nadam():
+        return tf.keras.optimizers.Nadam()
+
+    @staticmethod
+    def ftrl():
+        return tf.keras.optimizers.Ftrl()
+
+    @staticmethod
+    def adamw():
+        return tf.keras.optimizers.AdamW()
+
+    @staticmethod
+    def nesterov():
+        return tf.keras.optimizers.SGD(nesterov=True)
+
+    @staticmethod
+    def adagrad():
+        return tf.keras.optimizers.Adagrad()
+
+    @staticmethod
+    def adadelta():
+        return tf.keras.optimizers.Adadelta()
+
+    @staticmethod
+    def adamax():
+        return tf.keras.optimizers.Adamax()
+
+    @staticmethod
+    def nadam():
+        return tf.keras.optimizers.Nadam()
+
+    @staticmethod
+    def ftrl():
+        return tf.keras.optimizers.Ftrl()
+
+    @staticmethod
+    def adamw():
+        return tf.keras.optimizers.AdamW()
+
+    @staticmethod
+    def nesterov():
+        return tf.keras.optimizers.SGD(nesterov=True)
+
+    @staticmethod
+    def adagrad():
+        return tf.keras.optimizers.Adagrad()
+
+    @staticmethod
+    def adadelta():
+        return tf.keras.optimizers.Adadelta()
+
+    @staticmethod
+    def adamax():
+        return tf.keras.optimizers.Adamax()
+
+    @staticmethod
+    def nadam():
+        return tf.keras.optimizers.Nadam()
+
+    @staticmethod
+    def ftrl():
+        return tf.keras.optimizers.Ftrl()
+
+    @staticmethod
+    def adamw():
+        return tf.keras.optimizers.AdamW()
+
+    @staticmethod
+    def nesterov():
+        return tf.keras.optimizers.SGD(nesterov=True)
+
+    @staticmethod
+    def adagrad():
+        return tf.keras.optimizers.Adagrad()
+
+    @staticmethod
+    def adadelta():
+        return tf.keras.optimizers.Adadelta()
+
+
 class ModelPresets:
     """Preset models for the timeseries prediction"""
+
+    LOSS = _Loss
+    METRICS = _Metrics
+    OPTIMIZER = _Optimizer
 
     @staticmethod
     def linear():

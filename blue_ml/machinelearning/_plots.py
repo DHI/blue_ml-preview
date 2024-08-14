@@ -43,6 +43,10 @@ def timeseries(
         ax.set_ylim(y_min, y_max)
         ax.grid(ls="--")
 
+        # Legend
+        if i == 0:
+            ax.legend()
+
     return fig, axs
 
 

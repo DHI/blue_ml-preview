@@ -35,6 +35,7 @@ _styles = (
     r".boxeditem {",
     r"    padding: 2px 5px;",
     r"    background-color: #ffffff;",
+    r"    max-width: 700px;",
     # r'    opacity: .4;'
     # r'    color: #black;',
     # r'    font-size: 15px;'
@@ -83,6 +84,11 @@ def multiline_box(str_out):
     return str_out
 
 
+def textlist_box(str_out):
+    str_out = ['<div class="textlist">' + s + "</div>" for s in str_out]
+    return str_out
+
+
 def create_boxed_item(title, content, n=0):
 
     title_format = rf"<strong>{title}</strong> (n={n})"
@@ -96,7 +102,7 @@ def dict_to_collapsble_list(dct):
         # Setup attributes
         attrs = tsi.attrs.to_dict()
         attr_str = [f"<strong>{k}</strong>: {v}" for k, v in attrs.items()]
-        attr_str = multiline_box(attr_str)
+        attr_str = textlist_box(attr_str)
 
         # Title
         n_time = len(tsi.time)
@@ -120,11 +126,11 @@ def dict_to_collapsble_list(dct):
 def repr_time(ts):
     if ts.is_time_valid:
         time0 = rf'<font color="black"> {ts.time[0]} - {ts.time[-1]} </font>'
-        time = multiline_box([time0])
+        time = textlist_box([time0])
     else:
         time0 = rf'<font color="black"> {ts.time[0]} - {ts.time[-1]} (joint)</font>'
         time1 = rf'<font color="grey"> {ts._time_all[0]} - {ts._time_all[-1]} (all) </font>'
-        time = multiline_box([time0, time1])
+        time = textlist_box([time0, time1])
     time_html = create_boxed_item("Time", time, n=len(ts._time_all))
     return time_html
 

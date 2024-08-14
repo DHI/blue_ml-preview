@@ -12,6 +12,7 @@ import warnings
 from ._itemtype import ItemType
 from .preprocessing._transforms import Transformer, TransformMaps, ToComponents
 from ._timeseries_item import TimeseriesItem
+from .html._repr import _repr_html_
 from .plotting._plot import _Plotter
 from typing import Iterable
 
@@ -128,6 +129,9 @@ class Timeseries:
                 str_time_h = f"time: {len(lst_time_out)} (all), {len(lst_time_in)} (joint)"
 
         return str_time, str_time_h
+
+    def _repr_html_(self):
+        return _repr_html_(self)
 
     def __repr__(self):
         # Date time info
@@ -612,6 +616,10 @@ class FeaturesView(_TimeseriesView):
 
         return repr_str
 
+    def to_dataframe(self, join="inner"):
+        df = super().to_dataframe(join=join)
+        return df["x"]
+
 
 class LabelsView(_TimeseriesView):
     def __init__(self, labels=None):
@@ -629,3 +637,7 @@ class LabelsView(_TimeseriesView):
         repr_str = "\n".join([str_header, str_time, str_labels])
 
         return repr_str
+
+    def to_dataframe(self, join="inner"):
+        df = super().to_dataframe(join=join)
+        return df["y"]

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Page Title</title>
+</head>
+<body style="font-family: Arial;"></body>
+
+<h1>This is a Heading</h1>
+<p>This is a paragraph update.</p>
+<button type="button" data-toggle="collapse" data-target="#textbox">Toggle Textbox</button>
+<div id="textbox" class="collapse">
+    <textarea rows="4" cols="50">This is a collapsible textbox.</textarea>
+</div>
+
+
+
+
+<script>
+function toggleParagraph(eId) {
+    var paragraph = document.getElementById(eId);
+    if (paragraph.style.display === "none") {
+        paragraph.style.display = "block";
+    } else {
+        paragraph.style.display = "none";
+    }
+}
+</script>
+
+<p onclick="toggleParagraph('toggleParagraph')">THIS IS THE MAIN TEXT1</p>
+<p id="toggleParagraph" style="display: none;"> - This is the toggled paragraph1.</p>
+
+
+<p onclick="toggleParagraph('toggleParagraph2')">+</p>
+<p id="toggleParagraph2" style="display: none;"> - This is the toggled paragraph2.</p>
+
+
+<p onclick="toggleParagraph2()">This is a paragraph update2.</p>
+
+<script>
+function toggleParagraph2() {
+    var paragraph = document.getElementById("toggleParagraph2");
+    if (paragraph.style.display === "none") {
+        paragraph.style.display = "block";
+    } else {
+        paragraph.style.display = "none";
+    }
+}
+</script>
+
+<p id="toggleParagraph2" style="display: none;">This is the toggled paragraph.</p>
+
+
+</body>
+</html>

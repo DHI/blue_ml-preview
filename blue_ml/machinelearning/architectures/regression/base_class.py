@@ -9,23 +9,41 @@ from darts import TimeSeries
 
 from abc import ABC, abstractmethod
 
+from blue_ml.machinelearning.utils import get_values
+
 
 class BlueRegressionModel(ABC):
 
+    def __init__(self, **kwargs):
+        self._initialize_model(kwargs)
+
     @abstractmethod
+    def _initialize_model(self, params: Optional[dict] = None):
+        self.model = None
+
     def fit(
         self,
         train: Union[np.array, pd.Series, TimeSeries],
         covariates: Union[np.array, pd.DataFrame, TimeSeries],
     ):
-        pass
 
-    @abstractmethod
+        # TODO: assert train and covariates have same index
+
+        y_ = get_values(train)
+        X_ = get_values(covariates)
+
+        idx_fit = np.where(~np.isnan(y_))[0]
+        y_ = y_[idx_fit]
+        X_ = X_[idx_fit]
+
+        self.model.fit(X=X_, y=y_)
+
     def predict(
         self,
         covariates: Union[np.array, pd.DataFrame, TimeSeries],
     ):
-        pass
+        X_ = get_values(covariates)
+        return self.model.predict(X_)
 
     def pickle(self, model_name: str, model_folder: Optional[str] = "./"):
 

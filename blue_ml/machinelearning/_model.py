@@ -25,9 +25,9 @@ class ModelSetup:
     ):
         self.model = model
 
-        self.loss = loss
-        self.optimizer = optimizer
-        self.metrics = metrics
+        self._loss = loss
+        self._optimizer = optimizer
+        self._metrics = metrics
         self.callbacks = callbacks
 
         # Window function
@@ -45,8 +45,35 @@ class ModelSetup:
     def name(self):
         return self.model.name
 
+    @property
+    def loss(self):
+        return self._loss
+
+    @loss.setter
+    def loss(self, loss):
+        self._loss = loss
+        self.model.compile(loss=loss, optimizer=self.model.optimizer, metrics=self.model.metrics)
+
+    @property
+    def optimizer(self):
+        return self._optimizer
+
+    @optimizer.setter
+    def optimizer(self, optimizer):
+        self._optimizer = optimizer
+        self.model.compile(loss=self.model.loss, optimizer=optimizer, metrics=self.model.metrics)
+
+    @property
+    def metrics(self):
+        return self._metrics
+
+    @metrics.setter
+    def metrics(self, metrics):
+        self._metrics = metrics
+        self.model.compile(loss=self.model.loss, optimizer=self.model.optimizer, metrics=metrics)
+
     def compile(self):
-        self.model.compile(loss=self.loss, optimizer=self.optimizer, metrics=self.metrics)
+        self.model.compile(loss=self.model.loss, optimizer=self.model.optimizer, metrics=self.model.metrics)
 
     def summary(self):
         if self.model.built:
@@ -361,7 +388,49 @@ class ModelPresets:
     OPTIMIZER = _Optimizer
 
     @staticmethod
-    def linear():
+    def _set_params(loss, optimizer, metrics, callbacks):
+        loss = ModelPresets._set_loss(loss)
+        optimizer = ModelPresets._set_optimizer(optimizer)
+        metrics = ModelPresets._set_metrics(metrics)
+        callbacks = ModelPresets._set_callbacks(callbacks)
+
+        return {
+            "loss": loss,
+            "optimizer": optimizer,
+            "metrics": metrics,
+            "callbacks": callbacks,
+        }
+
+    @staticmethod
+    def _set_loss(loss="auto"):
+        if isinstance(loss, str) and loss == "auto":
+            return ModelPresets.LOSS.mse()
+        else:
+            return loss
+
+    @staticmethod
+    def _set_optimizer(optimizer="auto"):
+        if isinstance(optimizer, str) and optimizer == "auto":
+            return ModelPresets.OPTIMIZER.adam()
+        else:
+            return optimizer
+
+    @staticmethod
+    def _set_metrics(metrics="auto"):
+        if isinstance(metrics, str) and metrics == "auto":
+            return ModelPresets.METRICS.mae()
+        else:
+            return metrics
+
+    @staticmethod
+    def _set_callbacks(callbacks="auto"):
+        if isinstance(callbacks, str) and callbacks == "auto":
+            return tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=2, mode="min")
+        else:
+            return callbacks
+
+    @staticmethod
+    def linear(loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):
         # The model
         seq_model = tf.keras.Sequential([tf.keras.layers.Dense(units=1)], name="Linear")
 
@@ -372,12 +441,12 @@ class ModelPresets:
         model = dict(model=seq_model, window=w)
 
         # Add the generic settings
-        model.update(ModelPresets.generic_settings())
+        model.update(ModelPresets._set_params(loss, optimizer, metrics, callbacks))
 
         return model
 
     @staticmethod
-    def dense():
+    def dense(loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):
         # The model
         seq_model = tf.keras.Sequential(
             [
@@ -395,12 +464,12 @@ class ModelPresets:
         model = dict(model=seq_model, window=w)
 
         # Add the generic settings
-        model.update(ModelPresets.generic_settings())
+        model.update(ModelPresets._set_params(loss, optimizer, metrics, callbacks))
 
         return model
 
     @staticmethod
-    def lstm(timesteps_input):
+    def lstm(timesteps_input, loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):
         seq_model = tf.keras.Sequential(
             [
                 tf.keras.layers.LSTM(64, return_sequences=True),
@@ -417,12 +486,12 @@ class ModelPresets:
         model = dict(model=seq_model, window=w)
 
         # Add the generic settings
-        model.update(ModelPresets.generic_settings())
+        model.update(ModelPresets._set_params(loss, optimizer, metrics, callbacks))
 
         return model
 
     @staticmethod
-    def conv(timesteps_input):
+    def conv(timesteps_input, loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):
         seq_model = tf.keras.Sequential(
             [
                 tf.keras.layers.Conv1D(filters=32, kernel_size=(timesteps_input,), activation="relu"),
@@ -439,12 +508,12 @@ class ModelPresets:
         model = dict(model=seq_model, window=w)
 
         # Add the generic settings
-        model.update(ModelPresets.generic_settings())
+        model.update(ModelPresets._set_params(loss, optimizer, metrics, callbacks))
 
         return model
 
     @staticmethod
-    def multistepdense(timesteps_input):
+    def multistepdense(timesteps_input, loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):
         # The model
         seq_model = tf.keras.Sequential(
             [
@@ -467,7 +536,7 @@ class ModelPresets:
         model = dict(model=seq_model, window=w)
 
         # Add the generic settings
-        model.update(ModelPresets.generic_settings())
+        model.update(ModelPresets._set_params(loss, optimizer, metrics, callbacks))
 
         return model
 

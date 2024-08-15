@@ -41,6 +41,36 @@ class ModelSetup:
         # Autoreporting
         self.report = AutoReport(self)
 
+    def __repr__(self):
+        # LAYERS
+        str_head = f"MODEL: '{self.name}'"
+        str_built = f"Built: {self.model.built}"
+        str_layers = "layers "
+        for l in self.model.layers:
+            str_layers = str_layers + "\n - " + str(l)
+
+        def as_list(x):
+            if x is None:
+                return ["(none)"]
+            if not hasattr(x, "__len__"):
+                x = [x]
+            return x
+
+        def listed(name, lst):
+            str_return = name
+            for l in lst:
+                str_return = str_return + "\n - " + str(l)
+            return str_return
+
+        str_loss = listed("LOSS", as_list(self.loss))
+        str_opt = listed("OPTIMIZER", as_list(self.optimizer))
+        str_metrics = listed("METRICS", as_list(self.metrics))
+        str_callbacks = listed("CALLBACKS", as_list(self.callbacks))
+
+        str_concat = "\n".join([str_head, str_built, str_layers, str_loss, str_opt, str_metrics, str_callbacks])
+
+        return str_concat
+
     @property
     def name(self):
         return self.model.name

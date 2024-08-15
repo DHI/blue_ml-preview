@@ -5,14 +5,10 @@ import matplotlib.dates as mdates
 import modelskill as ms
 
 
-def timeseries(
-    df_test, df_predict, ts_window="28days", x_date_format="%Y-%m-%d", no_plots=3, dist="even", y_min=0, y_max=4
-):
-
-    no_plots = 3
-    dist = "even"
-    y_min = 0
-    y_max = 4
+def timeseries(df_test, df_predict, ts_window="28days", x_date_format="%Y-%m-%d", no_plots=3, dist="even", axlim=None):
+    y_min, y_max = None, None
+    if axlim is not None:
+        y_min, y_max = axlim
 
     # Select subsets in time
     ## Minimum and maximum timestep indices
@@ -50,7 +46,10 @@ def timeseries(
     return fig, axs
 
 
-def scatter(df_test, df_predict):
+def scatter(df_test, df_predict, axlim=None):
+    y_min, y_max = None, None
+    if axlim is not None:
+        y_min, y_max = axlim
 
     # Model skill implementation
     ms.settings.load_style(name="MOOD")
@@ -60,4 +59,7 @@ def scatter(df_test, df_predict):
     ax = plt.gca()
     ax.set_xlabel("Truth")
     ax.set_ylabel("Prediction")
+    ax.set_title(df_predict.columns[0])
+    ax.set_xlim(y_min, y_max)
+    ax.set_ylim(y_min, y_max)
     return s

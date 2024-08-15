@@ -23,8 +23,8 @@ class AutoReport:
     def __init__(self, model):
         self.model = model
 
-    def __call__(self, ts_test):
-        self.report(ts_test)
+    def __call__(self, ts_test, axlim=None):
+        self.report(ts_test, axlim=axlim)
 
     def evaluate(self, ts_test):
         # Create a DataFrame
@@ -102,7 +102,7 @@ class AutoReport:
         )
         printm(str_mod)
 
-    def report(self, ts_test):
+    def report(self, ts_test, axlim=None):
         # For now only Timeseries is compatible
         if not isinstance(ts_test, Timeseries):
             raise ValueError("ts_test must be a Timeseries")
@@ -131,11 +131,11 @@ class AutoReport:
         printm("---\n# Validation")
         ## Plot Ts
         printm("### Time series plot")
-        timeseries(df_test, df_predict)
+        timeseries(df_test, df_predict, axlim=axlim)
         plt.show()
         ## Plot Scatter
         printm("### Scatter plot")
-        scatter(df_test, df_predict)
+        scatter(df_test, df_predict, axlim=axlim)
         plt.show()
         ## Metrics Table
         printm("### Metrics")

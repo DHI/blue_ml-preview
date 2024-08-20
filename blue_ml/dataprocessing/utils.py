@@ -2,7 +2,6 @@ import os
 import re
 import warnings
 
-import numpy as np
 import xarray as xr
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -11,7 +10,6 @@ from typing import List, Literal, Optional, Union
 
 from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
-from blue_ml.dataprocessing.categories import Magnitude
 
 
 def is_global(fn: str) -> bool:
@@ -245,36 +243,6 @@ def prune_variables(
         column_pairs.append((chosen_model, variable))
 
     return df[column_pairs]
-
-
-def transform_all_directions_to_harmonics(data):
-
-    def transform_to_sin(x):
-        return np.sin(2 * np.pi * (x / 360))
-
-    def transform_to_cos(x):
-        return np.cos(2 * np.pi * (x / 360))
-
-    data = data.copy()
-
-    direction_variables = select_variable_names(
-        magnitude=[
-            Magnitude.WindDirection,
-            Magnitude.WaveDirection,
-            Magnitude.CurrentDirection,
-        ]
-    )
-
-    replaced_variables = []
-    for dcn in direction_variables:
-        if dcn in data.columns:
-            sin_dcn, cos_dcn = f"sin - {dcn}", f"cos - {dcn}"
-            data[sin_dcn] = data[dcn].apply(transform_to_sin)
-            data[cos_dcn] = data[dcn].apply(transform_to_cos)
-
-            replaced_variables.append(dcn)
-
-    return data, replaced_variables
 
 
 # PLOTTING #####################################################################################

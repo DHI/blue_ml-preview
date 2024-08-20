@@ -14,6 +14,9 @@ from darts import TimeSeries
 from blue_ml.dataprocessing.utils import extract_parentheses
 
 
+cmap = plt.get_cmap("tab20")
+
+
 def fit_cluster_estimator(
     X: Union[np.array, pd.DataFrame, TimeSeries], max_n_clusters: int = 10, **kwargs
 ) -> GaussianMixture:
@@ -67,16 +70,7 @@ def plot_scatter_by_variable(
 
     fig, axes = plt.subplots(3, 7, figsize=(16, 8))
 
-    colors = [
-        "seagreen",
-        "steelblue",
-        "orangered",
-        "goldenrod",
-        "hotpink",
-        "slateblue",
-        "maroon",
-    ]
-    background_colors = [sns.desaturate(colors[k], 0.7) for k in cluster_labels]
+    background_colors = [sns.desaturate(cmap(k), 0.7) for k in cluster_labels]
 
     n_smooth_points = 100
 
@@ -109,7 +103,7 @@ def plot_scatter_by_variable(
                 hires_y[idx], lores_x[idx], frac=1, xvals=x_loess
             )
 
-            axes[r][c].plot(x_loess, y_loess, c=colors[cluster], linewidth=2)
+            axes[r][c].plot(x_loess, y_loess, c=cmap(cluster), linewidth=2)
 
         if cn == highlight_variable:
             for axis in ["top", "bottom", "left", "right"]:
@@ -129,21 +123,13 @@ def plot_scatter_by_variable(
         i += 1
 
     plt.tight_layout()
-    plt.show()
+    fig.show()
 
 
 def plot_timeseries(df: pd.DataFrame, variable: str, cluster_labels: List):
     fig, ax = plt.subplots(1, 1, figsize=(20, 4))
-    colors = [
-        "seagreen",
-        "steelblue",
-        "orangered",
-        "goldenrod",
-        "hotpink",
-        "slateblue",
-        "maroon",
-    ]
-    background_colors = [sns.desaturate(colors[k], 0.7) for k in cluster_labels]
+
+    background_colors = [sns.desaturate(cmap(k), 0.7) for k in cluster_labels]
 
     ax.scatter(df.index, df[variable].values, c=background_colors, s=3)
     ax.axhline(y=0, c="lightgrey", zorder=-1)
@@ -160,16 +146,7 @@ def compare_variable_by_cluster(
         1, len(np.unique(cluster_labels)), figsize=(20, 4), sharey=True
     )
 
-    colors = [
-        "seagreen",
-        "steelblue",
-        "orangered",
-        "goldenrod",
-        "hotpink",
-        "slateblue",
-        "maroon",
-    ]
-    background_colors = [sns.desaturate(colors[k], 0.7) for k in cluster_labels]
+    background_colors = [sns.desaturate(cmap(k), 0.7) for k in cluster_labels]
 
     for i, cluster in enumerate(np.unique(cluster_labels)):
         (idxs,) = np.where(cluster_labels == cluster)

@@ -42,7 +42,7 @@ class BlueRegressionModel(ABC):
     def predict(
         self,
         covariates: Union[np.array, pd.DataFrame, TimeSeries],
-    ):
+    ) -> np.array:
         X_ = get_values(covariates)
         return self.model.predict(X_)
 

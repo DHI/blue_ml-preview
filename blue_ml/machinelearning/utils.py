@@ -9,8 +9,10 @@ from darts.dataprocessing.transformers import Scaler
 from darts.utils.model_selection import train_test_split
 
 
-def get_values(array_like: Union[np.array, pd.Series, TimeSeries]):
+def get_values(array_like: Union[np.array, pd.Series, pd.DataFrame, TimeSeries]):
     if isinstance(array_like, pd.Series):
+        return array_like.values
+    elif isinstance(array_like, pd.DataFrame):
         return array_like.values
     elif isinstance(array_like, TimeSeries):
         return array_like.values()

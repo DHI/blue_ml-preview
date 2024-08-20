@@ -3,9 +3,8 @@ from blue_ml.machinelearning.architectures.regression.gradient_boosting import (
 )
 from blue_ml.machinelearning.architectures.regression.linear import (
     BlueLinearModel,
-    BlueClusteredLinearModel,
     BlueRidge,
 )
 
 
-__all__ = ["BlueXGBoost", "BlueLinearModel", "BlueRidge", "BlueClusteredLinearModel"]
+__all__ = ["BlueXGBoost", "BlueLinearModel", "BlueRidge"]

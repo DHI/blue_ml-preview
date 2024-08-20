@@ -1,6 +1,5 @@
 import optuna
 
-import pandas as pd
 import numpy as np
 
 from sklearn.linear_model import LinearRegression, Ridge
@@ -11,39 +10,19 @@ from sklearn.feature_selection import RFECV
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,
 )
-from blue_ml.dataprocessing.clustering import (
-    fit_cluster_estimator,
-    split_columns_by_category,
-)
 
 
 class BlueLinearModel(BlueRegressionModel):
     def _initialize_model(self, params: dict | None = None):
-        self.model = RFECV(LinearRegression(**params))
+        use_rfecv = False
+        if "use_rfecv" in params.keys():
+            use_rfecv = params["use_rfecv"]
+            del params["use_rfecv"]
 
-
-class BlueClusteredLinearModel(BlueRegressionModel):
-    def _initialize_model(self, params: dict | None = None):
-        self.model = LinearRegression(**params)
-
-    def custom_fit(
-        self,
-        train: pd.Series,
-        covariates: pd.DataFrame,
-    ):
-        cluster_estimator = fit_cluster_estimator(covariates.values)
-        split_covariates = split_columns_by_category(covariates, cluster_estimator)
-
-        self.fit(train=train, covariates=split_covariates)
-
-    def custom_predict(
-        self,
-        covariates: pd.DataFrame,
-    ):
-        cluster_estimator = fit_cluster_estimator(covariates.values)
-        split_covariates = split_columns_by_category(covariates, cluster_estimator)
-
-        return self.predict(covariates=split_covariates)
+        if use_rfecv:
+            self.model = RFECV(LinearRegression(**params))
+        else:
+            self.model = LinearRegression(**params)
 
 
 class BlueRidge(BlueRegressionModel):

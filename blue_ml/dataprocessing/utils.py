@@ -12,6 +12,12 @@ from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
 
 
+def extract_parentheses(text):
+    pattern = r"\((.*?)\)"
+    # Use regex to find all text within parentheses
+    return re.findall(pattern, text)
+
+
 def is_global(fn: str) -> bool:
     return "global" in fn.lower()
 
@@ -151,8 +157,7 @@ def write_dataset_as_dataframe(
 
 def create_column_shorthand(text: str) -> str:
     # Use regex to find all substrings within parentheses and following optional characters
-    pattern = r"\((.*?)\)(\w*)"
-    matches = re.findall(pattern, text)
+    matches = extract_parentheses(text)
     substring = ["".join(match) for match in matches][0]
     return substring.replace("{", "").replace("}", "")
 

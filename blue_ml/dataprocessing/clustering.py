@@ -39,7 +39,9 @@ def fit_cluster_estimator(
 
 
 def split_columns_by_category(
-    data: Union[pd.DataFrame, TimeSeries], cluster_estimator: GaussianMixture
+    data: Union[pd.DataFrame, TimeSeries],
+    cluster_estimator: GaussianMixture,
+    add_cluster_col: Optional[bool] = False,
 ) -> Union[pd.DataFrame, TimeSeries]:
 
     data_is_timeseries = isinstance(data, TimeSeries)
@@ -55,6 +57,10 @@ def split_columns_by_category(
             new_columns[new_col_name] = data[col].where(cluster_labels == category, 0)
 
     df_with_split_columns = pd.DataFrame(new_columns)
+
+    if add_cluster_col:
+        data["cluster"] = cluster_labels
+
     if data_is_timeseries:
         return TimeSeries.from_dataframe(df_with_split_columns)
     else:
@@ -123,7 +129,7 @@ def plot_scatter_by_variable(
         i += 1
 
     plt.tight_layout()
-    fig.show()
+    plt.show()
 
 
 def plot_timeseries(df: pd.DataFrame, variable: str, cluster_labels: List):
@@ -136,42 +142,66 @@ def plot_timeseries(df: pd.DataFrame, variable: str, cluster_labels: List):
     ax.set_xlim(df.index.min(), df.index.max())
 
     plt.tight_layout()
-    fig.show()
+    plt.show()
 
 
-def compare_variable_by_cluster(
+def plot_variable_comparison_by_cluster(
     df_lores: pd.DataFrame, df_hires: pd.DataFrame, variable: str, cluster_labels: List
 ):
+
+    unique_clusters = np.unique(cluster_labels)
+    n_clusters = len(unique_clusters)
+    max_n_cols = 7
+
+    n_cols = int(min(n_clusters, max_n_cols))
+    n_rows = int(np.ceil(n_clusters / max_n_cols))
+
+    col_coords, row_coords = np.meshgrid(np.arange(0, n_cols), np.arange(0, n_rows))
+    row_coords_ = row_coords.flatten()
+    col_coords_ = col_coords.flatten()
+
     fig, axes = plt.subplots(
-        1, len(np.unique(cluster_labels)), figsize=(20, 4), sharey=True
+        n_rows, n_cols, figsize=(20, int(4 * n_rows)), sharex=True, sharey=True
     )
 
     background_colors = [sns.desaturate(cmap(k), 0.7) for k in cluster_labels]
 
-    for i, cluster in enumerate(np.unique(cluster_labels)):
-        (idxs,) = np.where(cluster_labels == cluster)
+    i = 0
+    for c, r in zip(col_coords_, row_coords_):
+        if i < n_clusters:
+            cluster = unique_clusters[i]
 
-        lores_h_m0 = df_lores.iloc[idxs, :][variable]
-        hires_h_m0 = df_hires.iloc[idxs, :][variable]
+            if n_rows > 1:
+                ax_ = axes[r][c]
+            else:
+                ax_ = axes[i]
 
-        res = sm.OLS(
-            hires_h_m0, np.array([np.ones(len(idxs)), lores_h_m0]).T, hasconst=False
-        ).fit()
-        intercept, slope = res.params
-        colors_i = np.array(background_colors)[idxs]
-        axes[i].scatter(lores_h_m0, hires_h_m0, c=colors_i, s=4, alpha=0.2)
-        axes[i].axline(xy1=(0, intercept), slope=slope, c="black", zorder=0)
-        axes[i].axline((0, 0), (1, 1), c="lightgrey", zorder=-1)
+            # for i, cluster in enumerate(np.unique(cluster_labels)):
+            (idxs,) = np.where(cluster_labels == cluster)
 
-        axes[i].annotate(
-            f"Intercept: {round(intercept, 2)}\n Slope: {round(slope, 2)}",
-            xy=(0.05, 0.8),
-            xycoords="axes fraction",
-            fontsize=12,
-        )
+            lores_h_m0 = df_lores.iloc[idxs, :][variable]
+            hires_h_m0 = df_hires.iloc[idxs, :][variable]
 
-        axes[i].set_xlim(0, 4)
-        axes[i].set_ylim(0, 4)
+            res = sm.OLS(
+                hires_h_m0, np.array([np.ones(len(idxs)), lores_h_m0]).T, hasconst=False
+            ).fit()
+            intercept, slope = res.params
+            colors_i = np.array(background_colors)[idxs]
+            ax_.scatter(lores_h_m0, hires_h_m0, c=colors_i, s=4, alpha=0.2)
+            ax_.axline(xy1=(0, intercept), slope=slope, c="black", zorder=0)
+            ax_.axline((0, 0), (1, 1), c="lightgrey", zorder=-1)
+
+            ax_.annotate(
+                f"Intercept: {round(intercept, 2)}\n Slope: {round(slope, 2)}",
+                xy=(0.05, 0.8),
+                xycoords="axes fraction",
+                fontsize=12,
+            )
+
+            ax_.set_xlim(0, 5)
+            ax_.set_ylim(0, 5)
+
+            i += 1
 
     plt.tight_layout()
-    fig.show()
+    plt.show()

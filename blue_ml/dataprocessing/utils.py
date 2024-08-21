@@ -4,9 +4,13 @@ import warnings
 
 import xarray as xr
 import pandas as pd
+import numpy as np
 import matplotlib.pyplot as plt
 
 from typing import List, Literal, Optional, Union
+
+from darts import TimeSeries
+from sklearn.decomposition import PCA
 
 from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
@@ -248,6 +252,43 @@ def prune_variables(
         column_pairs.append((chosen_model, variable))
 
     return df[column_pairs]
+
+
+def filter_important_variables_by_pca(
+    X: Union[pd.DataFrame, TimeSeries],
+    n_pca_components: Optional[int] = 8,
+    loading_threshold: Optional[float] = 0.05,
+    verbose: Optional[bool] = False,
+):
+
+    if isinstance(X, TimeSeries):
+        X = X.pd_dataframe()
+
+    pca = PCA(
+        n_components=n_pca_components
+    )  # I select the components that explain 99% of the variance
+    pca.fit(X)
+
+    if verbose:
+        print("\n> PC explained variance ratio:")
+        print(
+            np.round(pca.explained_variance_ratio_, 3),
+            np.round(np.sum(pca.explained_variance_ratio_), 3),
+        )
+
+    components = pca.components_
+    feature_names = X.columns
+    components_df = pd.DataFrame(components, columns=feature_names)
+
+    # Next, I filter the components that have a loading lower than 0.05 (absolute)
+    # in their principal component
+    components_df.index = [f"PC{i}" for i in range(1, components_df.shape[0] + 1)]
+    components_df.index.name = "pc"
+    components_df.columns.name = "variable"
+
+    da = xr.DataArray(components_df.T)
+    da = da.where(np.abs(da) > loading_threshold, drop=True)
+    return da.coords["variable"].values
 
 
 # PLOTTING #####################################################################################

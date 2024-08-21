@@ -4,7 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from typing import Union, Optional, List
+from typing import Union, Optional, List, Literal
 
 import statsmodels.api as sm
 from sklearn.mixture import GaussianMixture
@@ -12,13 +12,17 @@ from sklearn.mixture import GaussianMixture
 from darts import TimeSeries
 
 from blue_ml.dataprocessing.utils import extract_parentheses
+from blue_ml.machinelearning.utils import get_lm_params
 
 
 cmap = plt.get_cmap("tab20")
 
 
 def fit_cluster_estimator(
-    X: Union[np.array, pd.DataFrame, TimeSeries], max_n_clusters: int = 10, **kwargs
+    X: Union[np.array, pd.DataFrame, TimeSeries],
+    min_n_clusters: int = 2,
+    max_n_clusters: int = 10,
+    **kwargs,
 ) -> GaussianMixture:
 
     if isinstance(X, pd.DataFrame):
@@ -27,7 +31,7 @@ def fit_cluster_estimator(
         X = X.values()
 
     aic_results = []
-    n_cluster_options = range(2, max_n_clusters)
+    n_cluster_options = range(min_n_clusters, max_n_clusters)
     for n_clusters in n_cluster_options:
         aic_results.append(
             GaussianMixture(n_components=n_clusters, **kwargs).fit(X).aic(X)
@@ -38,15 +42,41 @@ def fit_cluster_estimator(
     return GaussianMixture(n_components=n_clusters, **kwargs).fit(X)
 
 
-def split_columns_by_category(
+def expand_data_with_clusters(
     data: Union[pd.DataFrame, TimeSeries],
     cluster_estimator: GaussianMixture,
-    add_cluster_col: Optional[bool] = False,
-) -> Union[pd.DataFrame, TimeSeries]:
-
+    how: Literal["split", "onehot"],
+):
     data_is_timeseries = isinstance(data, TimeSeries)
     if data_is_timeseries:
         data = data.pd_dataframe()
+
+    if how == "split":
+        newdata = split_columns_by_category(data, cluster_estimator)
+    elif how == "onehot":
+        newdata = add_onehot_regime_columns(data, cluster_estimator)
+
+    if data_is_timeseries:
+        return TimeSeries.from_dataframe(newdata)
+    else:
+        return newdata
+
+
+def add_onehot_regime_columns(data: pd.DataFrame, cluster_estimator: GaussianMixture):
+
+    regimes = cluster_estimator.predict(data.values)
+    regimes_1h = pd.get_dummies(regimes).astype(int)
+    regimes_1h.columns = [f"r{r}" for r in regimes_1h.columns]
+    regimes_1h.index = data.index
+
+    return data.merge(regimes_1h, left_index=True, right_index=True)
+
+
+def split_columns_by_category(
+    data: pd.DataFrame,
+    cluster_estimator: GaussianMixture,
+    add_cluster_col: Optional[bool] = False,
+) -> Union[pd.DataFrame, TimeSeries]:
 
     cluster_labels = cluster_estimator.predict(data.values)
 
@@ -61,10 +91,7 @@ def split_columns_by_category(
     if add_cluster_col:
         data["cluster"] = cluster_labels
 
-    if data_is_timeseries:
-        return TimeSeries.from_dataframe(df_with_split_columns)
-    else:
-        return df_with_split_columns
+    return df_with_split_columns
 
 
 def plot_scatter_by_variable(
@@ -182,10 +209,8 @@ def plot_variable_comparison_by_cluster(
             lores_h_m0 = df_lores.iloc[idxs, :][variable]
             hires_h_m0 = df_hires.iloc[idxs, :][variable]
 
-            res = sm.OLS(
-                hires_h_m0, np.array([np.ones(len(idxs)), lores_h_m0]).T, hasconst=False
-            ).fit()
-            intercept, slope = res.params
+            intercept, slope = get_lm_params(lores_h_m0, hires_h_m0)
+
             colors_i = np.array(background_colors)[idxs]
             ax_.scatter(lores_h_m0, hires_h_m0, c=colors_i, s=4, alpha=0.2)
             ax_.axline(xy1=(0, intercept), slope=slope, c="black", zorder=0)

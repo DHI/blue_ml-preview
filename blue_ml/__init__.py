@@ -8,4 +8,5 @@ __all__ = [
     "ModelSetup",
     "ModelPresets",
     "ItemType",
-    "TimeseriesItem",]
+    "TimeseriesItem",
+]

@@ -6,6 +6,12 @@ from ._windowgenerator import WindowGenerator
 from ._reporting import AutoReport
 from ..timeseries import Timeseries
 
+def _as_list(x):
+    if x is None:
+        return None
+    if not hasattr(x, "__len__"):
+        x = [x]
+    return x
 
 class ModelSetup:
     """
@@ -431,12 +437,14 @@ class ModelPresets:
             "callbacks": callbacks,
         }
 
+
+
     @staticmethod
     def _set_loss(loss="auto"):
         if isinstance(loss, str) and loss == "auto":
-            return ModelPresets.LOSS.mse()
+            return _as_list(ModelPresets.LOSS.mse())
         else:
-            return loss
+            return _as_list(loss)
 
     @staticmethod
     def _set_optimizer(optimizer="auto"):
@@ -448,16 +456,16 @@ class ModelPresets:
     @staticmethod
     def _set_metrics(metrics="auto"):
         if isinstance(metrics, str) and metrics == "auto":
-            return ModelPresets.METRICS.mae()
+            return _as_list(ModelPresets.METRICS.mae())
         else:
-            return metrics
+            return _as_list(metrics)
 
     @staticmethod
     def _set_callbacks(callbacks="auto"):
         if isinstance(callbacks, str) and callbacks == "auto":
-            return tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=2, mode="min")
+            return _as_list(tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=2, mode="min"))
         else:
-            return callbacks
+            return _as_list(callbacks)
 
     @staticmethod
     def linear(loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):

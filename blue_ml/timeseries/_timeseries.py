@@ -15,6 +15,7 @@ from ._timeseries_item import TimeseriesItem
 from .html._repr import _repr_html_
 from .plotting._plot import _Plotter
 from typing import Iterable
+from darts.timeseries import TimeSeries as DartsTimeseries
 
 # TODO
 # Add. sel/ .isel for attrs without dict
@@ -41,7 +42,7 @@ class _tsiIndexer:
 # Class based apporach
 class Timeseries:
 
-    def __init__(self, data=None, *, features=None, labels=None):
+    def __init__(self, data=None, *, features=None, labels=None, **kwargs):
         """
         data = data array
             array of features and labels
@@ -50,21 +51,24 @@ class Timeseries:
         labels = data array
             array of labels
         """
+
+        # Sueprseded items
         self._data_vars_features = {}
         self._data_vars_labels = {}
 
-        if data is not None:
-            # Init from Timeseries class
-            if hasattr(data, "_data_vars_features"):
-                self._data_vars_features = data._data_vars_features
-            if hasattr(data, "_data_vars_labels"):
-                self._data_vars_labels = data._data_vars_labels
+        # Storage of data
+        self._ds = self._init_empty_ds()
+        self._feature_names = []
+        self._label_names = []
 
-            # Init from dict
-            if isinstance(data, dict) and ("_data_vars_features" in data.keys()):
-                self._data_vars_features = data["_data_vars_features"]
-            if isinstance(data, dict) and ("_data_vars_labels" in data.keys()):
-                self._data_vars_labels = data["_data_vars_labels"]
+        # Not used
+        self._ds_features = []
+        self._ds_lables = []
+        self._history = []
+
+        if data is not None:
+            if isinstance(data, xr.Dataset):
+                self._ds = self._init_from_ds(data)
 
         if features is not None:
             self.add_feature(features)
@@ -72,79 +76,37 @@ class Timeseries:
         if labels is not None:
             self.add_label(labels)
 
+        # Special inits from kwargs
+        if "_feature_names" in kwargs:
+            self._feature_names = kwargs["_feature_names"]
+        if "_label_names" in kwargs:
+            self._label_names = kwargs["_label_names"]
+
         # Init sub classes
         self.plot = _Plotter(self)
 
-    def _repr_features_(self):
-        str_features = "no features"
-        str_features_h = "features: 0"
-        if len(self._data_vars_features) > 0:
-            lst_features = list(self._data_vars_features.keys())
-            feature_strs = []
-            for i, s in enumerate(lst_features):
-                attrs_ = self._data_vars_features[s].attrs
-                attrs_str = attrs_._repr_str(sep=",", tab=" ", str_header="attrs:")
-                feature_strs.append(f"   [{i}] {s} | ({attrs_str})")
+        self.features = FeaturesView(self)
+        self.labels = LabelsView(self)
 
-            feature_str = "\n".join(feature_strs)
-            str_features = f"X = features ({len(lst_features)}):\n{feature_str}"
-            str_features_h = f"features: {len(lst_features)}"
-
-        return str_features, str_features_h
-
-    def _repr_labels_(self):
-        str_labels = "no labels"
-        str_labels_h = "labels: 0"
-        if len(self._data_vars_labels) > 0:
-            lst_labels = list(self._data_vars_labels.keys())
-            label_strs = []
-            for i, s in enumerate(lst_labels):
-                attrs_ = self._data_vars_labels[s].attrs
-                attrs_str = attrs_._repr_str(sep=",", tab=" ", str_header="attrs:")
-                label_strs.append(f"   [{i}] {s} | ({attrs_str})")
-            labels_str = "\n".join(label_strs)
-            str_labels = f"Y = labels ({len(lst_labels)}):\n{labels_str}"
-            str_labels_h = f"labels: {len(lst_labels)}"
-
-        return str_labels, str_labels_h
-
-    def _repr_time_(self):
-        str_time = "no time index"
-        str_time_h = "time: 0"
-        if self.n_time > 0:
-            if self.is_time_valid:
-                lst_time = pd.to_datetime(self.time)
-                date_str = f"   {lst_time[0]:%Y-%m-%d %H:%M:%S} - {lst_time[-1]:%Y-%m-%d %H:%M:%S}"
-                str_time = f"time ({len(lst_time)}):\n{date_str} (all)"
-                str_time_h = f"time: {len(lst_time)}"
-
-            if not self.is_time_valid:
-                lst_time_out = pd.to_datetime(self._time_all)
-                lst_time_in = pd.to_datetime(self.time)
-                date_str_out = f"   {lst_time_out[0]:%Y-%m-%d %H:%M:%S} - {lst_time_out[-1]:%Y-%m-%d %H:%M:%S}"
-                date_str_in = f"   {lst_time_in[0]:%Y-%m-%d %H:%M:%S} - {lst_time_in[-1]:%Y-%m-%d %H:%M:%S}"
-                str_time = (
-                    f"time ({len(date_str_out)}, {len(lst_time_in)}):\n{date_str_out} (all)\n{date_str_in} (joint)"
-                )
-                str_time_h = f"time: {len(lst_time_out)} (all), {len(lst_time_in)} (joint)"
-
-        return str_time, str_time_h
+    # repr =================================================
+    def __repr__(self):
+        return self._ds.__repr__().replace("xarray.Dataset", "Timeseries")
 
     def _repr_html_(self):
-        return _repr_html_(self)
+        return self._ds._repr_html_().replace("xarray.Dataset", "Timeseries")
 
-    def __repr__(self):
-        # Date time info
-        str_time, str_time_h = self._repr_time_()
-        str_features, str_features_h = self._repr_features_()
-        str_labels, str_labels_h = self._repr_labels_()
+    @staticmethod
+    def _init_empty_ds():
+        # Empty ds
+        idx_time = pd.date_range(start="2000-01-01", periods=0, freq="h")
+        ds = xr.Dataset(coords={"time": idx_time})
+        return ds
 
-        str_header = " ".join([str_features_h, str_labels_h, str_time_h])
-        str_header = f"Timeseries data ({str_header})"
-
-        repr_str = "\n".join([str_header, str_time, str_features, str_labels])
-
-        return repr_str
+    @staticmethod
+    def _init_from_ds(ds):
+        # Empty ds
+        ds = Timeseries._ds_to_ds(ds)
+        return ds
 
     @staticmethod
     def _from_xarray(ds):
@@ -153,188 +115,162 @@ class Timeseries:
         ts._data_arrays_xy_ = ds
         return ts
 
-    def __getitem__(self, idx):
-        _data_vars_features = {}
-        for k, v in self.features.items():
-            _data_vars_features[k] = v[idx]
+    # Convert to darts
 
-        _data_vars_labels = {}
-        for k, v in self.labels.items():
-            _data_vars_labels[k] = v[idx]
+    @staticmethod
+    def _ds_to_darts(ds):
+        # To xa
+        xa_ = ds.to_dataarray("component")
+        # Correct order
+        xa_ = xa_.expand_dims({"sample": 1}).transpose("time", "component", "sample")
+        return DartsTimeseries(xa_)
 
-        dct_cons = {
-            "_data_vars_features": _data_vars_features,
-            "_data_vars_labels": _data_vars_labels,
-        }
-        return self.__class__(dct_cons)
-        # raise ValueError(f'Timeseries class is not subscriptable. Access using .labels[index] or .features[index]')
+    # Darts methods ==========================================
+    def to_darts(self):
+        return self._ds_to_darts(self._ds)
 
-    # Dunder methods =================================================
-    def isel(self, time=None, feature=None, label=None):
-        if time is not None:
-            """Select by index. Only time supported"""
-            if not self.is_time_valid:
-                warnings.warn("Time axes may not be aligned. Use .joint() to align time axes")
-
-            _data_vars_features = {}
-            for k, v in self.features.items():
-                _data_vars_features[k] = v.iloc[time]
-
-            _data_vars_labels = {}
-            for k, v in self.labels.items():
-                _data_vars_labels[k] = v.iloc[time]
-
-            dct_cons = {
-                "_data_vars_features": _data_vars_features,
-                "_data_vars_labels": _data_vars_labels,
-            }
-            ts_out = self.__class__(dct_cons)
-            return ts_out
-
-        if feature is not None:
-            feature_i = list(self._data_vars_features.keys())[feature]
-            return self._data_vars_features[feature_i]
-
-        if label is not None:
-            label_i = list(self._data_vars_labels.keys())[label]
-            return self._data_vars_labels[label_i]
-
-    def sel(self, time=None, feature=None, label=None):
-        if time is not None:
-            """Select by index. Only time supported"""
-            _data_vars_features = {}
-            for k, v in self.features.items():
-                _data_vars_features[k] = v.loc[time]
-
-            _data_vars_labels = {}
-            for k, v in self.labels.items():
-                _data_vars_labels[k] = v.loc[time]
-
-            dct_cons = {
-                "_data_vars_features": _data_vars_features,
-                "_data_vars_labels": _data_vars_labels,
-            }
-            ts_out = self.__class__(dct_cons)
-
-            return ts_out
-
-        if feature is not None:
-            return self._data_vars_features[feature]
-
-        if label is not None:
-            return self._data_vars_labels[label]
+    def gaps(self, mode="all"):
+        return self.to_darts().gaps(mode=mode)
 
     # Class methods =================================================
+
+    @staticmethod
+    def _xa_to_ds(xa, columns="features", name="X"):
+        # QC
+        if len(xa.dims) > 1:
+            raise ValueError("Only 1D data is supported")
+
+        if "time" not in xa.dims:
+            raise ValueError("Time dimension is missing")
+
+        return xa.to_dataset()
+
+    @staticmethod
+    def _ds_to_ds(ds, columns="features", name="X"):
+        # QC
+        if len(ds.dims) > 1:
+            raise ValueError("Only 1D data is supported")
+
+        if "time" not in ds.dims:
+            raise ValueError("Time dimension is missing")
+        return ds
+
+    @staticmethod
+    def _mikeiods_to_ds(ds, columns="features", name="X"):
+        ds = ds.to_xarray()
+        return Timeseries._ds_to_ds(ds, columns=columns, name=name)
+
+    @staticmethod
+    def _mikeioda_to_ds(ds, columns="features", name="X"):
+        ds = ds.to_xarray()
+        return Timeseries._xa_to_ds(ds, columns=columns, name=name)
+
+    @staticmethod
+    def _df_to_ds(df, columns="features", name="X"):
+        df.index.name = "time"
+        return df.to_xarray()
+
+    @staticmethod
+    def _dseries_to_ds(dseries, columns="features", name="X"):
+        df = pd.DataFrame(dseries)
+        df.columns = [dseries.name]
+        return Timeseries._df_to_xa(df, columns=columns, name=name)
+
+    @staticmethod
+    def _type_to_xa(data, columns="features", name="X"):
+        if isinstance(data, pd.DataFrame):
+            return Timeseries._df_to_ds(data, columns=columns, name=name)
+        if isinstance(data, pd.Series):
+            return Timeseries._dseries_to_ds(data, columns=columns, name=name)
+        if isinstance(data, xr.DataArray):
+            return Timeseries._xa_to_ds(data, columns=columns, name=name)
+        if isinstance(data, xr.Dataset):
+            return Timeseries._ds_to_ds(data, columns=columns, name=name)
+        if isinstance(data, mikeio.Dataset):
+            return Timeseries._mikeiods_to_ds(data, columns=columns, name=name)
+        if isinstance(data, mikeio.DataArray):
+            return Timeseries._mikeioda_to_ds(data, columns=columns, name=name)
 
     def _add_items(
         self,
         data,
         item_type=ItemType.Undefined,
         preprocessing="auto",
-        feature_or_label="feature",
+        feature_or_label="features",
+        dim="X",
         attrs=None,
+        rename=None,
     ):
         """Handle multiple data types"""
 
-        def _add_item(
-            self,
-            data,
-            item_type=ItemType.Undefined,
-            preprocessing="auto",
-            feature_or_label="feature",
-        ):
-            """Internal function to add a single label/feature. Handle conversion on the fly"""
+        # parse data type
+        data = self._type_to_xa(data, columns=feature_or_label, name=dim)
 
-            # TimeseriesItem class handles class conversion
-            data = TimeseriesItem(data, attrs=attrs)
-            key = data.names[0]
+        # Get names
+        item_names = list(data.data_vars)
+        ## Rename
+        if rename is not None:
+            if not hasattr(rename, "__len__"):
+                rename = [rename]
+            ## QC: Must be same length as length of data
+            if len(rename) != len(item_names):
+                raise ValueError(f"Length of names ({len(item_names)}) and rename ({len(rename)}) must be equal")
+            item_names = rename
+            ## Rename dataset Update names in data
+            data = data.rename({k: v for k, v in zip(list(data.data_vars), item_names)})
+        ## QC Names
+        for itm in item_names:
+            if itm in self._ds.data_vars:
+                raise ValueError(f"Item name '{itm}' already exists in dataset, consider using rename parameter")
 
-            attrs_ = data.attrs
+        # Save names
+        if feature_or_label == "features":
+            [self._feature_names.append(i) for i in item_names]
+        if feature_or_label == "labels":
+            [self._label_names.append(i) for i in item_names]
 
-            if preprocessing == "auto":
+        # Merge with backend data array
+        self._ds = xr.merge([self._ds, data])
 
-                tr = TransformMaps.auto_transform(attrs_)
+        # Re-sort
+        self._ds = self._ds[self._feature_names + self._label_names]
 
-                if tr is not None:
-                    data_tr = tr.transform(data)
-                    names = tr.transform_name(data.names)
-                    time = tr.transform_time(data.time)
-                    qty = tr.transform_quantity(data.attrs.item_type)
-                    data = TimeseriesItem(data_tr, attrs=attrs_, names=names, time=time)
-                    data.attrs.set_transforms(tr, is_fitted=True)
-
-            # Add (in special cases a TimeseriesItem may have more than one item)
-            for key in data.names:
-                data_i = TimeseriesItem(data[key], attrs=data.attrs)
-                if feature_or_label == "feature":
-                    self._data_vars_features[key] = data_i
-                if feature_or_label == "label":
-                    self._data_vars_labels[key] = data_i
-
-        # Single item from Series/TimeseriesItem/Mikeio
-        if isinstance(data, pd.Series) | isinstance(data, TimeseriesItem) | isinstance(data, mikeio.DataArray):
-            _add_item(
-                self,
-                data,
-                item_type=item_type,
-                preprocessing=preprocessing,
-                feature_or_label=feature_or_label,
-            )
-
-        # Read multiple items from dataframe
-        elif isinstance(data, pd.DataFrame):
-            for i in data.columns:
-                _add_item(
-                    self,
-                    data[i],
-                    item_type=item_type,
-                    preprocessing=preprocessing,
-                    feature_or_label=feature_or_label,
-                )
-
-        # Read multiple items from MikeIO dataset
-        elif isinstance(data, mikeio.Dataset):
-            for i in data.items:
-                _add_item(
-                    self,
-                    data[i],
-                    item_type=item_type,
-                    preprocessing=preprocessing,
-                    feature_or_label=feature_or_label,
-                )
-
-        # Read from internal Timeseries class
-        elif isinstance(data, Timeseries):
-            if feature_or_label == "feature":
-                self._data_vars_features = data._data_vars_features
-            if feature_or_label == "label":
-                self._data_vars_labels = data._data_vars_labels
-
-        # Init from dict - in Timeseries specific format
-        if isinstance(data, dict):
-            if "_data_vars_features" in data.keys():
-                self._data_vars_features = data["_data_vars_features"]
-            if "_data_vars_labels" in data.keys():
-                self._data_vars_labels = data["_data_vars_labels"]
-
-    def add_feature(self, data, item_type=ItemType.Undefined, preprocessing="auto", attrs=None):
+    def add_feature(
+        self,
+        data,
+        item_type=ItemType.Undefined,
+        preprocessing="auto",
+        attrs=None,
+        rename=None,
+    ):
         # Covnert to XArray
         self._add_items(
             data,
             item_type=item_type,
             preprocessing=preprocessing,
-            feature_or_label="feature",
+            feature_or_label="features",
+            dim="X",
             attrs=attrs,
+            rename=rename,
         )
 
-    def add_label(self, data, item_type=ItemType.Undefined, preprocessing="auto", attrs=None):
+    def add_label(
+        self,
+        data,
+        item_type=ItemType.Undefined,
+        preprocessing="auto",
+        attrs=None,
+        rename=None,
+    ):
         # Covnert to XArray
         self._add_items(
             data,
             item_type=item_type,
             preprocessing=preprocessing,
-            feature_or_label="label",
+            feature_or_label="labels",
+            dim="Y",
             attrs=attrs,
+            rename=rename,
         )
 
     def add_time_feature(self, cycle="24h", label="time", offset=None):
@@ -372,34 +308,60 @@ class Timeseries:
     def joint(self):
         return self[self.time]
 
-    def split(self, locations=[70, 90], incl_start=True, incl_end=True):
+    # Indexers =================================================
+    def sel(
+        self,
+        indexers: "Mapping[Any, Any] | None" = None,
+        method: "str | None" = None,
+        tolerance: "int | float | Iterable[int | float] | None" = None,
+        drop: "bool" = False,
+        **indexers_kwargs: "Any",
+    ):
+
+        ds = self._ds.sel(indexers=indexers, method=method, tolerance=tolerance, drop=drop, **indexers_kwargs)
+        return Timeseries(ds, _feature_names=self._feature_names, _label_names=self._label_names)
+
+    def isel(
+        self,
+        indexers: "Mapping[Any, Any] | None" = None,
+        drop: "bool" = False,
+        missing_dims: "ErrorOptionsWithWarn" = "raise",
+        **indexers_kwargs: "Any",
+    ):
+
+        ds = self._ds.isel(indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs)
+        return Timeseries(ds, _feature_names=self._feature_names, _label_names=self._label_names)
+
+    def split(self, locations=[0.7, 0.9], incl_start=True, incl_end=True):
         """
         Split data into subsets, e.g. train, val and test
         """
-        # Validate/make sure time axes are aligned.
-        ts_split = self.joint()
-
-        def _split_idx(time, i):
-            if isinstance(i, int) | isinstance(i, float):
-                return time[int(i * len(time))]
-            else:
-                return time[np.argmin(np.abs(time - pd.Timestamp(i)))]
-
         if not hasattr(locations, "__len__"):
             locations = np.array([locations])
 
+        # Input data handling
+        def _split_idx(i):
+            if isinstance(i, int):
+                return i
+            elif isinstance(i, float):
+                return int(i * len(self.time))
+            else:
+                return self.get_time_idx(i)
+
+        # Covnert to time integer index
+        locations_i = [_split_idx(i) for i in locations]
+
         splits = []
         if incl_start:
-            idx = _split_idx(ts_split.time, locations[0])
-            splits.append(ts_split.sel(time=slice(None, idx)).isel(time=slice(None, -1)))
+            idx = locations_i[0]
+            splits.append(self.isel(time=slice(None, idx)))
         for i in range(len(locations) - 1):
-            idx1 = _split_idx(ts_split.time, locations[i])
-            idx2 = _split_idx(ts_split.time, locations[i + 1])
-            splits.append(ts_split.sel(time=slice(idx1, idx2)).isel(time=slice(None, -1)))
-
+            idx1 = locations_i[i]
+            idx2 = locations_i[i + 1]
+            splits.append(self.isel(time=slice(idx1, idx2)))
         if incl_end:
-            idx = _split_idx(ts_split.time, locations[-1])
-            splits.append(ts_split.sel(time=slice(idx, None)))  # the isel is to skip 1 timestep
+            idx = locations_i[-1]
+            splits.append(self.isel(time=slice(idx, None)))  # the isel is to skip 1 timestep
 
         return splits
 
@@ -408,56 +370,23 @@ class Timeseries:
         return self.split(locations=split_threshold)
 
     def to_dataframe(self, join="inner"):
-        if self.n_features > 0:
-            tlist = [j.to_dataframe() for i, j in self._data_vars_features.items()]
-            df_features = pd.concat(tlist, axis=1, join=join)
-            multi_column = pd.MultiIndex.from_tuples([("x", k) for k in df_features.columns])
-            df_features.columns = multi_column
-        else:
-            df_features = pd.DataFrame()
+        midx = [("X", l) for l in self._feature_names] + [("Y", l) for l in self._label_names]
+        df_out = self._ds.to_dataframe()
+        df_out.columns = pd.MultiIndex.from_tuples(midx)
 
-        if self.n_labels > 0:
-            tlist = [j.to_dataframe() for i, j in self._data_vars_labels.items()]
-            df_labels = pd.concat(tlist, axis=1, join=join)
-            multi_column = pd.MultiIndex.from_tuples([("y", k) for k in df_labels.columns])
-            df_labels.columns = multi_column
-        else:
-            df_labels = pd.DataFrame()
-
-        if (self.n_features > 0) & (self.n_labels > 0):
-            return pd.concat([df_features, df_labels], axis=1, join=join)
-        elif self.n_features > 0:
-            return df_features
-        elif self.n_labels > 0:
-            return df_labels
-        else:
-            return pd.DataFrame()
-
-    @property
-    def features(self):
-        if self.n_features > 0:
-            return FeaturesView(Timeseries({"_data_vars_features": self._data_vars_features}))
-        else:
-            return FeaturesView(None)
+        return df_out
 
     @property
     def n_features(self):
-        return len(self._data_vars_features)
-
-    @property
-    def labels(self):
-        if self.n_labels > 0:
-            return LabelsView(Timeseries({"_data_vars_labels": self._data_vars_labels}))
-        else:
-            return LabelsView(None)
+        return len(self._feature_names)
 
     @property
     def n_labels(self):
-        return len(self._data_vars_labels)
+        return len(self._label_names)
 
     @property
     def n_time(self):
-        return len(self.time)
+        return len(self._ds.time)
 
     @property
     def time(self):
@@ -483,11 +412,8 @@ class Timeseries:
 
     @property
     def names(self):
-        dct_names = {
-            "features": [k for k, v in self.features.items()],
-            "labels": [k for k, v in self.labels.items()],
-        }
-        return dct_names
+
+        return self._feature_names + self._label_names
 
     # Attributes based functions
     @property
@@ -552,92 +478,52 @@ class Timeseries:
         return deepcopy(self)
 
 
-class _TimeseriesView(Timeseries):
+class _TimeseriesView:
     """Hidden class for subset of timeseries data (olabels or features)"""
 
-    def __init__(self, features=None, labels=None):
-        super().__init__(features=features, labels=labels)
+    def __init__(self, ts):
+        self.ts = ts
         self._x_class_ = "_features_or_labels_"
+        self._item_class_ = "_X_or_Y_"
 
-    def ____getitem__(self, key):
+    def __repr__(self):
+        return self._get_ds_subset().__repr__().replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
 
-        key = self._key_to_str(key)
+    def _repr_html_(self):
+        return self._get_ds_subset()._repr_html_().replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
 
-        if isinstance(key, str):
-            if key in self.names:
-                ds_ = self.to_dataset()
-                ds_sel = ds_[key]
-                return self._Class(ds_sel)
-            else:
-                item_names = ",".join(self.names)
-                raise KeyError(f"No item named: {key}. Valid items: {item_names}")
+    
+    def __getitem__(self, key):
+        return self.ts._ds[self._item_class_].sel({self._x_class_: key})
+    
+    def _get_ds_subset(self):
+        if self._x_class_ == "features":
+            return self.ts._ds[self.ts._feature_names]
+        if self._x_class_ == "labels":
+            return self.ts._ds[self.ts._label_names]
 
-        if hasattr(key, "__len__"):
-            raise NotImplementedError(f"Multi-indexed selection is not (yet) supported")
-
-        raise TypeError(f"indexing with a {type(key)} is not (yet) supported")
-
-        return self._Class(self.to_xarray()[key])
-
-    def _key_to_str(self, key):
-        """Supporting function for __getitem__ to convert key to string"""
-        if isinstance(key, str):
-            return key
-        if isinstance(key, int):
-            return list(self.names)[key]
-
-        raise TypeError(f"indexing with type {type(key)} is not supported")
-
+    def to_dataframe(self):
+        return self._get_ds_subset().to_dataframe()
+    
+    @property
+    def values(self):
+        return self.to_dataframe().values
+    
     @property
     def names(self):
-        dct_names = super().names
-        return dct_names[self._x_class_]
-
-    def items(self):
-        _data_vars = self.__dict__[f"_data_vars_{self._x_class_}"]
-        for k, v in _data_vars.items():
-            yield k, v
+        return list(self._get_ds_subset().data_vars)
+    
 
 
 class FeaturesView(_TimeseriesView):
-    def __init__(self, features=None):
-        super().__init__(features=features)
+    def __init__(self, ts):
+        super().__init__(ts=ts)
         self._x_class_ = "features"
-
-    def __repr__(self):
-        # Date time info
-        str_time, str_time_h = self._repr_time_()
-        str_features, str_features_h = self._repr_features_()
-
-        str_header = " ".join([str_features_h, str_time_h])
-        str_header = f"Timeseries data ({str_header})"
-
-        repr_str = "\n".join([str_header, str_time, str_features])
-
-        return repr_str
-
-    def to_dataframe(self, join="inner"):
-        df = super().to_dataframe(join=join)
-        return df["x"]
+        self._item_class_ = "X"
 
 
 class LabelsView(_TimeseriesView):
-    def __init__(self, labels=None):
-        super().__init__(labels=labels)
+    def __init__(self, ts):
+        super().__init__(ts=ts)
         self._x_class_ = "labels"
-
-    def __repr__(self):
-        # Date time info
-        str_time, str_time_h = self._repr_time_()
-        str_labels, str_labels_h = self._repr_labels_()
-
-        str_header = " ".join([str_labels_h, str_time_h])
-        str_header = f"Timeseries data ({str_header})"
-
-        repr_str = "\n".join([str_header, str_time, str_labels])
-
-        return repr_str
-
-    def to_dataframe(self, join="inner"):
-        df = super().to_dataframe(join=join)
-        return df["y"]
+        self._item_class_ = "Y"

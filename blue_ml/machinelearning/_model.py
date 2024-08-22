@@ -6,12 +6,14 @@ from ._windowgenerator import WindowGenerator
 from ._reporting import AutoReport
 from ..timeseries import Timeseries
 
+
 def _as_list(x):
     if x is None:
         return None
     if not hasattr(x, "__len__"):
         x = [x]
     return x
+
 
 class ModelSetup:
     """
@@ -141,8 +143,8 @@ class ModelSetup:
             self.ts_train = ts_train
             self.feature_names = ts_train.features.names
             self.label_names = ts_train.labels.names
-            self.n_labels = len(self.label_names)
-            self.n_features = len(self.feature_names)
+            self.n_labels = ts_train.n_labels
+            self.n_features = ts_train.n_features
 
             nd_train_features = ts_train.features.values
             nd_train_labels = ts_train.labels.values
@@ -436,8 +438,6 @@ class ModelPresets:
             "metrics": metrics,
             "callbacks": callbacks,
         }
-
-
 
     @staticmethod
     def _set_loss(loss="auto"):

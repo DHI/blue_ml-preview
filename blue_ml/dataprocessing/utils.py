@@ -264,9 +264,7 @@ def filter_important_variables_by_pca(
     if isinstance(X, TimeSeries):
         X = X.pd_dataframe()
 
-    pca = PCA(
-        n_components=n_pca_components
-    )  # I select the components that explain 99% of the variance
+    pca = PCA(n_components=n_pca_components)
     pca.fit(X)
 
     if verbose:
@@ -276,17 +274,15 @@ def filter_important_variables_by_pca(
             np.round(np.sum(pca.explained_variance_ratio_), 3),
         )
 
-    components = pca.components_
-    feature_names = X.columns
-    components_df = pd.DataFrame(components, columns=feature_names)
+    components = pd.DataFrame(pca.components_, columns=X.columns)
 
     # Next, I filter the components that have a loading lower than 0.05 (absolute)
     # in their principal component
-    components_df.index = [f"PC{i}" for i in range(1, components_df.shape[0] + 1)]
-    components_df.index.name = "pc"
-    components_df.columns.name = "variable"
+    components.index = [f"PC{i}" for i in range(1, components.shape[0] + 1)]
+    components.index.name = "pc"
+    components.columns.name = "variable"
 
-    da = xr.DataArray(components_df.T)
+    da = xr.DataArray(components.T)
     da = da.where(np.abs(da) > loading_threshold, drop=True)
     return da.coords["variable"].values
 

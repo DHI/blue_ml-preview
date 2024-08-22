@@ -164,7 +164,7 @@ def plot_timeseries(df: pd.DataFrame, variable: str, cluster_labels: List):
 
     background_colors = [sns.desaturate(cmap(k), 0.7) for k in cluster_labels]
 
-    ax.scatter(df.index, df[variable].values, c=background_colors, s=3)
+    ax.scatter(df.index, df[variable].values, c=background_colors, s=10)
     ax.axhline(y=0, c="lightgrey", zorder=-1)
     ax.set_xlim(df.index.min(), df.index.max())
 
@@ -226,6 +226,104 @@ def plot_variable_comparison_by_cluster(
             ax_.set_xlim(0, 5)
             ax_.set_ylim(0, 5)
 
+            i += 1
+
+    plt.tight_layout()
+    plt.show()
+
+
+def plot_variable_trend_by_cluster(
+    df_lores: pd.DataFrame, df_hires: pd.DataFrame, variable: str, cluster_labels: List
+):
+
+    def group_consecutive(lst):
+
+        grouped = [[lst[0]]]
+
+        for num in lst[1:]:
+            if num == grouped[-1][-1] + 1:
+                grouped[-1].append(num)
+            else:
+                grouped.append([num])
+
+        return grouped
+
+    unique_clusters = np.unique(cluster_labels)
+    n_clusters = len(unique_clusters)
+    max_n_cols = 7
+
+    n_cols = int(min(n_clusters, max_n_cols))
+    n_rows = int(np.ceil(n_clusters / max_n_cols))
+
+    col_coords, row_coords = np.meshgrid(np.arange(0, n_cols), np.arange(0, n_rows))
+    row_coords_ = row_coords.flatten()
+    col_coords_ = col_coords.flatten()
+
+    fig, axes = plt.subplots(
+        n_rows,
+        n_cols,
+        figsize=(20, int(3.5 * n_rows)),
+        sharex=True,
+    )
+
+    i = 0
+    for c, r in zip(col_coords_, row_coords_):
+        color_i = cmap(i)
+        if i < n_clusters:
+            cluster = unique_clusters[i]
+
+            if n_rows > 1:
+                ax_ = axes[r][c]
+            else:
+                ax_ = axes[i]
+
+            # for i, cluster in enumerate(np.unique(cluster_labels)):
+            (idxs,) = np.where(cluster_labels == cluster)
+            grouped_idxs = group_consecutive(idxs)
+
+            relative_indices = []
+            lores_values = []
+            hires_values = []
+            for chunk in grouped_idxs:
+                lores_variable_chunk = df_lores.iloc[chunk, :][variable]
+                hires_variable_chunk = df_hires.iloc[chunk, :][variable]
+
+                relative_indices.extend(list(range(0, len(chunk))))
+                lores_values.extend(lores_variable_chunk.values)
+                hires_values.extend(hires_variable_chunk.values)
+
+            plot_data = pd.DataFrame(
+                {
+                    "relative_index": relative_indices,
+                    "lores_value": lores_values,
+                    "hires_value": hires_values,
+                }
+            )
+            sns.regplot(
+                data=plot_data,
+                x="relative_index",
+                y="lores_value",
+                lowess=True,
+                ax=ax_,
+                scatter_kws=dict(
+                    alpha=0.05, marker=".", color=sns.desaturate(color_i, 0.3)
+                ),
+                line_kws=dict(linewidth=3, color=color_i),
+            )
+            sns.regplot(
+                data=plot_data,
+                x="relative_index",
+                y="hires_value",
+                lowess=True,
+                ax=ax_,
+                scatter_kws=dict(
+                    alpha=0.05, marker=".", color=sns.desaturate(color_i, 0.3)
+                ),
+                line_kws=dict(linewidth=3, linestyle="dashed", color=color_i),
+            )
+
+            ax_.set_xlabel("Hours")
+            ax_.set_ylabel(variable)
             i += 1
 
     plt.tight_layout()

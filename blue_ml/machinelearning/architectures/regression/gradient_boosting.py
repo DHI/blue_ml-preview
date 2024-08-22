@@ -1,5 +1,8 @@
 import optuna
 import numpy as np
+import pandas as pd
+
+from typing import Union
 
 from darts import TimeSeries
 from xgboost import XGBRegressor
@@ -15,7 +18,22 @@ class BlueXGBoost(BlueRegressionModel):
     def _initialize_model(self, params: dict):
         self.model = XGBRegressor(**params)
 
-    def finetune(self, target: TimeSeries, covariates: TimeSeries, n_iters: int = 100):
+    def finetune(
+        self,
+        target: Union[TimeSeries, pd.DataFrame],
+        covariates: Union[TimeSeries, pd.DataFrame],
+        n_iters: int = 100,
+    ):
+
+        if isinstance(target, pd.DataFrame):
+            target = TimeSeries.from_dataframe(target)
+        elif isinstance(target, pd.Series):
+            target = TimeSeries.from_series(target)
+
+        if isinstance(covariates, pd.DataFrame):
+            covariates = TimeSeries.from_dataframe(covariates)
+        elif isinstance(covariates, pd.Series):
+            covariates = TimeSeries.from_series(covariates)
 
         def objective(trial):
 

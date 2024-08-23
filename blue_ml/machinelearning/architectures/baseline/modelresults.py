@@ -12,7 +12,7 @@ class NumericalModelResults(BlueMLModel):
     def __init__(self, reference_variable: str):
         self._reference_variable = reference_variable
 
-    def fit(self, train: Any, covariates: Any):
+    def fit(self, target: Any, covariates: Any):
         pass
 
     def predict(self, covariates: Union[pd.DataFrame, TimeSeries]) -> np.array:

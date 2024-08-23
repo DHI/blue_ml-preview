@@ -258,7 +258,7 @@ class ClusteringTransformer:
     def __init__(
         self,
         data: Union[pd.DataFrame, TimeSeries],
-        clustering_method: Optional[Literal["split", "onehot"]] = "split",
+        transformation: Optional[Literal["split", "onehot"]] = "split",
         min_n_clusters: Optional[int] = 2,
         max_n_clusters: Optional[int] = 10,
         cluster_kwargs: Optional[dict] = {},
@@ -267,7 +267,7 @@ class ClusteringTransformer:
         if isinstance(data, TimeSeries):
             data = data.pd_dataframe()
 
-        self._clustering_method = clustering_method
+        self._clustering_method = transformation
         self.estimator = self.fit_cluster_estimator(
             data=data,
             min_n_clusters=min_n_clusters,

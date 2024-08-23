@@ -25,14 +25,14 @@ class BlueRegressionModel(BlueMLModel):
 
     def fit(
         self,
-        train: Union[pd.Series, TimeSeries],
+        target: Union[pd.Series, TimeSeries],
         covariates: Union[np.array, pd.DataFrame, TimeSeries],
     ):
         if self.clustering_transformer is not None:
             covariates = self.clustering_transformer.expand_data_with_clusters(
                 covariates
             )
-        super().fit(train=train, covariates=covariates)
+        super().fit(target=target, covariates=covariates)
 
     def predict(
         self,

@@ -18,13 +18,13 @@ class BlueMLModel(ABC):
 
     def fit(
         self,
-        train: Union[pd.Series, TimeSeries],
+        target: Union[pd.Series, TimeSeries],
         covariates: Union[np.array, pd.DataFrame, TimeSeries],
     ):
 
         # TODO: assert train and covariates have same index
 
-        y_ = get_values(train)
+        y_ = get_values(target)
         X_ = get_values(covariates)
 
         idx_fit = np.where(~np.isnan(y_))[0]

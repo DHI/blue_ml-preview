@@ -1,0 +1,50 @@
+from sklearn.pipeline import Pipeline
+from .._timeseries import Timeseries, _TimeseriesView
+import pandas as pd
+
+
+class BluePipeline(Pipeline):
+    """Pipeline of transforms with a final estimator, wrapping the scikit-learn
+    :class:`sklearn.pipeline.Pipeline` class.
+    Unique features of the :class:`BluePipeline` class include:
+    - Timeseries-aware transformations: The pipeline can handle Timeseries objects"""
+
+    def __init__(self, steps, *, memory=None, verbose=False):
+        """Pipeline of transforms with a final estimator, wrapping the scikit-learn
+        :class:`sklearn.pipeline.Pipeline` class.
+        Unique features of the :class:`BluePipeline` class include:
+        - Timeseries-aware transformations: The pipeline can handle Timeseries objects
+
+        Parameters
+        ----------
+        steps :  list of tuples
+            List of (name of step, estimator) tuples that are to be chained in
+            sequential order. To be compatible with the scikit-learn API, all steps
+            must define `fit`. All non-last steps must also define `transform`. See
+            :ref:`Combining Estimators <combining_estimators>` for more details.
+        memory : str or object with the joblib.Memory interface, default=None
+            Used to cache the fitted transformers of the pipeline.
+        verbose : bool, default=False
+            If True, the time elapsed while fitting each step will be printed as it
+            is completed.
+        """
+        super().__init__(steps, memory=memory, verbose=verbose)
+        # Makes I/O consistent with BlueML
+        self.set_output(transform="pandas")
+
+    @staticmethod
+    def _as_df(data):
+        """Converts a Timeseries object to a DataFrame"""
+        if isinstance(data, Timeseries) | isinstance(data, _TimeseriesView):
+            data = data.to_dataframe()
+        return data
+
+    def fit(self, X, y=None, **params):
+
+        X = BluePipeline._as_df(X)
+        super().fit(X, y, **params)
+        return self
+
+    def transform(self, X):
+        X = BluePipeline._as_df(X)
+        return super().transform(X)

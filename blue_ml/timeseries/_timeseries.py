@@ -11,7 +11,6 @@ import datetime
 import warnings
 from ._itemtype import ItemType
 from .preprocessing._transforms import Transformer, TransformMaps, ToComponents
-from ._timeseries_item import TimeseriesItem
 from .html._repr import _repr_html_
 from .plotting._plot import _Plotter
 from typing import Iterable
@@ -21,28 +20,10 @@ from darts.timeseries import TimeSeries as DartsTimeseries
 # Add. sel/ .isel for attrs without dict
 
 
-class _tsIndexer:
-    def __init__(self, ts):
-        self._ts = ts
-        self._ds = ts._ds  # Pandas series
-
-    def __getitem__(self, key):
-        return TimeseriesItem(self._ds.loc[key], attrs=self._ts.attrs)
-
-
-class _tsiIndexer:
-    def __init__(self, ts):
-        self._ts = ts
-        self._ds = ts._ds  # Pandas series
-
-    def __getitem__(self, key):
-        return TimeseriesItem(self._ds.iloc[key], attrs=self._ts.attrs)
-
-
 # Class based apporach
 class Timeseries:
 
-    def __init__(self, data=None, *, features=None, labels=None, **kwargs):
+    def __init__(self, data=None, *, features=None, labels=None, join="inner", **kwargs):
         """
         data = data array
             array of features and labels
@@ -71,10 +52,10 @@ class Timeseries:
                 self._ds = self._init_from_ds(data)
 
         if features is not None:
-            self.add_feature(features)
+            self.add_feature(features, join=join)
 
         if labels is not None:
-            self.add_label(labels)
+            self.add_label(labels, join=join)
 
         # Special inits from kwargs
         if "_feature_names" in kwargs:
@@ -88,12 +69,39 @@ class Timeseries:
         self.features = FeaturesView(self)
         self.labels = LabelsView(self)
 
+    def __iter__(self):
+        self._pointer = 0
+        return self
+
+    def __next__(self):
+        self._pointer += 1
+        if self._pointer < (len(self.names) + 1):
+            return self.to_dataframe().iloc[:, self._pointer - 1]
+        raise StopIteration
+
     # repr =================================================
     def __repr__(self):
-        return self._ds.__repr__().replace("xarray.Dataset", "Timeseries")
+        repr_str = self._ds.__repr__().replace("xarray.Dataset", "Timeseries")
+
+        for s in self.features.names:
+            repr_str = repr_str.replace(f"{s}", f"X: {s}")
+
+        for s in self.labels.names:
+            repr_str = repr_str.replace(f"{s}", f"Y: {s}")
+
+        return repr_str
 
     def _repr_html_(self):
-        return self._ds._repr_html_().replace("xarray.Dataset", "Timeseries")
+        repr_str = self._ds._repr_html_()
+        repr_str = repr_str.replace("xarray.Dataset", "Timeseries")
+
+        for s in self.features.names:
+            repr_str = repr_str.replace(f"<span>{s}</span>", f"<span><strong>X:</strong> {s}</span>")
+
+        for s in self.labels.names:
+            repr_str = repr_str.replace(f"<span>{s}</span>", f"<span><strong>Y:</strong> {s}</span>")
+
+        return repr_str
 
     @staticmethod
     def _init_empty_ds():
@@ -200,6 +208,7 @@ class Timeseries:
         dim="X",
         attrs=None,
         rename=None,
+        join="inner",
     ):
         """Handle multiple data types"""
 
@@ -230,7 +239,10 @@ class Timeseries:
             [self._label_names.append(i) for i in item_names]
 
         # Merge with backend data array
-        self._ds = xr.merge([self._ds, data])
+        ##override_join
+        if self.n_time == 0:
+            join = "outer"
+        self._ds = xr.merge([self._ds, data], join=join)
 
         # Re-sort
         self._ds = self._ds[self._feature_names + self._label_names]
@@ -242,6 +254,7 @@ class Timeseries:
         preprocessing="auto",
         attrs=None,
         rename=None,
+        join="inner",
     ):
         # Covnert to XArray
         self._add_items(
@@ -252,6 +265,7 @@ class Timeseries:
             dim="X",
             attrs=attrs,
             rename=rename,
+            join=join,
         )
 
     def add_label(
@@ -261,6 +275,7 @@ class Timeseries:
         preprocessing="auto",
         attrs=None,
         rename=None,
+        join="inner",
     ):
         # Covnert to XArray
         self._add_items(
@@ -271,6 +286,7 @@ class Timeseries:
             dim="Y",
             attrs=attrs,
             rename=rename,
+            join=join,
         )
 
     def add_time_feature(self, cycle="24h", label="time", offset=None):
@@ -486,16 +502,25 @@ class _TimeseriesView:
         self._x_class_ = "_features_or_labels_"
         self._item_class_ = "_X_or_Y_"
 
+    def __iter__(self):
+        self._pointer = 0
+        return self
+
+    def __next__(self):
+        self._pointer += 1
+        if self._pointer < (self.n_items+1):
+            return self.to_dataframe().iloc[:, self._pointer - 1]
+        raise StopIteration
+
     def __repr__(self):
         return self._get_ds_subset().__repr__().replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
 
     def _repr_html_(self):
         return self._get_ds_subset()._repr_html_().replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
 
-    
     def __getitem__(self, key):
         return self.ts._ds[self._item_class_].sel({self._x_class_: key})
-    
+
     def _get_ds_subset(self):
         if self._x_class_ == "features":
             return self.ts._ds[self.ts._feature_names]
@@ -504,15 +529,18 @@ class _TimeseriesView:
 
     def to_dataframe(self):
         return self._get_ds_subset().to_dataframe()
-    
+
     @property
     def values(self):
         return self.to_dataframe().values
-    
+
     @property
     def names(self):
         return list(self._get_ds_subset().data_vars)
-    
+
+    @property
+    def n_items(self):
+        return len(self.names)
 
 
 class FeaturesView(_TimeseriesView):

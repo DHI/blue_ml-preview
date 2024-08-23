@@ -16,6 +16,7 @@ from blue_ml.machinelearning.utils import get_values
 class BlueRegressionModel(ABC):
 
     def __init__(self, **kwargs):
+        self.model = None
         self._initialize_model(kwargs)
 
     @abstractmethod

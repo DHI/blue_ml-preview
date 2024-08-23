@@ -18,82 +18,6 @@ from blue_ml.machinelearning.utils import get_lm_params
 cmap = plt.get_cmap("tab20")
 
 
-def fit_cluster_estimator(
-    X: Union[np.array, pd.DataFrame, TimeSeries],
-    min_n_clusters: int = 2,
-    max_n_clusters: int = 10,
-    **kwargs,
-) -> GaussianMixture:
-
-    if isinstance(X, pd.DataFrame):
-        X = X.values
-    elif isinstance(X, TimeSeries):
-        X = X.values()
-
-    aic_results = []
-    n_cluster_options = range(min_n_clusters, max_n_clusters)
-    for n_clusters in n_cluster_options:
-        aic_results.append(
-            GaussianMixture(n_components=n_clusters, **kwargs).fit(X).aic(X)
-        )
-
-    idx_best_results = np.argmin(aic_results)
-    n_clusters = list(n_cluster_options)[idx_best_results]
-    return GaussianMixture(n_components=n_clusters, **kwargs).fit(X)
-
-
-def expand_data_with_clusters(
-    data: Union[pd.DataFrame, TimeSeries],
-    cluster_estimator: GaussianMixture,
-    how: Literal["split", "onehot"],
-):
-    data_is_timeseries = isinstance(data, TimeSeries)
-    if data_is_timeseries:
-        data = data.pd_dataframe()
-
-    if how == "split":
-        newdata = split_columns_by_category(data, cluster_estimator)
-    elif how == "onehot":
-        newdata = add_onehot_regime_columns(data, cluster_estimator)
-
-    if data_is_timeseries:
-        return TimeSeries.from_dataframe(newdata)
-    else:
-        return newdata
-
-
-def add_onehot_regime_columns(data: pd.DataFrame, cluster_estimator: GaussianMixture):
-
-    regimes = cluster_estimator.predict(data.values)
-    regimes_1h = pd.get_dummies(regimes).astype(int)
-    regimes_1h.columns = [f"r{r}" for r in regimes_1h.columns]
-    regimes_1h.index = data.index
-
-    return data.merge(regimes_1h, left_index=True, right_index=True)
-
-
-def split_columns_by_category(
-    data: pd.DataFrame,
-    cluster_estimator: GaussianMixture,
-    add_cluster_col: Optional[bool] = False,
-) -> Union[pd.DataFrame, TimeSeries]:
-
-    cluster_labels = cluster_estimator.predict(data.values)
-
-    new_columns = {}
-    for col in data.columns:
-        for category in np.unique(cluster_labels):
-            new_col_name = f"{col}_{category}"
-            new_columns[new_col_name] = data[col].where(cluster_labels == category, 0)
-
-    df_with_split_columns = pd.DataFrame(new_columns)
-
-    if add_cluster_col:
-        data["cluster"] = cluster_labels
-
-    return df_with_split_columns
-
-
 def plot_scatter_by_variable(
     df_lores: pd.DataFrame,
     df_hires: pd.DataFrame,
@@ -328,3 +252,80 @@ def plot_variable_trend_by_cluster(
 
     plt.tight_layout()
     plt.show()
+
+
+class ClusteredCovariate:
+    def __init__(
+        self,
+        X: Union[pd.DataFrame, TimeSeries],
+        clustering_method: Optional[Literal["split", "onehot"]] = "split",
+        min_n_clusters: Optional[int] = 2,
+        max_n_clusters: Optional[int] = 10,
+        cluster_kwargs: Optional[dict] = {},
+    ):
+
+        if isinstance(X, TimeSeries):
+            X = X.pd_dataframe()
+
+        self._original_covariates = X.copy()
+        self.estimator = self.fit_cluster_estimator(
+            min_n_clusters=min_n_clusters,
+            max_n_clusters=max_n_clusters,
+            **cluster_kwargs,
+        )
+        self.covariates = self.expand_data_with_clusters(how=clustering_method)
+
+    def fit_cluster_estimator(
+        self,
+        min_n_clusters: int,
+        max_n_clusters: int,
+        **kwargs,
+    ) -> GaussianMixture:
+
+        aic_results = []
+        n_cluster_options = range(min_n_clusters, max_n_clusters + 1)
+        for n_clusters in n_cluster_options:
+            estimator = GaussianMixture(n_components=n_clusters, **kwargs)
+            estimator.fit(self._original_covariates)
+            aic_results.append(estimator.aic(self._original_covariates))
+
+        idx_best_results = np.argmin(aic_results)
+        n_clusters = list(n_cluster_options)[idx_best_results]
+
+        final_estimator = GaussianMixture(n_components=n_clusters, **kwargs)
+        return final_estimator.fit(self._original_covariates)
+
+    def expand_data_with_clusters(
+        self,
+        how: Literal["split", "onehot"],
+    ) -> pd.DataFrame:
+        if how == "split":
+            return self._split_columns_by_category(self._original_covariates)
+        elif how == "onehot":
+            return self._add_onehot_regime_columns(self._original_covariates)
+
+    def _add_onehot_regime_columns(self, data: pd.DataFrame) -> pd.DataFrame:
+
+        regimes = self.estimator.predict(data)
+        regimes_1h = pd.get_dummies(regimes).astype(int)
+        regimes_1h.columns = [f"r{r}" for r in regimes_1h.columns]
+        regimes_1h.index = data.index
+
+        return data.merge(regimes_1h, left_index=True, right_index=True)
+
+    def _split_columns_by_category(
+        self,
+        data: pd.DataFrame,
+    ) -> pd.DataFrame:
+
+        cluster_labels = self.estimator.predict(data)
+
+        new_columns = {}
+        for col in data.columns:
+            for category in np.unique(cluster_labels):
+                new_col_name = f"{col}_{category}"
+                new_columns[new_col_name] = data[col].where(
+                    cluster_labels == category, 0
+                )
+
+        return pd.DataFrame(new_columns)

@@ -35,7 +35,9 @@ class BluePipeline(Pipeline):
     @staticmethod
     def _as_df(data):
         """Converts a Timeseries object to a DataFrame"""
-        if isinstance(data, Timeseries) | isinstance(data, _TimeseriesView):
+        if isinstance(data, Timeseries):
+            data = data.to_dataframe().droplevel(0, axis=1)
+        if isinstance(data, _TimeseriesView):
             data = data.to_dataframe()
         return data
 
@@ -48,3 +50,23 @@ class BluePipeline(Pipeline):
     def transform(self, X):
         X = BluePipeline._as_df(X)
         return super().transform(X)
+
+    def inverse_transform(self, X, ignore_errors=False):
+        X = BluePipeline._as_df(X)
+        Xt = super().inverse_transform(X)
+
+        # Attempt to restructure to Dataframe
+        Xt = pd.DataFrame(Xt)
+        try:
+            cols = self.feature_names_in_
+            Xt.columns = cols
+        except:
+            if not ignore_errors:
+                raise ValueError("Could not estimate incerse column names")
+        try:
+            index = X.index
+            Xt.index = index
+        except:
+            if not ignore_errors:
+                raise ValueError("Could not estimate incerse column names")
+        return Xt

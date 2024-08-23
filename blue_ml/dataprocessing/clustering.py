@@ -254,55 +254,70 @@ def plot_variable_trend_by_cluster(
     plt.show()
 
 
-class ClusteredCovariate:
+class ClusteringTransformer:
     def __init__(
         self,
-        X: Union[pd.DataFrame, TimeSeries],
+        data: Union[pd.DataFrame, TimeSeries],
         clustering_method: Optional[Literal["split", "onehot"]] = "split",
         min_n_clusters: Optional[int] = 2,
         max_n_clusters: Optional[int] = 10,
         cluster_kwargs: Optional[dict] = {},
     ):
 
-        if isinstance(X, TimeSeries):
-            X = X.pd_dataframe()
+        if isinstance(data, TimeSeries):
+            data = data.pd_dataframe()
 
-        self._original_covariates = X.copy()
+        self._clustering_method = clustering_method
         self.estimator = self.fit_cluster_estimator(
+            data=data,
             min_n_clusters=min_n_clusters,
             max_n_clusters=max_n_clusters,
             **cluster_kwargs,
         )
-        self.covariates = self.expand_data_with_clusters(how=clustering_method)
 
     def fit_cluster_estimator(
         self,
+        data: Union[pd.DataFrame, TimeSeries],
         min_n_clusters: int,
         max_n_clusters: int,
         **kwargs,
     ) -> GaussianMixture:
 
+        data = self._assert_data_format(data)
+
         aic_results = []
         n_cluster_options = range(min_n_clusters, max_n_clusters + 1)
         for n_clusters in n_cluster_options:
             estimator = GaussianMixture(n_components=n_clusters, **kwargs)
-            estimator.fit(self._original_covariates)
-            aic_results.append(estimator.aic(self._original_covariates))
+            estimator.fit(data)
+            aic_results.append(estimator.aic(data))
 
         idx_best_results = np.argmin(aic_results)
         n_clusters = list(n_cluster_options)[idx_best_results]
 
         final_estimator = GaussianMixture(n_components=n_clusters, **kwargs)
-        return final_estimator.fit(self._original_covariates)
+        return final_estimator.fit(data)
+
+    @staticmethod
+    def _assert_data_format(data: Union[pd.DataFrame, TimeSeries]):
+        assert isinstance(data, pd.DataFrame) or isinstance(
+            data, TimeSeries
+        ), "Invalid covariates type for clustering"
+        if isinstance(data, TimeSeries):
+            return data.pd_dataframe()
+        else:
+            return data.copy()
 
     def expand_data_with_clusters(
-        self,
-        how: Literal["split", "onehot"],
+        self, data: Union[pd.DataFrame, TimeSeries]
     ) -> pd.DataFrame:
-        if how == "split":
-            return self._split_columns_by_category(self._original_covariates)
-        elif how == "onehot":
-            return self._add_onehot_regime_columns(self._original_covariates)
+
+        data = self._assert_data_format(data)
+
+        if self._clustering_method == "split":
+            return self._split_columns_by_category(data)
+        elif self._clustering_method == "onehot":
+            return self._add_onehot_regime_columns(data)
 
     def _add_onehot_regime_columns(self, data: pd.DataFrame) -> pd.DataFrame:
 
@@ -318,14 +333,12 @@ class ClusteredCovariate:
         data: pd.DataFrame,
     ) -> pd.DataFrame:
 
-        cluster_labels = self.estimator.predict(data)
+        regimes = self.estimator.predict(data)
 
         new_columns = {}
         for col in data.columns:
-            for category in np.unique(cluster_labels):
+            for category in np.unique(regimes):
                 new_col_name = f"{col}_{category}"
-                new_columns[new_col_name] = data[col].where(
-                    cluster_labels == category, 0
-                )
+                new_columns[new_col_name] = data[col].where(regimes == category, 0)
 
         return pd.DataFrame(new_columns)

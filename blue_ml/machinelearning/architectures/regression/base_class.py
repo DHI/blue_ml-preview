@@ -11,6 +11,7 @@ from darts import TimeSeries
 from abc import ABC, abstractmethod
 
 from blue_ml.machinelearning.utils import get_values
+from blue_ml.dataprocessing.clustering import ClusteringTransformer
 
 
 class BlueRegressionModel(ABC):
@@ -22,12 +23,20 @@ class BlueRegressionModel(ABC):
     @abstractmethod
     def _initialize_model(self, params: Optional[dict] = None):
         self.model = None
+        self.clustering_transformer = None
 
     def fit(
         self,
-        train: Union[np.array, pd.Series, TimeSeries],
+        train: Union[pd.Series, TimeSeries],
         covariates: Union[np.array, pd.DataFrame, TimeSeries],
+        clustering: Optional[ClusteringTransformer] = None,
     ):
+
+        if clustering is not None:
+            self.clustering_transformer = clustering
+            covariates = self.clustering_transformer.expand_data_with_clusters(
+                covariates.copy()
+            )
 
         # TODO: assert train and covariates have same index
 
@@ -42,8 +51,15 @@ class BlueRegressionModel(ABC):
 
     def predict(
         self,
-        covariates: Union[np.array, pd.DataFrame, TimeSeries],
+        covariates: Union[pd.DataFrame, TimeSeries],
     ) -> np.array:
+
+        if self.clustering_transformer is not None:
+            # The model has been fit with a clustered class
+            covariates = self.clustering_transformer.expand_data_with_clusters(
+                covariates
+            )
+
         X_ = get_values(covariates)
         return self.model.predict(X_)
 

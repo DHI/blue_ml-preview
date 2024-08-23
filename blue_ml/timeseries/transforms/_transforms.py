@@ -1,5 +1,7 @@
 import pandas as pd
 import numpy as np
+from scipy.fft import fft, fftfreq
+from scipy.signal import find_peaks
 
 __all__ = [
     "TransFormGeneric",
@@ -42,6 +44,69 @@ class TransFormGeneric:
 
     def set_output(self, transform):
         return self
+
+
+class FFTHarmonics(TransFormGeneric):
+    def __init__(self, item, period=3600):
+        super().__init__()
+        self.item = item
+        self.period = period
+
+    def fit(self, x, y, **params):
+        self.x = x
+
+        if isinstance(x, pd.DataFrame):
+            self.feature_names_in_ = x.columns
+
+        x_out = x
+        if isinstance(self.item, str):
+            current_speed = x_out[self.item].values.flatten()
+        elif isinstance(self.item, int):
+            current_speed = x_out.iloc[:, self.item].values.flatten()
+        else:
+            raise ValueError("Item must be a string or an integer")
+
+        n = len(current_speed)
+        period = self.period  # in seconds
+
+        yf = fft(current_speed)[0 : n // 2]
+        xf = fftfreq(n, period)[: n // 2]
+        yf_n = 2.0 / n * np.abs(yf)
+
+        # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
+        # we might need a better version to ensure that we capture the peaks
+        peak_indexes, peak_details = find_peaks(yf_n, prominence=0.01, distance=200)
+        self.peak_indexes = peak_indexes
+        self.xf = xf
+        self.yf = yf
+
+        return self
+
+    def transform(self, x, **params):
+        x_out = x
+        if isinstance(self.item, str):
+            current_speed = x_out[self.item].values.flatten()
+        elif isinstance(self.item, int):
+            current_speed = x_out.iloc[:, self.item].values.flatten()
+        else:
+            raise ValueError("Item must be a string or an integer")
+
+        # Load data from fit
+        peak_indexes = self.peak_indexes
+        period = self.period  # in seconds
+        xf = self.xf
+        yf = self.yf
+        cs = str(self.item)
+
+        t = np.arange(0, x_out.shape[0], 1)  # hours
+        for i in peak_indexes:
+            freq_i = xf[i]
+            amp_i = np.abs(yf[i])
+            t_i = (1 / freq_i) / period  # period in hours
+            x_out[f"{cs}_s{int(t_i)}"] = amp_i * np.sin((freq_i * period) * 2 * np.pi * t)
+            x_out[f"{cs}_c{int(t_i)}"] = amp_i * np.cos((freq_i * period) * 2 * np.pi * t)
+        # self.feature_names_out_ = x_out.columns
+        return x_out
 
 
 class ApplyFunc(TransFormGeneric):

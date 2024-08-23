@@ -1,53 +1,38 @@
-import os
-import pickle
-
 import numpy as np
 import pandas as pd
 
 from typing import Optional, Union
+from abc import abstractmethod
 
 from darts import TimeSeries
 
-from abc import ABC, abstractmethod
-
-from blue_ml.machinelearning.utils import get_values
+from blue_ml.machinelearning.architectures import BlueMLModel
 from blue_ml.dataprocessing.clustering import ClusteringTransformer
 
 
-class BlueRegressionModel(ABC):
+class BlueRegressionModel(BlueMLModel):
 
-    def __init__(self, **kwargs):
-        self.model = None
+    # TODO: think better way of introducing covariate transformer
+    def __init__(
+        self, covariates_transformer: Optional[ClusteringTransformer] = None, **kwargs
+    ):
+        self.clustering_transformer = covariates_transformer
         self._initialize_model(kwargs)
 
     @abstractmethod
     def _initialize_model(self, params: Optional[dict] = None):
         self.model = None
-        self.clustering_transformer = None
 
     def fit(
         self,
         train: Union[pd.Series, TimeSeries],
         covariates: Union[np.array, pd.DataFrame, TimeSeries],
-        clustering: Optional[ClusteringTransformer] = None,
     ):
-
-        if clustering is not None:
-            self.clustering_transformer = clustering
+        if self.clustering_transformer is not None:
             covariates = self.clustering_transformer.expand_data_with_clusters(
-                covariates.copy()
+                covariates
             )
-
-        # TODO: assert train and covariates have same index
-
-        y_ = get_values(train)
-        X_ = get_values(covariates)
-
-        idx_fit = np.where(~np.isnan(y_))[0]
-        y_ = y_[idx_fit]
-        X_ = X_[idx_fit]
-
-        self.model.fit(X=X_, y=y_)
+        super().fit(train=train, covariates=covariates)
 
     def predict(
         self,
@@ -60,25 +45,4 @@ class BlueRegressionModel(ABC):
                 covariates
             )
 
-        X_ = get_values(covariates)
-        return self.model.predict(X_)
-
-    def pickle(self, model_name: str, model_folder: Optional[str] = "./"):
-
-        path_to_pickle = f"{model_folder}{model_name}.pkl"
-        with open(path_to_pickle, "wb") as f:
-            pickle.dump(self.__dict__, f)
-
-    def unpickle(self, model_name: str, model_folder: str):
-
-        path_to_pickle = f"{model_folder}{model_name}.pkl"
-        with open(path_to_pickle, "rb") as f:
-            model_as_dict = pickle.load(f)
-
-        for method, value in model_as_dict.items():
-            setattr(self, method, value)
-
-    @staticmethod
-    def exists(model_name: str, model_folder: str, format: Optional[str] = "pkl"):
-        path_to_file = f"{model_folder}{model_name}.{format}"
-        return os.path.isfile(path_to_file)
+        return super().predict(covariates=covariates)

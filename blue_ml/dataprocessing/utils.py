@@ -16,6 +16,11 @@ from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
 
 
+def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):
+    path_to_file = f"{folder}{filename}.{format}"
+    return os.path.isfile(path_to_file)
+
+
 def extract_parentheses(text):
     pattern = r"\((.*?)\)"
     # Use regex to find all text within parentheses

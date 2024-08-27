@@ -3,10 +3,11 @@ import pandas as pd
 
 import matplotlib.pyplot as plt
 import seaborn as sns
+import statsmodels.api as sm
 
+from itertools import product
 from typing import Union, Optional, List, Literal
 
-import statsmodels.api as sm
 from sklearn.mixture import GaussianMixture
 
 from darts import TimeSeries
@@ -333,12 +334,14 @@ class ClusteringTransformer:
         data: pd.DataFrame,
     ) -> pd.DataFrame:
 
-        regimes = self.estimator.predict(data)
+        unique_regimes = list(range(self.estimator.n_components))
+        regimes_in_data = self.estimator.predict(data)
 
         new_columns = {}
-        for col in data.columns:
-            for category in np.unique(regimes):
-                new_col_name = f"{col}_{category}"
-                new_columns[new_col_name] = data[col].where(regimes == category, 0)
+        for regime_label, column in product(unique_regimes, data.columns):
+            new_col_name = f"{column}_{regime_label}"
+            new_columns[new_col_name] = data[column].where(
+                regimes_in_data == regime_label, 0
+            )
 
         return pd.DataFrame(new_columns)

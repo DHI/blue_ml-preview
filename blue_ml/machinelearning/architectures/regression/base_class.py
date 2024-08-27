@@ -6,6 +6,7 @@ from abc import abstractmethod
 
 from darts import TimeSeries
 
+from blue_ml.machinelearning.utils import get_values
 from blue_ml.machinelearning.architectures import BlueMLModel
 from blue_ml.dataprocessing.clustering import ClusteringTransformer
 
@@ -17,7 +18,7 @@ class BlueRegressionModel(BlueMLModel):
         self, covariates_transformer: Optional[ClusteringTransformer] = None, **kwargs
     ):
         self.clustering_transformer = covariates_transformer
-        self._initialize_model(kwargs)
+        self._initialize_model(**kwargs)
 
     @abstractmethod
     def _initialize_model(self, params: Optional[dict] = None):
@@ -32,7 +33,9 @@ class BlueRegressionModel(BlueMLModel):
             covariates = self.clustering_transformer.expand_data_with_clusters(
                 covariates
             )
-        super().fit(target=target, covariates=covariates)
+        target_values = get_values(target)
+
+        super().fit(target=target_values.ravel(), covariates=covariates)
 
     def predict(
         self,
@@ -40,6 +43,9 @@ class BlueRegressionModel(BlueMLModel):
     ) -> np.array:
 
         if self.clustering_transformer is not None:
+            # TODO: we need to make sure that all clusters are present in covariates,
+            # otherwise add columns of 0
+
             # The model has been fit with a clustered class
             covariates = self.clustering_transformer.expand_data_with_clusters(
                 covariates

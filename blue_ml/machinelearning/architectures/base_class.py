@@ -27,10 +27,6 @@ class BlueMLModel(ABC):
         y_ = get_values(target)
         X_ = get_values(covariates)
 
-        idx_fit = np.where(~np.isnan(y_))[0]
-        y_ = y_[idx_fit]
-        X_ = X_[idx_fit]
-
         self.model.fit(X=X_, y=y_)
 
     def predict(

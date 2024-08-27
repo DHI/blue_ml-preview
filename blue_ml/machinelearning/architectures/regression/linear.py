@@ -2,6 +2,8 @@ import optuna
 
 import numpy as np
 
+from typing import Optional
+
 from sklearn.linear_model import LinearRegression, Ridge
 from darts import TimeSeries
 
@@ -27,7 +29,7 @@ class BlueLinearModel(BlueRegressionModel):
 
 class BlueRidge(BlueRegressionModel):
 
-    def _initialize_model(self, params: dict | None = None):
+    def _initialize_model(self, params: Optional[dict] = {}):
         self.model = Ridge(**params)
 
     def finetune(self, target: TimeSeries, covariates: TimeSeries, n_iters: int = 100):

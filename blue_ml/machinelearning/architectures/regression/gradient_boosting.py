@@ -5,7 +5,9 @@ import pandas as pd
 from typing import Union
 
 from darts import TimeSeries
-from xgboost import XGBRegressor
+
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.feature_selection import RFECV
 
 from blue_ml.machinelearning.utils import get_index_tuples_for_training
 from blue_ml.machinelearning.architectures.regression.base_class import (
@@ -13,10 +15,16 @@ from blue_ml.machinelearning.architectures.regression.base_class import (
 )
 
 
-class BlueXGBoost(BlueRegressionModel):
+class BlueGBoost(BlueRegressionModel):
 
-    def _initialize_model(self, params: dict):
-        self.model = XGBRegressor(**params)
+    def _initialize_model(
+        self, gb_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}
+    ):
+
+        if use_rfecv:
+            self.model = RFECV(GradientBoostingRegressor(**gb_params), **rfecv_params)
+        else:
+            self.model = GradientBoostingRegressor(**gb_params)
 
     def finetune(
         self,
@@ -53,13 +61,11 @@ class BlueXGBoost(BlueRegressionModel):
             learning_rate = trial.suggest_float("learning_rate", 0.1, 0.5)
             n_estimators = trial.suggest_int("n_estimators", 200, 500)
             max_depth = trial.suggest_int("max_depth", 4, 10)
-            gamma = trial.suggest_float("gamma", 0, 1)
 
-            xgb_regressor = XGBRegressor(
+            xgb_regressor = GradientBoostingRegressor(
                 learning_rate=learning_rate,
                 n_estimators=n_estimators,
                 max_depth=max_depth,
-                gamma=gamma,
             )
 
             train_index_tuples = get_index_tuples_for_training(target)
@@ -70,7 +76,7 @@ class BlueXGBoost(BlueRegressionModel):
                 X_i = covariates[train_idx].values()
 
                 idx_fit = np.where(~np.isnan(y_i))[0]
-                y_i = y_i[idx_fit]
+                y_i = np.ravel(y_i[idx_fit])
                 X_i = X_i[idx_fit]
 
                 xgb_regressor.fit(X=X_i, y=y_i)

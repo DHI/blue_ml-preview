@@ -51,4 +51,9 @@ notebooks = [
 "Bug Tracker" = "https://github.com/DHI/blue.ml/issues"
 
 [tool.uv]
-dev-dependencies = ["ipykernel>=6.29.5", "pip>=24.2","pytest"]
+dev-dependencies = [
+    "ipykernel>=6.29.5",
+    "pip>=24.2",
+    "pytest",
+    "ruff>=0.6.2",
+]

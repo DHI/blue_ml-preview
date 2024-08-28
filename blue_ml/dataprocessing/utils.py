@@ -292,6 +292,76 @@ def filter_important_variables_by_pca(
     return da.coords["variable"].values
 
 
+def replace_short_sequences(
+    regime_list: Union[List, np.ndarray], minimum_sequence_length: int = 1
+) -> np.ndarray:
+    """Given an array of integers which represent categories, it looks for sequences
+    of integers that are shorter than minimum_sequence_length and fills such sequences
+    with the value of the previous sequence.
+
+    Parameters
+    ----------
+    regime_list : Union[List, np.ndarray]
+        _description_
+    minimum_sequence_length : int, optional
+        _description_, by default 1
+
+    Returns
+    -------
+    np.ndarray
+        _description_
+    """
+
+    def evaluate_regime_label(current_regime, grouped_regimes):
+        if len(current_regime) > minimum_sequence_length:
+            grouped_regimes.append(current_regime)
+        else:
+            last_regime = grouped_regimes[-1][-1]
+            grouped_regimes[-1].extend([last_regime] * len(current_regime))
+
+        return grouped_regimes
+
+    if isinstance(regime_list, np.ndarray):
+        regime_list = list(regime_list)
+
+    # 1) Defining first sublist
+    start_first_regime = 0
+    first_regime = regime_list[start_first_regime]
+    start_next_regime = np.argwhere(np.array(regime_list) != first_regime)[0][0]
+    first_sublist = regime_list[start_first_regime:start_next_regime]
+
+    while len(first_sublist) <= minimum_sequence_length:
+        start_first_regime = start_next_regime
+        first_regime = regime_list[start_first_regime]
+        start_next_regimes = np.argwhere(np.array(regime_list) != first_regime)
+        start_next_regime = [
+            snr for snr in start_next_regimes if snr[0] > start_first_regime
+        ][0][0]
+        first_sublist = regime_list[start_first_regime:start_next_regime]
+
+    first_sublist = [first_regime] * start_first_regime + first_sublist
+
+    regime_i = np.unique(first_sublist)
+    assert len(regime_i) == 1, "More than one regime!!"
+
+    grouped_regimes = [first_sublist]
+
+    # 2) Fill rest of grouped regimes
+    current_regime = [regime_list[start_next_regime]]
+    for i, regime in enumerate(
+        regime_list[start_next_regime + 1 :], start=start_next_regime + 1
+    ):
+        if regime == current_regime[-1]:
+            current_regime.append(regime_list[i])
+        else:
+            grouped_regimes = evaluate_regime_label(current_regime, grouped_regimes)
+            current_regime = [regime_list[i]]
+
+    grouped_regimes = evaluate_regime_label(current_regime, grouped_regimes)
+
+    return np.array(sum(grouped_regimes, []))  # flattening
+
+
 # PLOTTING #####################################################################################
 
 

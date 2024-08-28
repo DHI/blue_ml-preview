@@ -260,6 +260,7 @@ class ClusteringTransformer:
         self,
         data: Union[pd.DataFrame, TimeSeries],
         transformation: Optional[Literal["split", "onehot"]] = "split",
+        cluster_by: Optional[List] = None,
         min_n_clusters: Optional[int] = 2,
         max_n_clusters: Optional[int] = 10,
         cluster_kwargs: Optional[dict] = {},
@@ -269,6 +270,9 @@ class ClusteringTransformer:
             data = data.pd_dataframe()
 
         self._clustering_method = transformation
+        if cluster_by:
+            data = data[cluster_by].copy()
+
         self.estimator = self.fit_cluster_estimator(
             data=data,
             min_n_clusters=min_n_clusters,
@@ -285,6 +289,7 @@ class ClusteringTransformer:
     ) -> GaussianMixture:
 
         data = self._assert_data_format(data)
+        self._necessary_cols = set(data.columns)
 
         aic_results = []
         n_cluster_options = range(min_n_clusters, max_n_clusters + 1)
@@ -299,8 +304,14 @@ class ClusteringTransformer:
         final_estimator = GaussianMixture(n_components=n_clusters, **kwargs)
         return final_estimator.fit(data)
 
+    def _validate_data(self, data: pd.DataFrame):
+        data_columns = set(data.columns)
+        assert (
+            self._necessary_cols.intersection(data_columns) == self._necessary_cols
+        ), "Necessary columns not found in data"
+
     @staticmethod
-    def _assert_data_format(data: Union[pd.DataFrame, TimeSeries]):
+    def _assert_data_format(data: Union[pd.DataFrame, TimeSeries]) -> pd.DataFrame:
         assert isinstance(data, pd.DataFrame) or isinstance(
             data, TimeSeries
         ), "Invalid covariates type for clustering"
@@ -314,6 +325,7 @@ class ClusteringTransformer:
     ) -> pd.DataFrame:
 
         data = self._assert_data_format(data)
+        self._validate_data(data)
 
         if self._clustering_method == "split":
             return self._split_columns_by_category(data)

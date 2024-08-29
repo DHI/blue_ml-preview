@@ -2,6 +2,7 @@ import pandas as pd
 import numpy as np
 
 import matplotlib.pyplot as plt
+import plotly.graph_objects as go
 
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
 from statsmodels.tsa.stattools import ccf
@@ -58,3 +59,29 @@ def plot_ccf(output, variables, n_lags=30, titles=None, ylim=(-0.9, 1)):
 
     plt.tight_layout()
     plt.show()
+
+
+def plot_matched_results_with_plotly(data, modeldict, other_models=[]):
+
+    time_index = data.index
+
+    y = data[modeldict["colname"]]
+    name = modeldict["name"]
+    style = modeldict["style"]
+
+    trace1 = go.Scatter(x=time_index, y=y, mode="lines", name=name, line=style)
+
+    other_traces = []
+    for modeldict in other_models:
+        y = data[modeldict["colname"]]
+        name = modeldict["name"]
+        style = modeldict["style"]
+        trace = go.Scatter(x=time_index, y=y, mode="lines", name=name, line=style)
+        other_traces.append(trace)
+
+    layout = go.Layout(
+        title="Comparison", xaxis=dict(title="Index"), yaxis=dict(title="Values")
+    )
+
+    fig = go.Figure(data=[trace1] + other_traces, layout=layout)
+    fig.show()

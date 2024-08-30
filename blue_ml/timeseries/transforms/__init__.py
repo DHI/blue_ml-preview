@@ -5,6 +5,7 @@ from ._transforms import (
     AssertNames,
     Resample,
     Rename,
+    FFTHarmonics,
 )
 
 __all__ = [
@@ -14,4 +15,5 @@ __all__ = [
     "AssertNames",
     "Resample",
     "Rename",
+    "FFTHarmonics",
 ]

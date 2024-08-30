@@ -79,6 +79,12 @@ class Timeseries:
             return self.to_dataframe().iloc[:, self._pointer - 1]
         raise StopIteration
 
+    def __array__(self, dtype=None):
+        values = self.values
+        arr = np.asarray(values, dtype=dtype)
+
+        return arr
+
     # repr =================================================
     def __repr__(self):
         repr_str = self._ds.__repr__().replace("xarray.Dataset", "Timeseries")
@@ -508,7 +514,7 @@ class _TimeseriesView:
 
     def __next__(self):
         self._pointer += 1
-        if self._pointer < (self.n_items+1):
+        if self._pointer < (self.n_items + 1):
             return self.to_dataframe().iloc[:, self._pointer - 1]
         raise StopIteration
 

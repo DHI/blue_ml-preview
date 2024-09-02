@@ -7,7 +7,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-from typing import List, Literal, Optional, Union
+from typing import List, Literal, Optional, Union, Callable
 
 from darts import TimeSeries
 from sklearn.decomposition import PCA
@@ -31,14 +31,14 @@ def is_global(fn: str) -> bool:
     return "global" in fn.lower()
 
 
-def make_alias(fn: str) -> str:
-    alias = fn[:20]
-    if alias[-1] == "_":
-        alias = alias[:-1]
-    return alias
+def compile_dfs0_dataset(
+    datapath: os.PathLike, make_alias: Optional[Callable] = None
+) -> xr.Dataset:
 
+    if make_alias is None:
 
-def compile_dfs0_dataset(datapath: os.PathLike) -> xr.Dataset:
+        def make_alias(x):
+            return x
 
     filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
 
@@ -116,15 +116,19 @@ def select_from_dataset(
     def is_all_nan(da) -> bool:
         return da.isnull().all()
 
-    if len(kwargs) > 0:
-        assert set(kwargs.keys()).issubset({"scope", "magnitude", "source", "feature"})
+    # TODO: Check if the commented text is necessary
+    # if len(kwargs) > 0:
+    #     assert set(kwargs.keys()).issubset({"scope", "magnitude", "source", "feature"})
 
-    variable_names = select_variable_names(**kwargs)
+    # variable_names = select_variable_names(**kwargs)
 
-    newds = ds.sel(variable=variable_names)
-    vars_to_drop = [var for var in newds.data_vars if is_all_nan(newds[var])]
+    # newds = ds.sel(variable=variable_names)
+    # vars_to_drop = [var for var in newds.data_vars if is_all_nan(newds[var])]
 
-    newds = newds.drop_vars(vars_to_drop)
+    # newds = newds.drop_vars(vars_to_drop)
+
+    newds = ds.copy()
+
     if scale == "local":
         global_vars = [var for var in newds.keys() if not newds[var].attrs["is_local"]]
         newds = newds.drop_vars(global_vars).copy()

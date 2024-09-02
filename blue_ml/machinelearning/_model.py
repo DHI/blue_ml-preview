@@ -7,6 +7,14 @@ from ._reporting import AutoReport
 from ..timeseries import Timeseries
 
 
+def _as_list(x):
+    if x is None:
+        return None
+    if not hasattr(x, "__len__"):
+        x = [x]
+    return x
+
+
 class ModelSetup:
     """
     Class for handling the model setup and window functions.
@@ -25,9 +33,9 @@ class ModelSetup:
     ):
         self.model = model
 
-        self._loss = loss
-        self._optimizer = optimizer
-        self._metrics = metrics
+        self.loss = loss
+        self.optimizer = optimizer
+        self.metrics = metrics
         self.callbacks = callbacks
 
         # Window function
@@ -135,8 +143,8 @@ class ModelSetup:
             self.ts_train = ts_train
             self.feature_names = ts_train.features.names
             self.label_names = ts_train.labels.names
-            self.n_labels = len(self.label_names)
-            self.n_features = len(self.feature_names)
+            self.n_labels = ts_train.n_labels
+            self.n_features = ts_train.n_features
 
             nd_train_features = ts_train.features.values
             nd_train_labels = ts_train.labels.values
@@ -150,15 +158,23 @@ class ModelSetup:
         if ts_validate is not None:
             self.ts_validate = ts_validate
             # Currently no way of handling earlystop monitor if validation is not specified
-            tf_validate = self.window(ts_validate.features.values, ts_validate.labels.values, batch_size=batch_size)
+            tf_validate = self.window(
+                ts_validate.features.values,
+                ts_validate.labels.values,
+                batch_size=batch_size,
+            )
 
         self.history = self.model.fit(
-            tf_train, epochs=epochs, validation_data=tf_validate, callbacks=self.callbacks, **kwargs
+            tf_train,
+            epochs=epochs,
+            validation_data=tf_validate,
+            callbacks=self.callbacks,
+            **kwargs,
         )
 
         return self.history
 
-    def predict(self, ts, as_dataframe=True, verbose=True):
+    def predict(self, ts, as_dataframe=True):
         if isinstance(ts, Timeseries):
             time_ax = ts.time
             ts = ts.features.values
@@ -172,7 +188,7 @@ class ModelSetup:
         ts_window = self.window.make_dataset(ts, shuffle=False)
 
         # Predict
-        nd_pred = self.model.predict(ts_window, verbose=verbose)  # (batch size, sequence length, labels
+        nd_pred = self.model.predict(ts_window)  # (batch size, sequence length, labels
 
         # reshape
         nd_pred = nd_pred.reshape(-1, self.n_labels)
@@ -190,7 +206,6 @@ class ModelSetup:
         return nd_pred
 
     def plot_history(self):
-        history = self.history
         hist = pd.DataFrame(self.history.history, index=pd.Index(self.history.epoch, name="epoch"))
 
         plt.figure()
@@ -209,12 +224,16 @@ class ModelSetup:
     def evaluate(self, ts_test=None):
         dict_score = {}
         dict_score["Validation"] = self.model.evaluate(
-            self.window(self.ts_validate.features.values, self.ts_validate.labels.values), verbose=0, return_dict=True
+            self.window(self.ts_validate.features.values, self.ts_validate.labels.values),
+            verbose=0,
+            return_dict=True,
         )
 
         if ts_test is not None:
             dict_score["Test"] = self.model.evaluate(
-                self.window(ts_test.features.values, ts_test.labels.values), verbose=0, return_dict=True
+                self.window(ts_test.features.values, ts_test.labels.values),
+                verbose=0,
+                return_dict=True,
             )
 
         return dict_score
@@ -434,9 +453,9 @@ class ModelPresets:
     @staticmethod
     def _set_loss(loss="auto"):
         if isinstance(loss, str) and loss == "auto":
-            return ModelPresets.LOSS.mse()
+            return _as_list(ModelPresets.LOSS.mse())
         else:
-            return loss
+            return _as_list(loss)
 
     @staticmethod
     def _set_optimizer(optimizer="auto"):
@@ -448,16 +467,16 @@ class ModelPresets:
     @staticmethod
     def _set_metrics(metrics="auto"):
         if isinstance(metrics, str) and metrics == "auto":
-            return ModelPresets.METRICS.mae()
+            return _as_list(ModelPresets.METRICS.mae())
         else:
-            return metrics
+            return _as_list(metrics)
 
     @staticmethod
     def _set_callbacks(callbacks="auto"):
         if isinstance(callbacks, str) and callbacks == "auto":
-            return tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=2, mode="min")
+            return _as_list(tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=2, mode="min"))
         else:
-            return callbacks
+            return _as_list(callbacks)
 
     @staticmethod
     def linear(loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):

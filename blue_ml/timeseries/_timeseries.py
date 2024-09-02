@@ -1,19 +1,15 @@
+import mikeio
+
 import xarray as xr
-import enum
 import pandas as pd
 import numpy as np
-import mikeio
-import matplotlib.pyplot as plt
+
+from xarray.core.types import ErrorOptionsWithWarn
 from copy import deepcopy
-import os
-import platform
-import datetime
-import warnings
 from ._itemtype import ItemType
-from .preprocessing._transforms import Transformer, TransformMaps, ToComponents
-from .html._repr import _repr_html_
 from .plotting._plot import _Plotter
-from typing import Iterable
+from typing import Iterable, Any, Mapping, Optional
+
 from darts.timeseries import TimeSeries as DartsTimeseries
 
 # TODO
@@ -333,7 +329,7 @@ class Timeseries:
     # Indexers =================================================
     def sel(
         self,
-        indexers: "Mapping[Any, Any] | None" = None,
+        indexers: "Mapping[Any, Any] | None" = None,  # noqa: F821
         method: "str | None" = None,
         tolerance: "int | float | Iterable[int | float] | None" = None,
         drop: "bool" = False,
@@ -345,9 +341,9 @@ class Timeseries:
 
     def isel(
         self,
-        indexers: "Mapping[Any, Any] | None" = None,
+        indexers: Optional[Mapping[Any, Any]] = None,
         drop: "bool" = False,
-        missing_dims: "ErrorOptionsWithWarn" = "raise",
+        missing_dims: ErrorOptionsWithWarn = "raise",
         **indexers_kwargs: "Any",
     ):
 
@@ -392,7 +388,7 @@ class Timeseries:
         return self.split(locations=split_threshold)
 
     def to_dataframe(self, join="inner"):
-        midx = [("X", l) for l in self._feature_names] + [("Y", l) for l in self._label_names]
+        midx = [("X", l) for l in self._feature_names] + [("Y", l) for l in self._label_names]  # noqa: E741
         df_out = self._ds.to_dataframe()
         df_out.columns = pd.MultiIndex.from_tuples(midx)
 

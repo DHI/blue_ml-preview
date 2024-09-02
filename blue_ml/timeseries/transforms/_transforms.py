@@ -1,5 +1,8 @@
 import pandas as pd
 import numpy as np
+
+from typing import Union
+
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
@@ -82,14 +85,12 @@ class FFTHarmonics(TransFormGeneric):
 
         return self
 
-    def transform(self, x, **params):
-        x_out = x
-        if isinstance(self.item, str):
-            current_speed = x_out[self.item].values.flatten()
-        elif isinstance(self.item, int):
-            current_speed = x_out.iloc[:, self.item].values.flatten()
-        else:
-            raise ValueError("Item must be a string or an integer")
+    def transform(self, x: Union[pd.Series, pd.DataFrame], **params):
+
+        if isinstance(x, pd.Series):
+            x = x.to_frame()
+
+        x_out = x.copy()
 
         # Load data from fit
         peak_indexes = self.peak_indexes
@@ -170,7 +171,7 @@ class AssertNames(TransFormGeneric):
     def transform(self, x, **params):
         for item_in, item_out in zip(self.items, x.columns):
             if item_in != item_out:
-                raise ValueError(f"Item assertion fail")
+                raise ValueError("Item assertion fail")
 
         return x
 

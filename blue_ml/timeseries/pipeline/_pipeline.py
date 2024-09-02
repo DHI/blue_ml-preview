@@ -85,13 +85,13 @@ class BluePipeline(Pipeline):
         try:
             cols = self.feature_names_in_
             Xt.columns = cols
-        except:
+        except:  # noqa: E722
             if not ignore_errors:
                 raise ValueError("Could not estimate inverse column names")
         try:
             index = X.index
             Xt.index = index
-        except:
+        except:  # noqa: E722
             if not ignore_errors:
                 raise ValueError("Could not estimate incerse column names")
         return Xt

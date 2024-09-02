@@ -133,3 +133,6 @@ dmypy.json
 
 # Sphinx
 /doc/_build/
+
+# Testing data for ML notebooks
+/notebooks/MLmodelling/*/data/*

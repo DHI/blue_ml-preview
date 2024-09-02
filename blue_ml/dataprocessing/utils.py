@@ -4,12 +4,21 @@ import warnings
 
 import xarray as xr
 import pandas as pd
+import numpy as np
 import matplotlib.pyplot as plt
 
-from typing import List, Literal, Optional, Union
+from typing import List, Literal, Optional, Union, Callable
+
+from darts import TimeSeries
+from sklearn.decomposition import PCA
 
 from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
+
+
+def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):
+    path_to_file = f"{folder}{filename}.{format}"
+    return os.path.isfile(path_to_file)
 
 
 def extract_parentheses(text):
@@ -22,14 +31,14 @@ def is_global(fn: str) -> bool:
     return "global" in fn.lower()
 
 
-def make_alias(fn: str) -> str:
-    alias = fn[:20]
-    if alias[-1] == "_":
-        alias = alias[:-1]
-    return alias
+def compile_dfs0_dataset(
+    datapath: os.PathLike, make_alias: Optional[Callable] = None
+) -> xr.Dataset:
 
+    if make_alias is None:
 
-def compile_dfs0_dataset(datapath: os.PathLike) -> xr.Dataset:
+        def make_alias(x):
+            return x
 
     filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
 
@@ -107,15 +116,19 @@ def select_from_dataset(
     def is_all_nan(da) -> bool:
         return da.isnull().all()
 
-    if len(kwargs) > 0:
-        assert set(kwargs.keys()).issubset({"scope", "magnitude", "source", "feature"})
+    # TODO: Check if the commented text is necessary
+    # if len(kwargs) > 0:
+    #     assert set(kwargs.keys()).issubset({"scope", "magnitude", "source", "feature"})
 
-    variable_names = select_variable_names(**kwargs)
+    # variable_names = select_variable_names(**kwargs)
 
-    newds = ds.sel(variable=variable_names)
-    vars_to_drop = [var for var in newds.data_vars if is_all_nan(newds[var])]
+    # newds = ds.sel(variable=variable_names)
+    # vars_to_drop = [var for var in newds.data_vars if is_all_nan(newds[var])]
 
-    newds = newds.drop_vars(vars_to_drop)
+    # newds = newds.drop_vars(vars_to_drop)
+
+    newds = ds.copy()
+
     if scale == "local":
         global_vars = [var for var in newds.keys() if not newds[var].attrs["is_local"]]
         newds = newds.drop_vars(global_vars).copy()
@@ -248,6 +261,109 @@ def prune_variables(
         column_pairs.append((chosen_model, variable))
 
     return df[column_pairs]
+
+
+def filter_important_variables_by_pca(
+    X: Union[pd.DataFrame, TimeSeries],
+    n_pca_components: Optional[int] = 8,
+    loading_threshold: Optional[float] = 0.05,
+    verbose: Optional[bool] = False,
+):
+
+    if isinstance(X, TimeSeries):
+        X = X.pd_dataframe()
+
+    pca = PCA(n_components=n_pca_components)
+    pca.fit(X)
+
+    if verbose:
+        print("\n> PC explained variance ratio:")
+        print(
+            np.round(pca.explained_variance_ratio_, 3),
+            np.round(np.sum(pca.explained_variance_ratio_), 3),
+        )
+
+    components = pd.DataFrame(pca.components_, columns=X.columns)
+
+    # Next, I filter the components that have a loading lower than 0.05 (absolute)
+    # in their principal component
+    components.index = [f"PC{i}" for i in range(1, components.shape[0] + 1)]
+    components.index.name = "pc"
+    components.columns.name = "variable"
+
+    da = xr.DataArray(components.T)
+    da = da.where(np.abs(da) > loading_threshold, drop=True)
+    return da.coords["variable"].values
+
+
+def replace_short_sequences(
+    regime_list: Union[List, np.ndarray], minimum_sequence_length: int = 1
+) -> np.ndarray:
+    """Given an array of integers which represent categories, it looks for sequences
+    of integers that are shorter than minimum_sequence_length and fills such sequences
+    with the value of the previous sequence.
+
+    Parameters
+    ----------
+    regime_list : Union[List, np.ndarray]
+        _description_
+    minimum_sequence_length : int, optional
+        _description_, by default 1
+
+    Returns
+    -------
+    np.ndarray
+        _description_
+    """
+
+    def evaluate_regime_label(current_regime, grouped_regimes):
+        if len(current_regime) > minimum_sequence_length:
+            grouped_regimes.append(current_regime)
+        else:
+            last_regime = grouped_regimes[-1][-1]
+            grouped_regimes[-1].extend([last_regime] * len(current_regime))
+
+        return grouped_regimes
+
+    if isinstance(regime_list, np.ndarray):
+        regime_list = list(regime_list)
+
+    # 1) Defining first sublist
+    start_first_regime = 0
+    first_regime = regime_list[start_first_regime]
+    start_next_regime = np.argwhere(np.array(regime_list) != first_regime)[0][0]
+    first_sublist = regime_list[start_first_regime:start_next_regime]
+
+    while len(first_sublist) <= minimum_sequence_length:
+        start_first_regime = start_next_regime
+        first_regime = regime_list[start_first_regime]
+        start_next_regimes = np.argwhere(np.array(regime_list) != first_regime)
+        start_next_regime = [
+            snr for snr in start_next_regimes if snr[0] > start_first_regime
+        ][0][0]
+        first_sublist = regime_list[start_first_regime:start_next_regime]
+
+    first_sublist = [first_regime] * start_first_regime + first_sublist
+
+    regime_i = np.unique(first_sublist)
+    assert len(regime_i) == 1, "More than one regime!!"
+
+    grouped_regimes = [first_sublist]
+
+    # 2) Fill rest of grouped regimes
+    current_regime = [regime_list[start_next_regime]]
+    for i, regime in enumerate(
+        regime_list[start_next_regime + 1 :], start=start_next_regime + 1
+    ):
+        if regime == current_regime[-1]:
+            current_regime.append(regime_list[i])
+        else:
+            grouped_regimes = evaluate_regime_label(current_regime, grouped_regimes)
+            current_regime = [regime_list[i]]
+
+    grouped_regimes = evaluate_regime_label(current_regime, grouped_regimes)
+
+    return np.array(sum(grouped_regimes, []))  # flattening
 
 
 # PLOTTING #####################################################################################

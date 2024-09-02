@@ -13,22 +13,24 @@ from blue_ml.machinelearning.architectures.regression.base_class import (
 
 
 class BlueLinearModel(BlueRegressionModel):
-    def _initialize_model(self, params: dict | None = None):
-        use_rfecv = False
-        if "use_rfecv" in params.keys():
-            use_rfecv = params["use_rfecv"]
-            del params["use_rfecv"]
-
+    def _initialize_model(
+        self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}
+    ):
         if use_rfecv:
-            self.model = RFECV(LinearRegression(**params))
+            self.model = RFECV(LinearRegression(**lm_params), **rfecv_params)
         else:
-            self.model = LinearRegression(**params)
+            self.model = LinearRegression(**lm_params)
 
 
 class BlueRidge(BlueRegressionModel):
 
-    def _initialize_model(self, params: dict | None = None):
-        self.model = Ridge(**params)
+    def _initialize_model(
+        self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}
+    ):
+        if use_rfecv:
+            self.model = RFECV(Ridge(**lm_params), **rfecv_params)
+        else:
+            self.model = Ridge(**lm_params)
 
     def finetune(self, target: TimeSeries, covariates: TimeSeries, n_iters: int = 100):
 

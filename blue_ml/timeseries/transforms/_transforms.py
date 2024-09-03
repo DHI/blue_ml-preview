@@ -1,10 +1,15 @@
-import pandas as pd
 import numpy as np
-
-from typing import Union
-
+import pandas as pd
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
+from typing import Union
+from sklearn.base import (
+    BaseEstimator,
+    OneToOneFeatureMixin,
+    TransformerMixin,
+)
+
+from .._timeseries import Timeseries
 
 __all__ = [
     "TransFormGeneric",
@@ -16,19 +21,30 @@ __all__ = [
 ]
 
 
-class TransFormGeneric:
+class TransFormGeneric(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
     """Generic transformer class to be used in the pipeline"""
 
     def __init__(self):
         pass
 
-    def fit(self, x, y, **params):
+    def fit(self, x, y=None, **params):
         self.x = x
 
         if isinstance(x, pd.DataFrame):
             self.feature_names_in_ = x.columns
+        if isinstance(x, Timeseries):
+            self.feature_names_in_ = x.names
 
-        self.feature_names_out_ = self.feature_names_in_
+        if not hasattr(self, "feature_names_out_"):
+            self.feature_names_out_ = self.feature_names_in_
+
+        x = self._validate_data(
+            x,
+            # accept_sparse=("csr", "csc"),
+            # dtype=FLOAT_DTYPES,
+            # force_all_finite="allow-nan",
+            # reset=first_call,
+        )
 
         return self
 
@@ -46,7 +62,11 @@ class TransFormGeneric:
         return x
 
     def set_output(self, transform):
+        super().set_output(transform=transform)
         return self
+
+    def fit_transform(self, x, y, **params):
+        return self.fit(x, y, **params).transform(x, **params)
 
 
 class FFTHarmonics(TransFormGeneric):
@@ -104,8 +124,12 @@ class FFTHarmonics(TransFormGeneric):
             freq_i = xf[i]
             amp_i = np.abs(yf[i])
             t_i = (1 / freq_i) / period  # period in hours
-            x_out[f"{cs}_s{int(t_i)}"] = amp_i * np.sin((freq_i * period) * 2 * np.pi * t)
-            x_out[f"{cs}_c{int(t_i)}"] = amp_i * np.cos((freq_i * period) * 2 * np.pi * t)
+            x_out[f"{cs}_s{int(t_i)}"] = amp_i * np.sin(
+                (freq_i * period) * 2 * np.pi * t
+            )
+            x_out[f"{cs}_c{int(t_i)}"] = amp_i * np.cos(
+                (freq_i * period) * 2 * np.pi * t
+            )
         # self.feature_names_out_ = x_out.columns
         return x_out
 
@@ -113,15 +137,28 @@ class FFTHarmonics(TransFormGeneric):
 class ApplyFunc(TransFormGeneric):
     """Transformer to apply a generic function to (all) the data"""
 
-    def __init__(self, func):
+    def __init__(self, func, items=None):
         super().__init__()
         self.func = func
+        if items is not None:
+            if isinstance(items, str):
+                items = [items]
+            elif isinstance(items, list):
+                pass
+            else:
+                raise ValueError("items must be a string or a list of strings")
+        self.items = items
 
     def transform(self, x, **params):
+        if self.items is None:
+            x_out = self.func(x)
+            return x_out
+        else:
+            x_out = x.copy()
 
-        x_out = self.func(x)
-
-        return x_out
+            for item in self.items:
+                x_out._ds[item].values = self.func(x_out._ds[item].values)
+            return x_out
 
 
 class Dir2Components(TransFormGeneric):
@@ -135,23 +172,23 @@ class Dir2Components(TransFormGeneric):
         self.suffix_y = suffix_y
 
     def transform(self, x, **params):
-        x_out = x
-        if isinstance(self.item, str):
-            transform_data = x_out[self.item]
-        elif isinstance(self.item, int):
-            transform_data = x_out.iloc[:, self.item]
-        else:
-            raise ValueError("Item must be a string or an integer")
+        x_out = x.copy()
+
+        transform_data = x_out._ds[self.item]
 
         transform_data_x = np.cos(transform_data)
         transform_data_y = np.sin(transform_data)
 
-        x_out[self.item + self.suffix_x] = transform_data_x
-        x_out[self.item + self.suffix_y] = transform_data_y
+        if x_out.is_feature(self.item):
+            x_out.add_feature(transform_data_x, rename=[self.item + self.suffix_x])
+            x_out.add_feature(transform_data_y, rename=[self.item + self.suffix_y])
+        if x_out.is_label(self.item):
+            x_out.add_label(transform_data_x, rename=[self.item + self.suffix_x])
+            x_out.add_label(transform_data_y, rename=[self.item + self.suffix_y])
 
         if self.replace:
-            x_out = x_out.drop(self.item, axis=1)
-        self.feature_names_out_ = x_out.columns
+            x_out = x_out.drop(self.item)
+        # self.feature_names_out_ = x_out.columns
 
         return x_out
 
@@ -177,7 +214,7 @@ class AssertNames(TransFormGeneric):
 
 
 class Resample(TransFormGeneric):
-    def __init__(self, resample_freq):
+    def __init__(self, resample_freq, method="mean"):
         """Transformer to resample the time axis of the data
 
         Parameters
@@ -187,10 +224,11 @@ class Resample(TransFormGeneric):
         """
         super().__init__()
         self.resample_freq = resample_freq
+        self.method = method
 
     def transform(self, x, **params):
         x_out = x
-        x_out = x_out.resample(self.resample_freq).mean()
+        x_out = x_out.resample(self.resample_freq, method=self.method)
 
         return x_out
 
@@ -208,6 +246,6 @@ class Rename(TransFormGeneric):
         self.rename_dict = rename_dict
 
     def transform(self, x, **params):
-        x_out = x.rename(columns=self.rename_dict)
+        x_out = x.rename(self.rename_dict)
 
         return x_out

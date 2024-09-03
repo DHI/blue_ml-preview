@@ -1,21 +1,19 @@
+import mikeio
 import numpy as np
 import pandas as pd
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
-from typing import Union
-
-from blue_ml.timeseries.transforms._base_class import BaseTransformClass
-
-# TODO: How to handle the following mixins?
-# from sklearn.base import (
-#     BaseEstimator,
-#     OneToOneFeatureMixin,
-#     TransformerMixin,
-# )
+from typing import Union, Literal, Any
 
 from pandas.tseries.offsets import DateOffset
 from pandas import Timedelta
 
+from blue_ml.timeseries.transforms._base_class import (
+    ValueTransformer,
+    CheckTransformer,
+    SampleTransformer,
+    LabelTransformer,
+)
 from .._timeseries import Timeseries
 
 from collections.abc import (
@@ -23,11 +21,12 @@ from collections.abc import (
     Iterable,
 )
 
+
 from typing import Dict, List
 
 __all__ = [
     "ApplyFunc",
-    "Dir2Components",
+    "DecomposeDirections",
     "AssertNames",
     "Resample",
     "Rename",
@@ -68,7 +67,21 @@ def _select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, Li
     return items
 
 
-class FFTHarmonics(BaseTransformClass):
+class DegreesToRadians(ValueTransformer):
+    def fit(self, x, y=None, **params):
+        return super().fit(x, y, **params)
+
+    def transform(self, x, **params):
+        x_out = x.copy()
+
+        attr_equals = {"eumUnit": mikeio.EUMUnit.radian}
+        items = _select_items_from_attrs(x_out, attr_equals)
+        for item in items:
+            x_out._ds[item].values = np.rad2deg(x_out._ds[item].values)
+        return x_out
+
+
+class FFTHarmonics(ValueTransformer):
     def __init__(
         self,
         item: str,
@@ -104,6 +117,7 @@ class FFTHarmonics(BaseTransformClass):
         self.peak_prominence = peak_prominence
 
     def fit(self, x, y, **params):
+        self._check_features_format_(x)
         self.x = x
 
         if isinstance(x, pd.DataFrame):
@@ -163,7 +177,7 @@ class FFTHarmonics(BaseTransformClass):
         return x_out
 
 
-class ApplyFunc(BaseTransformClass):
+class ApplyFunc(ValueTransformer):
     """Transformer to apply a generic function to (all) the data"""
 
     def __init__(
@@ -208,6 +222,7 @@ class ApplyFunc(BaseTransformClass):
         self.attr_equals = attr_equals
 
     def fit(self, x, y=None, **params):
+        self._check_features_format_(x)
         if self.attr_equals is not None:
             self.items = _select_items_from_attrs(x, self.attr_equals)
 
@@ -225,13 +240,12 @@ class ApplyFunc(BaseTransformClass):
             return x_out
 
 
-class Dir2Components(BaseTransformClass):
+class DecomposeDirections(ValueTransformer):
     """Transformer to convert a direction to its cosine and sine components"""
 
     def __init__(
         self,
         items: str = None,
-        attr_equals: Dict[str, Union[str, List]] = None,
         replace: bool = True,
         suffix_x: str = "_X",
         suffix_y: str = "_Y",
@@ -260,30 +274,18 @@ class Dir2Components(BaseTransformClass):
         """
         super().__init__()
 
-        if items is None and attr_equals is None:
-            raise ValueError("items or attr_equals must be provided")
-        if items is not None and attr_equals is not None:
-            raise ValueError(
-                "items and attr_equals cannot be provided at the same time"
-            )
-
-        if items is not None:
-            if isinstance(items, str):
-                items = [items]
-            elif isinstance(items, list):
-                items = items
-            else:
-                raise ValueError("items must be a string or a list of strings")
-        self.items = items
-        self.attr_equals = attr_equals
-
+        self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
-        self.suffix_x = suffix_x
-        self.suffix_y = suffix_y
+        self.items = items
 
     def fit(self, x, y=None, **params):
-        if self.attr_equals is not None:
-            self.items = _select_items_from_attrs(x, self.attr_equals)
+        attr_equals = {
+            "eumType": [
+                mikeio.EUMType.Wave_direction,
+                mikeio.EUMType.Mean_Wave_Direction,
+            ]
+        }
+        self.items = _select_items_from_attrs(x, attr_equals)
 
         return super().fit(x, y, **params)
 
@@ -297,11 +299,11 @@ class Dir2Components(BaseTransformClass):
             transform_data_y = np.sin(transform_data)
 
             if x_out.is_feature(item):
-                x_out.add_feature(transform_data_x, rename=[item + self.suffix_x])
-                x_out.add_feature(transform_data_y, rename=[item + self.suffix_y])
+                x_out.add_feature(transform_data_x, rename=[item + self.suffixes["x"]])
+                x_out.add_feature(transform_data_y, rename=[item + self.suffixes["y"]])
             if x_out.is_label(item):
-                x_out.add_label(transform_data_x, rename=[item + self.suffix_x])
-                x_out.add_label(transform_data_y, rename=[item + self.suffix_y])
+                x_out.add_label(transform_data_x, rename=[item + self.suffixes["x"]])
+                x_out.add_label(transform_data_y, rename=[item + self.suffixes["y"]])
 
             if self.replace:
                 x_out = x_out.drop(item)
@@ -309,7 +311,7 @@ class Dir2Components(BaseTransformClass):
         return x_out
 
 
-class AssertNames(BaseTransformClass):
+class AssertNames(CheckTransformer):
     def __init__(self, items: List[str]):
         """Component to assert that the input and output names are the same
 
@@ -321,6 +323,10 @@ class AssertNames(BaseTransformClass):
         super().__init__()
         self.items = items
 
+    def fit(self, x: pd.DataFrame, y: Any = None, **params):
+        self._check_features_format_(x)
+        return super().fit(x, y, **params)
+
     def transform(self, x, **params):
         for item_in, item_out in zip(self.items, x.names):
             if item_in != item_out:
@@ -329,7 +335,7 @@ class AssertNames(BaseTransformClass):
         return x
 
 
-class Resample(BaseTransformClass):
+class Resample(SampleTransformer):
     def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
         """Transformer to resample the time axis of the data
 
@@ -349,14 +355,53 @@ class Resample(BaseTransformClass):
         self.resample_freq = resample_freq
         self.method = method
 
-    def transform(self, x, **params):
-        x_out = x
+    def fit(self, x: pd.DataFrame, y: Any = None, **params):
+        self._check_features_format_(x)
+        return super().fit(x, y, **params)
+
+    def transform(self, x: pd.DataFrame, **params):
+        x_out = x.copy()
         x_out = x_out.resample(self.resample_freq, method=self.method)
 
         return x_out
 
 
-class Rename(BaseTransformClass):
+class Scale(ValueTransformer):
+    def __init__(self, method: Literal["minmax"] = "minmax"):
+        """Transformer to scale data
+
+        Parameters
+        ----------
+        method : str, optional
+            Currently only supports "minmax"
+
+        See also
+        --------
+        :class:`sklearn.preprocessing.MinMaxScaler`
+        """
+        self.method = method
+
+    def fit(self, x: pd.DataFrame, y: Any = None, **params):
+        self._check_features_format_(x)
+        return super().fit(x, y, **params)
+
+    def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
+
+        def scale_value(x: float, x_min: float, x_max: float) -> float:
+            return (x - x_min) / (x_max - x_min)
+
+        if isinstance(x, Timeseries):
+            x = x.to_dataframe()
+
+        x_out = x.copy()
+        for column in x.columns:
+            x_min, x_max = x_out[column].min(), x_out[column].max()
+            x_out[column] = x_out[column].apply(scale_value, args=(x_min, x_max))
+
+        return x_out
+
+
+class Rename(LabelTransformer):
     def __init__(self, rename_dict: Dict[str, str]):
         """Transformer to rename items in the data
 
@@ -367,6 +412,10 @@ class Rename(BaseTransformClass):
         """
         super().__init__()
         self.rename_dict = rename_dict
+
+    def fit(self, x: pd.DataFrame, y: Any = None, **params):
+        self._check_features_format_(x)
+        return super().fit(x, y, **params)
 
     def transform(self, x, **params):
         x_out = x.rename(self.rename_dict)

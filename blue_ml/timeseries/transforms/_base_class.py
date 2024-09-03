@@ -6,11 +6,17 @@ from abc import ABC, abstractmethod
 
 from blue_ml.timeseries import Timeseries
 
+from sklearn.base import (
+    BaseEstimator,
+    OneToOneFeatureMixin,
+    TransformerMixin,
+)
 
-class BaseTransformClass(ABC):
-    """Generic transformer class to be used in the pipeline"""  
 
-    def _check_features(self, x: Union[pd.DataFrame, Timeseries]):
+class BaseTransformClass(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
+    """Generic transformer class to be used in the pipeline"""
+
+    def _check_features_format_(self, x: Union[pd.DataFrame, Timeseries]):
 
         if isinstance(x, pd.DataFrame):
             self.feature_names_in_ = x.columns
@@ -21,24 +27,31 @@ class BaseTransformClass(ABC):
 
         self.feature_names_out_ = self.feature_names_in_
 
-    @abstractmethod
-    def fit(self, x: pd.DataFrame, y: pd.DataFrame, **params):
-        self._check_features(x)
 
-        if not hasattr(self, "feature_names_out_"):
-            self.feature_names_out_ = self.feature_names_in_
-
-        x = self._validate_data(
-            x,
-            # accept_sparse=("csr", "csc"),
-            # dtype=FLOAT_DTYPES,
-            # force_all_finite="allow-nan",
-            # reset=first_call,
-        )
-
-        self.x = x
+class ValueTransformer(BaseTransformClass):
+    def __init__(self):
+        pass
 
     @abstractmethod
-    def transform(self, x: pd.DataFrame, **params) -> pd.DataFrame:
-        return x
+    def fit(self, x, y, **params):
+        return self
 
+    @abstractmethod
+    def transform(self, x, **params):
+        pass
+
+
+class CheckTransformer(BaseTransformClass):
+    pass
+
+
+class SampleTransformer(BaseTransformClass):
+    @abstractmethod
+    def fit(self, x, y, **params):
+        return self
+
+
+class LabelTransformer(BaseTransformClass):
+    @abstractmethod
+    def fit(self, x, y, **params):
+        return self

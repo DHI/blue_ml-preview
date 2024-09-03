@@ -1,19 +1,19 @@
 from ._transforms import (
-    BaseTransformClass,
     ApplyFunc,
-    Dir2Components,
+    DecomposeDirections,
     AssertNames,
     Resample,
     Rename,
+    Scale,
     FFTHarmonics,
 )
 
 __all__ = [
-    "BaseTransformClass",
     "ApplyFunc",
-    "Dir2Components",
+    "DecomposeDirections",
     "AssertNames",
     "Resample",
     "Rename",
+    "Scale",
     "FFTHarmonics",
 ]

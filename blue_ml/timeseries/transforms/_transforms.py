@@ -279,13 +279,16 @@ class DecomposeDirections(ValueTransformer):
         self.items = items
 
     def fit(self, x, y=None, **params):
-        attr_equals = {
-            "eumType": [
-                mikeio.EUMType.Wave_direction,
-                mikeio.EUMType.Mean_Wave_Direction,
-            ]
-        }
-        self.items = _select_items_from_attrs(x, attr_equals)
+        if self.items is None:
+            attr_equals = {
+                "eumType": [
+                    mikeio.EUMType.Wave_direction,
+                    mikeio.EUMType.Mean_Wave_Direction,
+                    mikeio.EUMType.Wind_Direction,
+                    mikeio.EUMType.Current_Direction,
+                ]
+            }
+            self.items = _select_items_from_attrs(x, attr_equals)
 
         return super().fit(x, y, **params)
 

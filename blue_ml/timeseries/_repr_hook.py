@@ -51,7 +51,7 @@ def dataset_repr(ts):
     ds = ts._ds
 
     nbytes_str = render_human_readable_nbytes(ds.nbytes)
-    summary = [f"<xarray.{type(ds).__name__}> Size: {nbytes_str}"]
+    summary = [f"<blue_ml.{type(ts).__name__}> Size: {nbytes_str}"]
 
     col_width = _calculate_col_width(ds.variables)
     max_rows = OPTIONS["display_max_rows"]

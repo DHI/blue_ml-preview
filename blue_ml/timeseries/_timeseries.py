@@ -12,9 +12,19 @@ from ._repr_hook import dataset_repr, dataset_repr_html
 from ._itemtype import ItemType
 from .plotting._plot import _Plotter
 
+from collections.abc import (
+    Callable,
+    Collection,
+    Hashable,
+    Iterable,
+    Iterator,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
+
 # TODO
 # Add. sel/ .isel for attrs without dict
-
 
 
 class DataAccessor:
@@ -41,11 +51,10 @@ class DataAccessor:
         ts = self.copy()
         ts.values = result
         return ts
-    
+
     @property
     def shape(self):
         return self.values.shape
-
 
     # Math methods ==========================================
 
@@ -111,14 +120,14 @@ class DataAccessor:
             attrs=self._attrs,
         )
         return ts
-    
+
     # Class methods =================================================
     def is_feature(self, name):
         return name in self._feature_names
 
     def is_target(self, name):
         return name in self._target_names
-    
+
     # Properties
     @property
     def time(self):
@@ -128,17 +137,53 @@ class DataAccessor:
 
 # Class based apporach
 class Timeseries(DataAccessor):
+    """Xarray based timeseries data structure with features and targets
+
+    Parameters
+    ----------
+    data : Timeseries | FeaturesView | TargetsView, optional
+        Direct initialization from Timeseries-like class , by default None
+    features : mikeio.DataArray | pd.DataFrame | xr.Dataset, optional
+        Data for features, by default None
+    targets : mikeio.DataArray | pd.DataFrame | xr.Dataset, optional
+        Data for Targets, by default None
+    join : {"outer", "inner", "left", "right"}, optional
+        How to combine objects with different indexes.
+        see `xarray.Dataset.merge`
+
+    Examples
+    --------
+
+    >>> np.random.seed(0)
+    >>> features = np.random.randn(10, 3)
+    >>> targets = np.random.rand(10, 1)
+    >>> reference_time = pd.date_range(start='1/1/2018', periods=10, freq='D')
+    >>> df_features=pd.DataFrame(features, index=reference_time, columns = ['a', 'b', 'c'])
+    >>> df_targets=pd.DataFrame(targets, index=reference_time, columns = ['z'])
+    >>> ts = Timeseries(features=df_features, targets=df_targets)
+    >>> ts
+    <blue_ml.Timeseries> Size: 400B
+    Dimensions:  (time: 10)
+    Coordinates:
+    * time     (time) datetime64[ns] 80B 2018-01-01 2018-01-02 ... 2018-01-10
+    Features:
+        a        (time) float64 80B 1.764 2.241 0.9501 ... 0.6536 2.27 -0.1872
+        b        (time) float64 80B 0.4002 1.868 -0.1514 ... 0.8644 -1.454 1.533
+        c        (time) float64 80B 0.9787 -0.9773 -0.1032 ... -0.7422 0.04576 1.469
+    Targets:
+        z        (time) float64 80B 0.9437 0.6818 0.3595 ... 0.6706 0.2104 0.1289
+
+    """   
+    
     def __init__(
-        self, data=None, *, features=None, targets=None, join="inner", **kwargs
+        self,
+        data: "Timeseries" =None,
+        *,
+        features: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        targets: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        join="inner",
+        **kwargs,
     ):
-        """
-        data = data array
-            array of features and targets
-        features = data array
-            array of features
-        targets = data array
-            array of targets
-        """
 
         # Sueprseded items
         self._data_vars_features = {}
@@ -362,6 +407,7 @@ class Timeseries(DataAccessor):
 
     @staticmethod
     def _type_to_ds(data, names="features", index=None):
+        """Accept multiple data types and convert to xr.Dataset"""
         if isinstance(data, np.ndarray):
             return Timeseries._nd_to_ds(data, names=names, index=index)
         if isinstance(data, pd.DataFrame):
@@ -380,17 +426,14 @@ class Timeseries(DataAccessor):
     def _add_items(
         self,
         data,
-        item_type=ItemType.Undefined,
-        preprocessing="auto",
         feature_or_target="features",
-        dim="X",
         attrs=None,
         names=None,
         time=None,
         rename=None,
         join="inner",
     ):
-        """Handle multiple data types"""
+        """Non-public method to add features or targets to the dataset"""
 
         # parse data type. Covnert to Xarray.dataset from multiple datatypes
         data = self._type_to_ds(data, names=names, index=time)
@@ -440,8 +483,6 @@ class Timeseries(DataAccessor):
         data,
         names=None,
         time=None,
-        item_type=ItemType.Undefined,
-        preprocessing="auto",
         attrs=None,
         rename=None,
         join="inner",
@@ -451,8 +492,6 @@ class Timeseries(DataAccessor):
             data,
             names=names,
             time=time,
-            item_type=item_type,
-            preprocessing=preprocessing,
             feature_or_target="features",
             attrs=attrs,
             rename=rename,
@@ -462,10 +501,8 @@ class Timeseries(DataAccessor):
     def add_target(
         self,
         data,
-        item_type=ItemType.Undefined,
         names=None,
         time=None,
-        preprocessing="auto",
         attrs=None,
         rename=None,
         join="inner",
@@ -475,8 +512,6 @@ class Timeseries(DataAccessor):
             data,
             names=names,
             time=time,
-            item_type=item_type,
-            preprocessing=preprocessing,
             feature_or_target="targets",
             attrs=attrs,
             rename=rename,
@@ -608,7 +643,6 @@ class Timeseries(DataAccessor):
         df_out.columns = pd.MultiIndex.from_tuples(midx)
 
         return df_out
-
 
     @property
     def n_features(self):
@@ -858,7 +892,6 @@ class _TimeseriesView(DataAccessor):
     @property
     def n_items(self):
         return len(self.names)
-    
 
     def drop(self, value):
         fv = self.copy()
@@ -885,7 +918,7 @@ class FeaturesView(_TimeseriesView, DataAccessor):
     @property
     def _target_names(self):
         return []
-    
+
     def add_feature(
         self,
         data,
@@ -910,8 +943,6 @@ class FeaturesView(_TimeseriesView, DataAccessor):
             join=join,
         )
 
-    
-
 
 class TargetsView(_TimeseriesView, DataAccessor):
     def __init__(self, ts):
@@ -926,7 +957,7 @@ class TargetsView(_TimeseriesView, DataAccessor):
     @property
     def _target_names(self):
         return self.ts._feature_names
-    
+
     def add_target(
         self,
         data,

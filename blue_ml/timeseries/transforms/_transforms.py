@@ -9,7 +9,24 @@ from sklearn.base import (
     TransformerMixin,
 )
 
+from pandas.tseries.offsets import DateOffset
+from pandas import Timedelta
+
 from .._timeseries import Timeseries
+
+from collections.abc import (
+    Callable,
+    Collection,
+    Hashable,
+    Iterable,
+    Iterator,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
+
+from typing import Any, Dict, List, Tuple, Type, Union
+
 
 __all__ = [
     "TransFormGeneric",
@@ -19,6 +36,40 @@ __all__ = [
     "Resample",
     "Rename",
 ]
+
+
+def _select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str,List]]):
+    """For a given Timeseries object, select the items that have the specified attributes
+
+    Parameters
+    ----------
+    x : Timeseries
+        Timeseries instance
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+
+    Returns
+    -------
+    items : list of str
+        List of matching items
+    """
+    data_vars = x.names
+    items = []
+    # Loop through the variables in Timeseries
+    for i in data_vars:
+        # Loop through the attribute keys to compare
+        for k, v in attr_equals.items():
+            # Make sure we have a list
+            if not isinstance(v, list):
+                v = [v]
+            # Loop through the list
+            for vi in v:
+                # Compare teh attribute of the variable to the value(s) specified
+                if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
+                    # If found, save to list
+                    items.append(i)
+    return items
 
 
 class TransFormGeneric(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
@@ -70,10 +121,39 @@ class TransFormGeneric(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
 
 
 class FFTHarmonics(TransFormGeneric):
-    def __init__(self, item, period=3600):
+    def __init__(
+        self,
+        item: str,
+        period: float = 3600,
+        peak_prominence: float = 0.01,
+        peak_distance: int = 200,
+    ):
+        """Extract peak oscilating signals from signal
+
+        Parameters
+        ----------
+        item : str
+            Item from which to extract the harmonics
+        period : int, optional
+            Sample spacing of time series in seconds (inverse of the sampling rate), by default 3600
+        peak_prominence : float, optional
+            Required prominence of peaks, by default 0.01
+            `scipy.signal.find_peaks` kwarg
+        peak_distance : int, optional
+            Required minimal horizontal distance (>= 1) in samples between neighbouring peaks, by default 200
+            `scipy.signal.find_peaks` kwarg
+
+        See also
+        --------
+        :class:`scipy.signal.find_peaks`
+
+        :class:`scipy.fft`
+        """
         super().__init__()
         self.item = item
         self.period = period
+        self.peak_distance = peak_distance
+        self.peak_prominence = peak_prominence
 
     def fit(self, x, y, **params):
         self.x = x
@@ -98,7 +178,7 @@ class FFTHarmonics(TransFormGeneric):
 
         # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
         # we might need a better version to ensure that we capture the peaks
-        peak_indexes, peak_details = find_peaks(yf_n, prominence=0.01, distance=200)
+        peak_indexes, peak_details = find_peaks(yf_n, prominence=self.peak_prominence, distance=self.peak_distance)
         self.peak_indexes = peak_indexes
         self.xf = xf
         self.yf = yf
@@ -106,7 +186,6 @@ class FFTHarmonics(TransFormGeneric):
         return self
 
     def transform(self, x: Union[pd.Series, pd.DataFrame], **params):
-
         if isinstance(x, pd.Series):
             x = x.to_frame()
 
@@ -137,17 +216,52 @@ class FFTHarmonics(TransFormGeneric):
 class ApplyFunc(TransFormGeneric):
     """Transformer to apply a generic function to (all) the data"""
 
-    def __init__(self, func, items=None):
+    def __init__(
+        self,
+        func: Callable,
+        items: str | Iterable[str] = None,
+        attr_equals: Dict[str, Union[str,List]] = None,
+    ):
+        """Apply a function to each data variable in this dataset
+
+        Parameters
+        ----------
+        func : Callable
+            Function to apply to the data
+        items : str | Iterable[str], optional
+            Item or items on which to apply the function, by default None. If None, the function is applied to all items
+        attr_equals : dict of str:str or str:list of str
+            All items with attribute attr_equals.key == attr_equals.value will be converted.
+            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+
+        Raises
+        ------
+        ValueError
+            If items is not a string or a list of strings
+        """
         super().__init__()
         self.func = func
+
+        if items is not None and attr_equals is not None:
+            raise ValueError(
+                "items and attr_equals cannot be provided at the same time"
+            )
+
         if items is not None:
             if isinstance(items, str):
                 items = [items]
             elif isinstance(items, list):
-                pass
+                items = items
             else:
                 raise ValueError("items must be a string or a list of strings")
         self.items = items
+        self.attr_equals = attr_equals
+
+    def fit(self, x, y=None, **params):
+        if self.attr_equals is not None:
+            self.items = _select_items_from_attrs(x, self.attr_equals)
+
+        return super().fit(x, y, **params)
 
     def transform(self, x, **params):
         if self.items is None:
@@ -164,37 +278,89 @@ class ApplyFunc(TransFormGeneric):
 class Dir2Components(TransFormGeneric):
     """Transformer to convert a direction to its cosine and sine components"""
 
-    def __init__(self, item, replace=True, suffix_x="_X", suffix_y="_Y"):
+    def __init__(
+        self,
+        items: str = None,
+        attr_equals: Dict[str, Union[str, List]] = None,
+        replace: bool = True,
+        suffix_x: str = "_X",
+        suffix_y: str = "_Y",
+    ):
+        """Convert direction to vector components (x and y vectors)
+
+        Parameters
+        ----------
+        items : str or list of str
+            Directional component to convert
+        attr_equals : dict of str:str or str:list of str
+            All items with attribute attr_equals.key == attr_equals.value will be converted.
+            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+        replace : bool, optional
+            Replace or drop the original item, by default True
+        suffix_x : str, optional
+            New x item name is `original_name` + `suffix_x`, by default "_X"
+        suffix_y : str, optional
+            New y item name is `original_name` + `suffix_x`, by default "_Y"
+
+        Raises
+        ------
+        ValueError
+            If `items` or `attr_equals` is not provided
+            If `items` and `attr_equals` are provided at the same time
+        """
         super().__init__()
-        self.item = item
+
+        if items is None and attr_equals is None:
+            raise ValueError("items or attr_equals must be provided")
+        if items is not None and attr_equals is not None:
+            raise ValueError(
+                "items and attr_equals cannot be provided at the same time"
+            )
+
+        if items is not None:
+            if isinstance(items, str):
+                items = [items]
+            elif isinstance(items, list):
+                items = items
+            else:
+                raise ValueError("items must be a string or a list of strings")
+        self.items = items
+        self.attr_equals = attr_equals
+
         self.replace = replace
         self.suffix_x = suffix_x
         self.suffix_y = suffix_y
 
+    def fit(self, x, y=None, **params):
+        if self.attr_equals is not None:
+            self.items = _select_items_from_attrs(x, self.attr_equals)
+
+        return super().fit(x, y, **params)
+
     def transform(self, x, **params):
         x_out = x.copy()
 
-        transform_data = x_out._ds[self.item]
+        for item in self.items:
+            transform_data = x_out._ds[item]
 
-        transform_data_x = np.cos(transform_data)
-        transform_data_y = np.sin(transform_data)
+            transform_data_x = np.cos(transform_data)
+            transform_data_y = np.sin(transform_data)
 
-        if x_out.is_feature(self.item):
-            x_out.add_feature(transform_data_x, rename=[self.item + self.suffix_x])
-            x_out.add_feature(transform_data_y, rename=[self.item + self.suffix_y])
-        if x_out.is_label(self.item):
-            x_out.add_label(transform_data_x, rename=[self.item + self.suffix_x])
-            x_out.add_label(transform_data_y, rename=[self.item + self.suffix_y])
+            if x_out.is_feature(item):
+                x_out.add_feature(transform_data_x, rename=[item + self.suffix_x])
+                x_out.add_feature(transform_data_y, rename=[item + self.suffix_y])
+            if x_out.is_label(item):
+                x_out.add_label(transform_data_x, rename=[item + self.suffix_x])
+                x_out.add_label(transform_data_y, rename=[item + self.suffix_y])
 
-        if self.replace:
-            x_out = x_out.drop(self.item)
-        # self.feature_names_out_ = x_out.columns
+            if self.replace:
+                x_out = x_out.drop(item)
 
         return x_out
 
 
 class AssertNames(TransFormGeneric):
-    def __init__(self, items):
+    def __init__(self, items: List[str]):
         """Component to assert that the input and output names are the same
 
         Parameters
@@ -206,7 +372,7 @@ class AssertNames(TransFormGeneric):
         self.items = items
 
     def transform(self, x, **params):
-        for item_in, item_out in zip(self.items, x.columns):
+        for item_in, item_out in zip(self.items, x.names):
             if item_in != item_out:
                 raise ValueError("Item assertion fail")
 
@@ -214,13 +380,20 @@ class AssertNames(TransFormGeneric):
 
 
 class Resample(TransFormGeneric):
-    def __init__(self, resample_freq, method="mean"):
+    def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
         """Transformer to resample the time axis of the data
 
         Parameters
         ----------
-        items : list of str
-            List of input and output names
+        resample_freq : `DateOffset`, `Timedelta` or str
+            The offset string or object representing target conversion.
+        method : str, optional
+            Method to use for resampling, by default "mean"
+            Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
+
+        See also
+        --------
+        :class:`pandas.DataFrame.resample`
         """
         super().__init__()
         self.resample_freq = resample_freq
@@ -234,13 +407,13 @@ class Resample(TransFormGeneric):
 
 
 class Rename(TransFormGeneric):
-    def __init__(self, rename_dict):
+    def __init__(self, rename_dict: Dict[str, str]):
         """Transformer to rename items in the data
 
         Parameters
         ----------
         rename_dict : dict of str:str
-            Mapping of input and output names
+            Mapping of input:output names
         """
         super().__init__()
         self.rename_dict = rename_dict

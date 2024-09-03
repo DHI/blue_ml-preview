@@ -1,6 +1,5 @@
-from blue_ml import Timeseries, ItemType
+from blue_ml import Timeseries
 import mikeio
-import matplotlib.pyplot as plt
 import os
 
 os.chdir("d:\\STKI\\cloned_repos\\blue_ml\\notebooks\\Dev")

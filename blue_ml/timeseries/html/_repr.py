@@ -93,7 +93,12 @@ def create_boxed_item(title, content, n=0):
 
     title_format = rf"<strong>{title}</strong> (n={n})"
 
-    return (rf'<div class="boxeditem">', rf'<div class="boxheader">{title_format}</div>', *content, rf"</div>")
+    return (
+        rf'<div class="boxeditem">',  # noqa: F541
+        rf'<div class="boxheader">{title_format}</div>',
+        *content,
+        rf"</div>",  # noqa: F541
+    )  # noqa: F541
 
 
 def dict_to_collapsble_list(dct):
@@ -109,14 +114,13 @@ def dict_to_collapsble_list(dct):
         n_attrs = len(attrs)
 
         title_text = f"[{i}] {n} time:{n_time}  attrs: {n_attrs}"
-        str_time = f"<p>{tsi.time[0]} - {tsi.time[-1]}<p>"
 
         # Create item
         collapsable = (
             rf'<button class="collapsible">{title_text}</button>',
             r'<div class="content">',
             *attr_str,
-            rf"</div>",
+            rf"</div>",  # noqa: F541
         )
         collapsable_lst = collapsable_lst + collapsable
 

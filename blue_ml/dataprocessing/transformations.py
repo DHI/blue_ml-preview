@@ -3,7 +3,7 @@ import pandas as pd
 
 import matplotlib.pyplot as plt
 
-from typing import Tuple
+from typing import Tuple, List, Callable
 
 from itertools import product
 from scipy.fft import fft, fftfreq
@@ -11,6 +11,55 @@ from scipy.signal import find_peaks
 
 from blue_ml.dataprocessing.utils import select_variable_names
 from blue_ml.dataprocessing.categories import Magnitude, WindHeight, WaveSource
+
+
+def transformation_pipeline(
+    data: pd.DataFrame, functions: List[Callable]
+) -> pd.DataFrame:
+
+    f = functions[0]
+    new_data, replaced_columns = f(data)
+    for f in functions[1:]:
+        new_data, repcol = f(new_data)
+        replaced_columns.extend(repcol)
+    replaced_columns = set(replaced_columns)
+
+    return new_data.drop(columns=replaced_columns)
+
+
+def replace_zeros_with_offset(
+    data: pd.DataFrame, offset: float = 1e-8
+) -> Tuple[pd.DataFrame, list]:
+
+    wave_height_variables = select_variable_names(
+        magnitude=[
+            Magnitude.SignWaveHeight,
+        ]
+    )
+
+    for varname in wave_height_variables:
+        data.loc[data[varname] == 0, varname] = offset
+    replaced_variables = []
+
+    return data, replaced_variables
+
+
+def transform_wave_height_to_log(data: pd.DataFrame) -> Tuple[pd.DataFrame, list]:
+
+    wave_height_variables = select_variable_names(
+        magnitude=[
+            Magnitude.SignWaveHeight,
+        ]
+    )
+
+    replaced_variables = []
+    for varname in wave_height_variables:
+        if varname in data.columns:
+            newvar = f"log - {varname}"
+            data[newvar] = data[varname].map(np.log)
+            replaced_variables.append(varname)
+
+    return data, replaced_variables
 
 
 def transform_all_directions_to_harmonics(

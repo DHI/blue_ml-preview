@@ -4,9 +4,26 @@ import numpy as np
 from itertools import combinations
 from typing import List, Tuple, Union
 
+import statsmodels.api as sm
+
 from darts import TimeSeries
 from darts.dataprocessing.transformers import Scaler
 from darts.utils.model_selection import train_test_split
+
+
+def get_lm_params(
+    var1: pd.Series,
+    var2: pd.Series,
+) -> Tuple[float, float]:
+
+    assert len(var1) == len(var2), "Series do not have equal length"
+
+    n_samples = len(var1)
+
+    res = sm.OLS(var2, np.array([np.ones(n_samples), var1]).T, hasconst=False).fit()
+    intercept, slope = res.params
+
+    return intercept, slope
 
 
 def get_values(array_like: Union[np.array, pd.Series, pd.DataFrame, TimeSeries]):

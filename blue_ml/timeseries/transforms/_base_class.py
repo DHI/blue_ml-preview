@@ -1,6 +1,6 @@
 import pandas as pd
 
-from typing import Union, Dict, List, Callable, Iterable
+from typing import Union, Dict, List, Iterable, Any
 from abc import ABC, abstractmethod
 
 
@@ -22,7 +22,6 @@ class FeatureTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
         items: Union[Iterable[str], str] = None,
         attr_equals: Dict[str, Union[str, List]] = None,
     ):
-        super.__init__()
         self.items = items
         self.attr_equals = attr_equals
 
@@ -39,19 +38,27 @@ class FeatureTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
 
 
 class SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
-    pass
 
+    def fit(self, x: Any=None, y: Any=None):
+        return self
 
 class ValueTransformer(ABC, FeatureTransformer):
+
+    def fit(self, x: Any=None, y: Any=None):
+        return self
+
     @abstractmethod
     def transform(self, x, **params):
         pass
 
 
 class SpecificValueTransformer(ValueTransformer):
-    def _load_items(self, x: Timeseries):
-
-        items_is_none = self.items is None or len(self.items) == 0
+    def _load_items(self, x: Timeseries) -> List:
+        
+        #TODO: improve
+        items_is_none = self.items is None
+        if (not items_is_none) and isinstance(self.items, list):
+            items_is_none = len(self.items) == 0
         attr_equals_is_none = self.attr_equals is None
         assert (
             items_is_none != attr_equals_is_none
@@ -67,16 +74,19 @@ class SpecificValueTransformer(ValueTransformer):
                     self.items, list
                 ), "items must be a string or a list of strings"
 
-        self.items = items
+        return list(items)
 
 
 class GenericValueTransformer(ValueTransformer):
-    def _load_items(self, x: Timeseries):
+    def _load_items(self, x: Timeseries) -> List:
 
-        items_is_not_none = self.items is not None or len(self.items) > 0
+        #TODO: improve
+        items_is_not_none = self.items is not None
+        if items_is_not_none and isinstance(self.items, list):
+            items_is_not_none = len(self.items) > 0
         attr_equals_is_not_none = self.attr_equals is not None
         assert (
-            items_is_not_none and attr_equals_is_not_none
+            not (items_is_not_none and attr_equals_is_not_none)
         ), "Define none or only one of {items, attr_equals}. Not both."
 
         if items_is_not_none or attr_equals_is_not_none:
@@ -92,7 +102,7 @@ class GenericValueTransformer(ValueTransformer):
         else:
             items = x.labels
 
-        self.items = items
+        return list(items)
 
 
 class LabelTransformer(ABC, FeatureTransformer):

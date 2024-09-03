@@ -17,7 +17,7 @@ from blue_ml.timeseries.transforms._base_class import (
 )
 
 
-class SpecificAppliedFunction(SpecificValueTransformer):
+class AppliedFunction(GenericValueTransformer):
     def __init__(
         self,
         func: Callable,
@@ -36,26 +36,18 @@ class SpecificAppliedFunction(SpecificValueTransformer):
             All items with attribute attr_equals.key == attr_equals.value will be converted.
             For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
         """
-        super().__init__(items, attr_equals)
+        self.items = items
+        self.attr_equals = attr_equals
         self.func = func
 
     def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
         x_out = x.copy()
 
-        self._load_items(x)
-        for item in self.items:
+        items = self._load_items(x)
+        for item in items:
             x_out._ds[item].values = self.func(x_out._ds[item].values)
         return x_out
 
-
-class DegreesToRadians(SpecificAppliedFunction):
-    def __init__(
-        self,
-        func: Callable = np.rad2deg,
-        items: Iterable[str] | str = None,
-        attr_equals: Dict[str, str | List] = {"eumUnit": mikeio.EUMUnit.radian},
-    ):
-        super().__init__(func, items, attr_equals)
 
 
 class FFTHarmonics(SpecificValueTransformer):
@@ -194,16 +186,16 @@ class DecomposeDirections(SpecificValueTransformer):
             If `items` or `attr_equals` is not provided
             If `items` and `attr_equals` are provided at the same time
         """
-        super().__init__(items, attr_equals)
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
         self.items = items
+        self.attr_equals = attr_equals
 
     def transform(self, x, **params):
         x_out = x.copy()
 
-        self._load_items(x)
-        for item in self.items:
+        items = self._load_items(x)
+        for item in items:
             transform_data = x_out._ds[item]
 
             transform_data_x = np.cos(transform_data)

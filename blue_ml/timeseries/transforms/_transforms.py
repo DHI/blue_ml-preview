@@ -3,23 +3,52 @@ import numpy as np
 import pandas as pd
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
-from typing import Union, Literal, Any, Dict, List, Callable, Iterable
+from typing import Union, Literal, Dict, List, Callable, Iterable
 
 from pandas.tseries.offsets import DateOffset
 from pandas import Timedelta
 
 from blue_ml.timeseries import Timeseries
-from blue_ml.timeseries.utils import select_items_from_attrs
 from blue_ml.timeseries.transforms._base_class import (
-    ValueTransformer,
-    AppliedFunction,
-    CheckTransformer,
-    SampleTransformer,
+    GenericValueTransformer,
+    SpecificValueTransformer,
     LabelTransformer,
+    SampleTransformer,
 )
 
 
-class DegreesToRadians(AppliedFunction):
+class SpecificAppliedFunction(SpecificValueTransformer):
+    def __init__(
+        self,
+        func: Callable,
+        items: Union[Iterable[str], str] = None,
+        attr_equals: Dict[str, Union[str, List]] = None,
+    ):
+        """Apply a function to each data variable in this dataset
+
+        Parameters
+        ----------
+        func : Callable
+            Function to apply to the data
+        items : str | Iterable[str], optional
+            Item or items on which to apply the function, by default None. If None, the function is applied to all items
+        attr_equals : dict of str:str or str:list of str
+            All items with attribute attr_equals.key == attr_equals.value will be converted.
+            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+        """
+        super().__init__(items, attr_equals)
+        self.func = func
+
+    def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
+        x_out = x.copy()
+
+        self._load_items(x)
+        for item in self.items:
+            x_out._ds[item].values = self.func(x_out._ds[item].values)
+        return x_out
+
+
+class DegreesToRadians(SpecificAppliedFunction):
     def __init__(
         self,
         func: Callable = np.rad2deg,
@@ -28,8 +57,7 @@ class DegreesToRadians(AppliedFunction):
     ):
         super().__init__(func, items, attr_equals)
 
-
-class FFTHarmonics(ValueTransformer):
+class FFTHarmonics(SpecificValueTransformer):
     def __init__(
         self,
         item: str,
@@ -125,12 +153,20 @@ class FFTHarmonics(ValueTransformer):
         return x_out
 
 
-class DecomposeDirections(ValueTransformer):
+class DecomposeDirections(SpecificValueTransformer):
     """Transformer to convert a direction to its cosine and sine components"""
 
     def __init__(
         self,
-        items: str = None,
+        items: Union[Iterable[str], str] = None,
+        attr_equals: Dict[str, Union[str, List]] = {
+            "eumType": [
+                mikeio.EUMType.Wave_direction,
+                mikeio.EUMType.Mean_Wave_Direction,
+                mikeio.EUMType.Wind_Direction,
+                mikeio.EUMType.Current_Direction,
+            ]
+        },
         replace: bool = True,
         suffix_x: str = "_X",
         suffix_y: str = "_Y",
@@ -157,29 +193,15 @@ class DecomposeDirections(ValueTransformer):
             If `items` or `attr_equals` is not provided
             If `items` and `attr_equals` are provided at the same time
         """
-        super().__init__()
-
+        super().__init__(items, attr_equals)
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
         self.items = items
 
-    def fit(self, x, y=None, **params):
-        if self.items is None:
-            attr_equals = {
-                "eumType": [
-                    mikeio.EUMType.Wave_direction,
-                    mikeio.EUMType.Mean_Wave_Direction,
-                    mikeio.EUMType.Wind_Direction,
-                    mikeio.EUMType.Current_Direction,
-                ]
-            }
-            self.items = select_items_from_attrs(x, attr_equals)
-
-        return super().fit(x, y, **params)
-
     def transform(self, x, **params):
         x_out = x.copy()
 
+        self._load_items(x)
         for item in self.items:
             transform_data = x_out._ds[item]
 
@@ -199,63 +221,14 @@ class DecomposeDirections(ValueTransformer):
         return x_out
 
 
-class AssertNames(CheckTransformer):
-    def __init__(self, items: List[str]):
-        """Component to assert that the input and output names are the same
 
-        Parameters
-        ----------
-        items : list of str
-            List of input and output names
-        """
-        super().__init__()
-        self.items = items
-
-    def fit(self, x: pd.DataFrame, y: Any = None, **params):
-        self._check_features_format_(x)
-        return super().fit(x, y, **params)
-
-    def transform(self, x, **params):
-        for item_in, item_out in zip(self.items, x.names):
-            if item_in != item_out:
-                raise ValueError("Item assertion fail")
-
-        return x
-
-
-class Resample(SampleTransformer):
-    def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
-        """Transformer to resample the time axis of the data
-
-        Parameters
-        ----------
-        resample_freq : `DateOffset`, `Timedelta` or str
-            The offset string or object representing target conversion.
-        method : str, optional
-            Method to use for resampling, by default "mean"
-            Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
-
-        See also
-        --------
-        :class:`pandas.DataFrame.resample`
-        """
-        super().__init__()
-        self.resample_freq = resample_freq
-        self.method = method
-
-    def fit(self, x: pd.DataFrame, y: Any = None, **params):
-        self._check_features_format_(x)
-        return super().fit(x, y, **params)
-
-    def transform(self, x: pd.DataFrame, **params):
-        x_out = x.copy()
-        x_out = x_out.resample(self.resample_freq, method=self.method)
-
-        return x_out
-
-
-class Scale(ValueTransformer):
-    def __init__(self, method: Literal["minmax"] = "minmax"):
+class Scale(GenericValueTransformer):
+    def __init__(
+        self,
+        items: Union[Iterable[str], str] = None,
+        attr_equals: Dict[str, Union[str, List]] = None,
+        method: Literal["minmax"] = "minmax",
+    ):
         """Transformer to scale data
 
         Parameters
@@ -267,11 +240,8 @@ class Scale(ValueTransformer):
         --------
         :class:`sklearn.preprocessing.MinMaxScaler`
         """
+        super().__init__()
         self.method = method
-
-    def fit(self, x: pd.DataFrame, y: Any = None, **params):
-        self._check_features_format_(x)
-        return super().fit(x, y, **params)
 
     def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
 
@@ -301,11 +271,51 @@ class Rename(LabelTransformer):
         super().__init__()
         self.rename_dict = rename_dict
 
-    def fit(self, x: pd.DataFrame, y: Any = None, **params):
-        self._check_features_format_(x)
-        return super().fit(x, y, **params)
-
     def transform(self, x, **params):
         x_out = x.rename(self.rename_dict)
+
+        return x_out
+
+
+class AssertNames(LabelTransformer):
+    """Component to assert that the input and output names are the same
+
+    Parameters
+    ----------
+    items : list of str
+        List of input and output names
+    """
+
+    def transform(self, x, **params):
+        for item_in, item_out in zip(self.items, x.names):
+            if item_in != item_out:
+                raise ValueError("Item assertion fail")
+
+        return x
+    
+
+
+class Resample(SampleTransformer):
+    def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
+        """Transformer to resample the time axis of the data
+
+        Parameters
+        ----------
+        resample_freq : `DateOffset`, `Timedelta` or str
+            The offset string or object representing target conversion.
+        method : str, optional
+            Method to use for resampling, by default "mean"
+            Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
+
+        See also
+        --------
+        :class:`pandas.DataFrame.resample`
+        """
+        self.resample_freq = resample_freq
+        self.method = method
+
+    def transform(self, x: pd.DataFrame, **params):
+        x_out = x.copy()
+        x_out = x_out.resample(self.resample_freq, method=self.method)
 
         return x_out

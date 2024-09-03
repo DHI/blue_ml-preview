@@ -1,5 +1,5 @@
 from ._transforms import (
-    ApplyFunc,
+    SpecificAppliedFunction,
     DecomposeDirections,
     AssertNames,
     Resample,
@@ -9,7 +9,7 @@ from ._transforms import (
 )
 
 __all__ = [
-    "ApplyFunc",
+    "SpecificAppliedFunction",
     "DecomposeDirections",
     "AssertNames",
     "Resample",

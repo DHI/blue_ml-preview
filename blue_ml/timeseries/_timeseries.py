@@ -13,56 +13,10 @@ from .plotting._plot import _Plotter
 # TODO
 # Add. sel/ .isel for attrs without dict
 
+class DataAccessor:
 
-# Class based apporach
-class Timeseries:
-    def __init__(
-        self, data=None, *, features=None, targets=None, join="inner", **kwargs
-    ):
-        """
-        data = data array
-            array of features and targets
-        features = data array
-            array of features
-        targets = data array
-            array of targets
-        """
-
-        # Sueprseded items
-        self._data_vars_features = {}
-        self._data_vars_targets = {}
-
-        # Storage of data
-        self._ds = self._init_empty_ds()
-        self._feature_names = []
-        self._target_names = []
-
-        # Not used
-        self._ds_features = []
-        self._ds_lables = []
-        self._history = []
-
-        if data is not None:
-            if isinstance(data, xr.Dataset):
-                self._ds = self._init_from_ds(data)
-
-        if features is not None:
-            self.add_feature(features, join=join)
-
-        if targets is not None:
-            self.add_target(targets, join=join)
-
-        # Special inits from kwargs
-        if "_feature_names" in kwargs:
-            self._feature_names = kwargs["_feature_names"]
-        if "_target_names" in kwargs:
-            self._target_names = kwargs["_target_names"]
-
-        # Init sub classes
-        self.plot = _Plotter(self)
-
-        self.features = FeaturesView(self)
-        self.targets = TargetsView(self)
+    def copy(self):
+        return deepcopy(self)
 
     def __iter__(self):
         self._pointer = 0
@@ -72,9 +26,8 @@ class Timeseries:
         self._pointer += 1
         if self._pointer < (len(self.names) + 1):
             return self.to_dataframe().iloc[:, self._pointer - 1]
-        raise StopIteration
-
-    # Numpy methods ==========================================
+        raise StopIteration 
+    
     def __array__(self, dtype=None):
         values = self.values
         arr = np.asarray(values, dtype=dtype)
@@ -85,31 +38,7 @@ class Timeseries:
         ts = self.copy()
         ts.values = result
         return ts
-
-    # Validate methods ==========================================
-    def compare(self, other):
-        # Compare data
-        if not np.all(self.values == other.values):
-            return False
-        # Compare names
-        if not np.all(self.names == other.names):
-            return False
-        # Compare time
-        if not np.all(self.time == other.time):
-            return False
-        return True
-
-    def is_compatible(self, other):
-        # Compare data
-        if not self.values.shape == other.values.shape:
-            return False
-        # Compare names
-        if not np.all(self.names == other.names):
-            return False
-        # Compare time
-        if not np.all(self.time == other.time):
-            return False
-        return True
+    
 
     # Math methods ==========================================
 
@@ -141,6 +70,129 @@ class Timeseries:
 
     def __truediv__(self, other):
         return self.__math_op__(other, np.divide)
+    
+    # Pandas methods ==========================================
+    # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
+    def resample(self, rule, method="mean"):
+        df = self.to_dataframe()
+        if method.lower() == "mean":
+            df = df.resample(rule).mean()
+        elif method.lower() == "sum":
+            df = df.resample(rule).sum()
+        elif method.lower() == "max":
+            df = df.resample(rule).max()
+        elif method.lower() == "min":
+            df = df.resample(rule).min()
+        elif method.lower() == "median":
+            df = df.resample(rule).median()
+        elif method.lower() == "std":
+            df = df.resample(rule).std()
+        elif method.lower() == "first":
+            df = df.resample(rule).first()
+        elif method.lower() == "last":
+            df = df.resample(rule).last()
+
+        else:
+            raise ValueError(f"Method '{method}' not supported")
+
+        ts = Timeseries._init_from_values(
+            values=df.values,
+            index=df.index,
+            columns=self.names,
+            feature_names=self._feature_names,
+            target_names=self._target_names,
+            attrs=self._attrs,
+        )
+        return ts
+
+# Class based apporach
+class Timeseries(DataAccessor):
+    def __init__(
+        self, data=None, *, features=None, targets=None, join="inner", **kwargs
+    ):
+        """
+        data = data array
+            array of features and targets
+        features = data array
+            array of features
+        targets = data array
+            array of targets
+        """
+
+        # Sueprseded items
+        self._data_vars_features = {}
+        self._data_vars_targets = {}
+
+        # Storage of data
+        self._ds = self._init_empty_ds()
+        self._feature_names = []
+        self._target_names = []
+
+        # Not used
+        self._ds_features = []
+        self._ds_lables = []
+        self._history = []
+
+        if data is not None:
+            if isinstance(data, xr.Dataset):
+                self._ds = self._init_from_ds(data)
+            if isinstance(data, Timeseries):
+                self._ds = data._ds.copy()
+                self._feature_names = data._feature_names.copy()
+                self._target_names = data._target_names.copy()
+            if isinstance(data,_TimeseriesView):
+                self._ds = data._get_ds_subset().copy()
+                if data._x_class_ == "features":
+                    self._feature_names = data.ts._feature_names.copy()
+                if data._x_class_ == "targets":
+                    self._target_names = data.ts._target_names.copy()
+
+
+        if features is not None:
+            self.add_feature(features, join=join)
+
+        if targets is not None:
+            self.add_target(targets, join=join)
+
+        # Special inits from kwargs
+        if "_feature_names" in kwargs:
+            self._feature_names = kwargs["_feature_names"]
+        if "_target_names" in kwargs:
+            self._target_names = kwargs["_target_names"]
+
+        # Init sub classes
+        self.plot = _Plotter(self)
+
+        self.features = FeaturesView(self)
+        self.targets = TargetsView(self)
+
+
+    # Validate methods ==========================================
+    def compare(self, other):
+        # Compare data
+        if not np.all(self.values == other.values):
+            return False
+        # Compare names
+        if not np.all(self.names == other.names):
+            return False
+        # Compare time
+        if not np.all(self.time == other.time):
+            return False
+        return True
+
+    def is_compatible(self, other):
+        # Compare data
+        if not self.values.shape == other.values.shape:
+            return False
+        # Compare names
+        if not np.all(self.names == other.names):
+            return False
+        # Compare time
+        if not np.all(self.time == other.time):
+            return False
+        return True
+
+
 
     # repr =================================================
     def __repr__(self):
@@ -179,13 +231,17 @@ class Timeseries:
 
     @staticmethod
     def _init_from_values(
-        values, index, columns, attrs=None, feature_names=None, target_names=None
+        values, index, columns=None, attrs=None, feature_names=None, target_names=None
     ):
         # TODO
         # Set attrs
 
         # Empty ds
         ds = Timeseries()
+
+        # Names
+        if columns is None and (feature_names is not None and target_names is not None):
+            columns = list(feature_names) + list(target_names)
 
         # Create data array
         ds_ = xr.DataArray(
@@ -244,38 +300,7 @@ class Timeseries:
 
     # Pandas methods ==========================================
 
-    # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
-    def resample(self, rule, method="mean"):
-        df = self.to_dataframe()
-        if method.lower() == "mean":
-            df = df.resample(rule).mean()
-        elif method.lower() == "sum":
-            df = df.resample(rule).sum()
-        elif method.lower() == "max":
-            df = df.resample(rule).max()
-        elif method.lower() == "min":
-            df = df.resample(rule).min()
-        elif method.lower() == "median":
-            df = df.resample(rule).median()
-        elif method.lower() == "std":
-            df = df.resample(rule).std()
-        elif method.lower() == "first":
-            df = df.resample(rule).first()
-        elif method.lower() == "last":
-            df = df.resample(rule).last()
 
-        else:
-            raise ValueError(f"Method '{method}' not supported")
-
-        ts = Timeseries._init_from_values(
-            df.values,
-            df.index,
-            df.columns.droplevel(0),
-            feature_names=df.X.columns,
-            target_names=df.Y.columns,
-            attrs=self._attrs,
-        )
-        return ts
 
     # Quality Assurance ==========================================
     def _validate_names(self):
@@ -284,7 +309,8 @@ class Timeseries:
     # Class methods =================================================
 
     @staticmethod
-    def _xa_to_ds(xa, columns="features", name="X"):
+    def _xa_to_ds(xa):
+        """xr.DataArray to xr.Dataset"""
         # QC
         if len(xa.dims) > 1:
             raise ValueError("Only 1D data is supported")
@@ -295,7 +321,8 @@ class Timeseries:
         return xa.to_dataset()
 
     @staticmethod
-    def _ds_to_ds(ds, columns="features", name="X"):
+    def _ds_to_ds(ds):
+        """xr.Dataset to xr.Dataset"""
         # QC
         if len(ds.dims) > 1:
             raise ValueError("Only 1D data is supported")
@@ -305,40 +332,52 @@ class Timeseries:
         return ds
 
     @staticmethod
-    def _mikeiods_to_ds(ds, columns="features", name="X"):
+    def _mikeiods_to_ds(ds):
+        """mikeio.Dataset to xr.Dataset"""
         ds = ds.to_xarray()
-        return Timeseries._ds_to_ds(ds, columns=columns, name=name)
+        return Timeseries._ds_to_ds(ds)
 
     @staticmethod
-    def _mikeioda_to_ds(ds, columns="features", name="X"):
+    def _mikeioda_to_ds(ds):
+        """mikeio.DataArray to xr.DataArray to xr.Dataset"""
         ds = ds.to_xarray()
-        return Timeseries._xa_to_ds(ds, columns=columns, name=name)
+        return Timeseries._xa_to_ds(ds)
 
     @staticmethod
-    def _df_to_ds(df, columns="features", name="X"):
+    def _df_to_ds(df):
+        """pd.DataFrame to xr.Dataset"""
         df.index.name = "time"
         return df.to_xarray()
+    
+    @staticmethod
+    def _nd_to_ds(data, names=None, index=None):
+        """np.ndarray to pd.DataFrame to xr.Dataset"""
+        df = pd.DataFrame(data, columns=names, index=index)
+        return Timeseries._df_to_ds(df)
 
     @staticmethod
-    def _dseries_to_ds(dseries, columns="features", name="X"):
+    def _dseries_to_ds(dseries):
+        """pd.Series to pd.DataFrame xr.Dataset"""
         df = pd.DataFrame(dseries)
         df.columns = [dseries.name]
-        return Timeseries._df_to_ds(df, columns=columns, name=name)
+        return Timeseries._df_to_ds(df)
 
     @staticmethod
-    def _type_to_ds(data, columns="features", name="X"):
+    def _type_to_ds(data, names="features", index=None):
+        if isinstance(data, np.ndarray):
+            return Timeseries._nd_to_ds(data, names=names, index=index)
         if isinstance(data, pd.DataFrame):
-            return Timeseries._df_to_ds(data, columns=columns, name=name)
+            return Timeseries._df_to_ds(data)
         if isinstance(data, pd.Series):
-            return Timeseries._dseries_to_ds(data, columns=columns, name=name)
+            return Timeseries._dseries_to_ds(data)
         if isinstance(data, xr.DataArray):
-            return Timeseries._xa_to_ds(data, columns=columns, name=name)
+            return Timeseries._xa_to_ds(data)
         if isinstance(data, xr.Dataset):
-            return Timeseries._ds_to_ds(data, columns=columns, name=name)
+            return Timeseries._ds_to_ds(data)
         if isinstance(data, mikeio.Dataset):
-            return Timeseries._mikeiods_to_ds(data, columns=columns, name=name)
+            return Timeseries._mikeiods_to_ds(data)
         if isinstance(data, mikeio.DataArray):
-            return Timeseries._mikeioda_to_ds(data, columns=columns, name=name)
+            return Timeseries._mikeioda_to_ds(data)
 
     def _add_items(
         self,
@@ -348,13 +387,15 @@ class Timeseries:
         feature_or_target="features",
         dim="X",
         attrs=None,
+        names=None,
+        time=None,
         rename=None,
         join="inner",
     ):
         """Handle multiple data types"""
 
         # parse data type. Covnert to Xarray.dataset from multiple datatypes
-        data = self._type_to_ds(data, columns=feature_or_target, name=dim)
+        data = self._type_to_ds(data, names=names, index=time)
 
         # Get names
         item_names = list(data.data_vars)
@@ -399,6 +440,8 @@ class Timeseries:
     def add_feature(
         self,
         data,
+        names=None,
+        time=None,
         item_type=ItemType.Undefined,
         preprocessing="auto",
         attrs=None,
@@ -408,10 +451,11 @@ class Timeseries:
         # Covnert to XArray
         self._add_items(
             data,
+            names=names,
+            time=time,
             item_type=item_type,
             preprocessing=preprocessing,
             feature_or_target="features",
-            dim="X",
             attrs=attrs,
             rename=rename,
             join=join,
@@ -421,6 +465,8 @@ class Timeseries:
         self,
         data,
         item_type=ItemType.Undefined,
+        names=None,
+        time=None,
         preprocessing="auto",
         attrs=None,
         rename=None,
@@ -429,10 +475,11 @@ class Timeseries:
         # Covnert to XArray
         self._add_items(
             data,
+            names=names,
+            time=time,
             item_type=item_type,
             preprocessing=preprocessing,
             feature_or_target="targets",
-            dim="Y",
             attrs=attrs,
             rename=rename,
             join=join,
@@ -571,6 +618,10 @@ class Timeseries:
         return df_out
 
     @property
+    def shape(self):
+        return self.values.shape
+
+    @property
     def n_features(self):
         return len(self._feature_names)
 
@@ -616,7 +667,7 @@ class Timeseries:
     # _names is different to names as it is a mapped property, allowing setting as well
     @property
     def _names(self):
-        return {"X": self._feature_names, "Y": self._target_names}
+        return {"X": list(self._feature_names), "Y": list(self._target_names)}
 
     @_names.setter
     def _names(self, value):
@@ -656,14 +707,14 @@ class Timeseries:
         dct_attrs = {}
         attrs_main = self._ds.attrs
         attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars}
-        dct_attrs[self.__class__.__name__] = attrs_main
+        dct_attrs['Timeseries'] = attrs_main
         dct_attrs.update(attrs_vars)
         return dct_attrs
 
     @_attrs.setter
     def _attrs(self, value):
         if value is not None:
-            attrs_main = value[self.__class__.__name__]
+            attrs_main = value['Timeseries']
             attrs_vars = {v: value[v] for v in self._ds.data_vars}
 
             self._ds.attrs = attrs_main
@@ -734,7 +785,7 @@ class Timeseries:
         return deepcopy(self)
 
 
-class _TimeseriesView:
+class _TimeseriesView(DataAccessor):
     """Hidden class for subset of timeseries data (targets or features)"""
 
     def __init__(self, ts):
@@ -777,10 +828,40 @@ class _TimeseriesView:
 
     def to_dataframe(self):
         return self._get_ds_subset().to_dataframe()
+    
+    # Attributes based functions
+    @property
+    def _attrs(self):
+        dct_attrs = {}
+        attrs_main = self._ds.attrs
+        attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names}
+        dct_attrs['Timeseries'] = attrs_main
+        dct_attrs.update(attrs_vars)
+        return dct_attrs
+
+    @_attrs.setter
+    def _attrs(self, value):
+        if value is not None:
+            attrs_main = value['Timeseries']
+            attrs_vars = {v: value[v] for v in self._ds.data_vars}
+
+            self._ds.attrs = attrs_main
+            for v in self._ds.data_vars:
+                if v in self._ds and v in attrs_vars:
+                    self._ds[v].attrs = attrs_vars[v]
 
     @property
     def values(self):
         return self.to_dataframe().values
+    
+    @values.setter
+    def values(self, other):
+        for i, key in enumerate(self.names):
+            self.ts._ds[key].values = other[:, i]
+    
+    @property
+    def _ds(self):
+        return self._get_ds_subset()
 
     @property
     def names(self):
@@ -791,15 +872,28 @@ class _TimeseriesView:
         return len(self.names)
 
 
-class FeaturesView(_TimeseriesView):
+class FeaturesView(_TimeseriesView, DataAccessor):
     def __init__(self, ts):
         super().__init__(ts=ts)
         self._x_class_ = "features"
         self._item_class_ = "X"
+    @property
+    def _feature_names(self):
+        return self.ts._feature_names
+    @property
+    def _target_names(self):
+        return []
 
 
-class TargetsView(_TimeseriesView):
+class TargetsView(_TimeseriesView, DataAccessor):
     def __init__(self, ts):
         super().__init__(ts=ts)
         self._x_class_ = "targets"
         self._item_class_ = "Y"
+
+    @property
+    def _feature_names(self):
+        return []
+    @property
+    def _target_names(self):
+        return self.ts._feature_names

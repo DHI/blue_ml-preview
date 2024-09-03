@@ -12,7 +12,7 @@ from sklearn.base import (
 from pandas.tseries.offsets import DateOffset
 from pandas import Timedelta
 
-from .._timeseries import Timeseries
+from .._timeseries import Timeseries, _TimeseriesView
 
 from collections.abc import (
     Callable,
@@ -38,7 +38,7 @@ __all__ = [
 ]
 
 
-def _select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str,List]]):
+def _select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
     """For a given Timeseries object, select the items that have the specified attributes
 
     Parameters
@@ -83,7 +83,7 @@ class TransFormGeneric(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
 
         if isinstance(x, pd.DataFrame):
             self.feature_names_in_ = x.columns
-        if isinstance(x, Timeseries):
+        if isinstance(x, Timeseries) | isinstance(x, _TimeseriesView):
             self.feature_names_in_ = x.names
 
         if not hasattr(self, "feature_names_out_"):
@@ -162,11 +162,10 @@ class FFTHarmonics(TransFormGeneric):
             self.feature_names_in_ = x.columns
 
         x_out = x
+        if isinstance(self.item, int):
+            self.item = list(self._ds.data_vars).index(self.item)
         if isinstance(self.item, str):
             current_speed = x_out._ds[self.item].values.flatten()
-        elif isinstance(self.item, int):
-            idx = list(self._ds.data_vars).index('Mean Wave Direction (MWD)')
-            current_speed = x_out._ds[idx].values.flatten()
         else:
             raise ValueError("Item must be a string or an integer")
 
@@ -179,7 +178,9 @@ class FFTHarmonics(TransFormGeneric):
 
         # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
         # we might need a better version to ensure that we capture the peaks
-        peak_indexes, peak_details = find_peaks(yf_n, prominence=self.peak_prominence, distance=self.peak_distance)
+        peak_indexes, peak_details = find_peaks(
+            yf_n, prominence=self.peak_prominence, distance=self.peak_distance
+        )
         self.peak_indexes = peak_indexes
         self.xf = xf
         self.yf = yf
@@ -199,17 +200,28 @@ class FFTHarmonics(TransFormGeneric):
         yf = self.yf
         cs = str(self.item)
 
+        if x_out.is_target(self.item):
+            x_out._add_func = x_out.add_target
+        elif x_out.is_feature(self.item):
+            x_out._add_func = x_out.add_feature
+        else:
+            raise ValueError("Item must be a feature or a target")
+
         t = np.arange(0, x_out.shape[0], 1)  # hours
         for i in peak_indexes:
             freq_i = xf[i]
             amp_i = np.abs(yf[i])
             t_i = (1 / freq_i) / period  # period in hours
-            x_out[f"{cs}_s{int(t_i)}"] = amp_i * np.sin(
-                (freq_i * period) * 2 * np.pi * t
+            # Rounding to int causes duplicate name errors where frequencies are close
+            x_out._add_func(
+                amp_i * np.sin((freq_i * period) * 2 * np.pi * t),
+                names=[f"{cs}_sin{t_i:.3f}"],time=x_out.time
             )
-            x_out[f"{cs}_c{int(t_i)}"] = amp_i * np.cos(
-                (freq_i * period) * 2 * np.pi * t
+            x_out._add_func(
+                amp_i * np.cos((freq_i * period) * 2 * np.pi * t),
+                names=[f"{cs}_cos{t_i:.3f}"],time=x_out.time
             )
+
         # self.feature_names_out_ = x_out.columns
         return x_out
 
@@ -221,7 +233,7 @@ class ApplyFunc(TransFormGeneric):
         self,
         func: Callable,
         items: str | Iterable[str] = None,
-        attr_equals: Dict[str, Union[str,List]] = None,
+        attr_equals: Dict[str, Union[str, List]] = None,
     ):
         """Apply a function to each data variable in this dataset
 

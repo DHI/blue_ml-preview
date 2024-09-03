@@ -1,5 +1,5 @@
 from sklearn.pipeline import Pipeline
-from .._timeseries import Timeseries
+from .._timeseries import Timeseries, _TimeseriesView
 import pandas as pd
 from sklearn.utils._set_output import ADAPTERS_MANAGER, get_columns
 
@@ -39,6 +39,9 @@ class BlueAdapter:
         columns = get_columns(columns)
 
         if not inplace or not isinstance(X_output, Timeseries):
+            if isinstance(X_output, _TimeseriesView):
+                return Timeseries(X_output)
+
             if isinstance(X_output, Timeseries):
                 index = X_output.time
                 columns_ = X_output.names
@@ -88,7 +91,7 @@ class BlueAdapter:
         is_supported_container : bool
             True if X is a supported container.
         """
-        return isinstance(X, pd.DataFrame)
+        return isinstance(X, Timeseries)
 
     def rename_columns(self, X, columns):
         """Rename columns in `X`.

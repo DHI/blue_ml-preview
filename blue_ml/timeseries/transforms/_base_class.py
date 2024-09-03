@@ -42,6 +42,3 @@ class BaseTransformClass(ABC):
     def transform(self, x: pd.DataFrame, **params) -> pd.DataFrame:
         return x
 
-    def transform_date(self, date_index):
-        return date_index
-

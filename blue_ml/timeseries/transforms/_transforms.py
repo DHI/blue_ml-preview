@@ -349,9 +349,9 @@ class Dir2Components(TransFormGeneric):
             if x_out.is_feature(item):
                 x_out.add_feature(transform_data_x, rename=[item + self.suffix_x])
                 x_out.add_feature(transform_data_y, rename=[item + self.suffix_y])
-            if x_out.is_label(item):
-                x_out.add_label(transform_data_x, rename=[item + self.suffix_x])
-                x_out.add_label(transform_data_y, rename=[item + self.suffix_y])
+            if x_out.is_target(item):
+                x_out.add_target(transform_data_x, rename=[item + self.suffix_x])
+                x_out.add_target(transform_data_y, rename=[item + self.suffix_y])
 
             if self.replace:
                 x_out = x_out.drop(item)

@@ -17,25 +17,25 @@ from .plotting._plot import _Plotter
 # Class based apporach
 class Timeseries:
     def __init__(
-        self, data=None, *, features=None, labels=None, join="inner", **kwargs
+        self, data=None, *, features=None, targets=None, join="inner", **kwargs
     ):
         """
         data = data array
-            array of features and labels
+            array of features and targets
         features = data array
             array of features
-        labels = data array
-            array of labels
+        targets = data array
+            array of targets
         """
 
         # Sueprseded items
         self._data_vars_features = {}
-        self._data_vars_labels = {}
+        self._data_vars_targets = {}
 
         # Storage of data
         self._ds = self._init_empty_ds()
         self._feature_names = []
-        self._label_names = []
+        self._target_names = []
 
         # Not used
         self._ds_features = []
@@ -49,20 +49,20 @@ class Timeseries:
         if features is not None:
             self.add_feature(features, join=join)
 
-        if labels is not None:
-            self.add_label(labels, join=join)
+        if targets is not None:
+            self.add_target(targets, join=join)
 
         # Special inits from kwargs
         if "_feature_names" in kwargs:
             self._feature_names = kwargs["_feature_names"]
-        if "_label_names" in kwargs:
-            self._label_names = kwargs["_label_names"]
+        if "_target_names" in kwargs:
+            self._target_names = kwargs["_target_names"]
 
         # Init sub classes
         self.plot = _Plotter(self)
 
         self.features = FeaturesView(self)
-        self.labels = LabelsView(self)
+        self.targets = TargetsView(self)
 
     def __iter__(self):
         self._pointer = 0
@@ -149,7 +149,7 @@ class Timeseries:
         for s in self.features.names:
             repr_str = repr_str.replace(f"{s}", f"X: {s}")
 
-        for s in self.labels.names:
+        for s in self.targets.names:
             repr_str = repr_str.replace(f"{s}", f"Y: {s}")
 
         return repr_str
@@ -163,7 +163,7 @@ class Timeseries:
                 f"<span>{s}</span>", f"<span><strong>X:</strong> {s}</span>"
             )
 
-        for s in self.labels.names:
+        for s in self.targets.names:
             repr_str = repr_str.replace(
                 f"<span>{s}</span>", f"<span><strong>Y:</strong> {s}</span>"
             )
@@ -179,7 +179,7 @@ class Timeseries:
 
     @staticmethod
     def _init_from_values(
-        values, index, columns, attrs=None, feature_names=None, label_names=None
+        values, index, columns, attrs=None, feature_names=None, target_names=None
     ):
         # TODO
         # Set attrs
@@ -201,10 +201,10 @@ class Timeseries:
         else:
             ds._feature_names = columns[:-1]
 
-        if label_names is not None:
-            ds._label_names = label_names
+        if target_names is not None:
+            ds._target_names = target_names
         else:
-            ds._label_names = [columns[-1]]
+            ds._target_names = [columns[-1]]
 
         # Attrs
         if attrs is not None:
@@ -272,7 +272,7 @@ class Timeseries:
             df.index,
             df.columns.droplevel(0),
             feature_names=df.X.columns,
-            label_names=df.Y.columns,
+            target_names=df.Y.columns,
             attrs=self._attrs,
         )
         return ts
@@ -345,7 +345,7 @@ class Timeseries:
         data,
         item_type=ItemType.Undefined,
         preprocessing="auto",
-        feature_or_label="features",
+        feature_or_target="features",
         dim="X",
         attrs=None,
         rename=None,
@@ -354,7 +354,7 @@ class Timeseries:
         """Handle multiple data types"""
 
         # parse data type. Covnert to Xarray.dataset from multiple datatypes
-        data = self._type_to_ds(data, columns=feature_or_label, name=dim)
+        data = self._type_to_ds(data, columns=feature_or_target, name=dim)
 
         # Get names
         item_names = list(data.data_vars)
@@ -378,10 +378,10 @@ class Timeseries:
                 )
 
         # Save names
-        if feature_or_label == "features":
+        if feature_or_target == "features":
             [self._feature_names.append(i) for i in item_names]
-        if feature_or_label == "labels":
-            [self._label_names.append(i) for i in item_names]
+        if feature_or_target == "targets":
+            [self._target_names.append(i) for i in item_names]
 
         # Merge with backend data array
         ##override_join
@@ -390,7 +390,7 @@ class Timeseries:
         self._ds = xr.merge([self._ds, data], join=join)
 
         # Re-sort
-        self._ds = self._ds[self._feature_names + self._label_names]
+        self._ds = self._ds[self._feature_names + self._target_names]
 
         # Validate
         if not self._validate_names():
@@ -410,14 +410,14 @@ class Timeseries:
             data,
             item_type=item_type,
             preprocessing=preprocessing,
-            feature_or_label="features",
+            feature_or_target="features",
             dim="X",
             attrs=attrs,
             rename=rename,
             join=join,
         )
 
-    def add_label(
+    def add_target(
         self,
         data,
         item_type=ItemType.Undefined,
@@ -431,7 +431,7 @@ class Timeseries:
             data,
             item_type=item_type,
             preprocessing=preprocessing,
-            feature_or_label="labels",
+            feature_or_target="targets",
             dim="Y",
             attrs=attrs,
             rename=rename,
@@ -441,19 +441,19 @@ class Timeseries:
     def is_feature(self, name):
         return name in self._feature_names
 
-    def is_label(self, name):
-        return name in self._label_names
+    def is_target(self, name):
+        return name in self._target_names
 
     def drop(self, value):
         ts = self.copy()
         ts._ds = ts._ds.drop_vars(value)
         if ts.is_feature(value):
             ts._feature_names.remove(value)
-        if ts.is_label(value):
-            ts._label_names.remove(value)
+        if ts.is_target(value):
+            ts._target_names.remove(value)
         return ts
 
-    def add_time_feature(self, cycle="24h", label="time", offset=None):
+    def add_time_feature(self, cycle="24h", target="time", offset=None):
         # Add offset
         if offset is not None:
             offset = pd.to_timedelta(offset)
@@ -474,8 +474,8 @@ class Timeseries:
 
         ds = xr.Dataset(
             {
-                f"{label}_cos": (["time"], time_cos),
-                f"{label}_sin": (["time"], time_sin),
+                f"{target}_cos": (["time"], time_cos),
+                f"{target}_sin": (["time"], time_sin),
             },
             coords={"time": timeax},
         )
@@ -505,7 +505,7 @@ class Timeseries:
             **indexers_kwargs,
         )
         return Timeseries(
-            ds, _feature_names=self._feature_names, _label_names=self._label_names
+            ds, _feature_names=self._feature_names, _target_names=self._target_names
         )
 
     def isel(
@@ -519,7 +519,7 @@ class Timeseries:
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
         return Timeseries(
-            ds, _feature_names=self._feature_names, _label_names=self._label_names
+            ds, _feature_names=self._feature_names, _target_names=self._target_names
         )
 
     def split(self, locations=[0.7, 0.9], incl_start=True, incl_end=True):
@@ -563,7 +563,7 @@ class Timeseries:
 
     def to_dataframe(self, join="inner"):
         midx = [("X", l) for l in self._feature_names] + [
-            ("Y", l) for l in self._label_names
+            ("Y", l) for l in self._target_names
         ]
         df_out = self._ds.to_dataframe()
         df_out.columns = pd.MultiIndex.from_tuples(midx)
@@ -575,8 +575,8 @@ class Timeseries:
         return len(self._feature_names)
 
     @property
-    def n_labels(self):
-        return len(self._label_names)
+    def n_targets(self):
+        return len(self._target_names)
 
     @property
     def n_time(self):
@@ -611,17 +611,17 @@ class Timeseries:
 
     @property
     def names(self):
-        return list(self._feature_names) + list(self._label_names)
+        return list(self._feature_names) + list(self._target_names)
 
     # _names is different to names as it is a mapped property, allowing setting as well
     @property
     def _names(self):
-        return {"X": self._feature_names, "Y": self._label_names}
+        return {"X": self._feature_names, "Y": self._target_names}
 
     @_names.setter
     def _names(self, value):
         self._feature_names = value["X"]
-        self._label_names = value["Y"]
+        self._target_names = value["Y"]
         value_flat = list(value["X"]) + list(value["Y"])
         self._ds = self._ds.rename_vars(
             {n0: n1 for n0, n1 in zip(self.names, value_flat)}
@@ -642,7 +642,7 @@ class Timeseries:
                 names_["Y"][names_["Y"].index(y)] = rename_dict[y]
 
         ts._feature_names = names_["X"]
-        ts._label_names = names_["Y"]
+        ts._target_names = names_["Y"]
         value_flat = list(names_["X"]) + list(names_["Y"])
         ts._ds = ts._ds.rename_vars(
             {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), value_flat)}
@@ -696,12 +696,12 @@ class Timeseries:
         _data_vars_features = find_keys_in_dct(
             keyval_pair, dct_attrs["features"], self._data_vars_features
         )
-        _data_vars_labels = find_keys_in_dct(
-            keyval_pair, dct_attrs["labels"], self._data_vars_labels
+        _data_vars_targets = find_keys_in_dct(
+            keyval_pair, dct_attrs["targets"], self._data_vars_targets
         )
         dct_cons = {
             "_data_vars_features": _data_vars_features,
-            "_data_vars_labels": _data_vars_labels,
+            "_data_vars_targets": _data_vars_targets,
         }
 
         return self.__class__(dct_cons)
@@ -721,7 +721,7 @@ class Timeseries:
             return dct_all
 
         dct_unique.update(find_keys_in_dct(dct_attrs["features"], dct_unique))
-        dct_unique.update(find_keys_in_dct(dct_attrs["labels"], dct_unique))
+        dct_unique.update(find_keys_in_dct(dct_attrs["targets"], dct_unique))
         if key is not None:
             if key in dct_unique:
                 return list(dct_unique[key])
@@ -735,11 +735,11 @@ class Timeseries:
 
 
 class _TimeseriesView:
-    """Hidden class for subset of timeseries data (olabels or features)"""
+    """Hidden class for subset of timeseries data (targets or features)"""
 
     def __init__(self, ts):
         self.ts = ts
-        self._x_class_ = "_features_or_labels_"
+        self._x_class_ = "_features_or_targets_"
         self._item_class_ = "_X_or_Y_"
 
     def __iter__(self):
@@ -772,8 +772,8 @@ class _TimeseriesView:
     def _get_ds_subset(self):
         if self._x_class_ == "features":
             return self.ts._ds[self.ts._feature_names]
-        if self._x_class_ == "labels":
-            return self.ts._ds[self.ts._label_names]
+        if self._x_class_ == "targets":
+            return self.ts._ds[self.ts._target_names]
 
     def to_dataframe(self):
         return self._get_ds_subset().to_dataframe()
@@ -798,8 +798,8 @@ class FeaturesView(_TimeseriesView):
         self._item_class_ = "X"
 
 
-class LabelsView(_TimeseriesView):
+class TargetsView(_TimeseriesView):
     def __init__(self, ts):
         super().__init__(ts=ts)
-        self._x_class_ = "labels"
+        self._x_class_ = "targets"
         self._item_class_ = "Y"

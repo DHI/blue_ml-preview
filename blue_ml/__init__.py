@@ -1,4 +1,4 @@
-from .timeseries import Timeseries, FeatureEngineering, ItemType, BluePipeline
+from .timeseries import Timeseries, ItemType, BluePipeline
 from .machinelearning import WindowGenerator, ModelSetup, ModelPresets
 from .timeseries import transforms
 

@@ -20,31 +20,31 @@ class _Plotter:
             fig, ax = plt.subplots()
 
             n_features = ts.n_features
-            n_labels = ts.n_labels
-            n_items = n_features + n_labels
-            names = ts.features.names + ts.labels.names
+            n_targets = ts.n_targets
+            n_items = n_features + n_targets
+            names = ts.features.names + ts.targets.names
 
             for k, v in ts._data_vars_features.items():
                 x = v.time
                 y = v.values[:, 0]
-                ax.plot(x, y, label=k)
+                ax.plot(x, y, target=k)
 
-            for k, v in ts._data_vars_labels.items():
+            for k, v in ts._data_vars_targets.items():
                 x = v.time
                 y = v.values[:, 0]
-                ax.plot(x, y, label=k)
+                ax.plot(x, y, target=k)
 
             ax.legend()
 
         else:
             unique_groups = ts.attrs_unique(group_by_attr)
             valid_groups_features = [ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups]
-            valid_group_labels = [ts.sel_attr({group_by_attr: ug}).n_labels != 0 for ug in unique_groups]
+            valid_group_targets = [ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups]
             n_features = np.sum(valid_groups_features)
-            n_labels = np.sum(valid_group_labels)
-            n_items = n_features + n_labels
+            n_targets = np.sum(valid_group_targets)
+            n_items = n_features + n_targets
             names = [i for i, j in zip(unique_groups, valid_groups_features) if j] + [
-                i for i, j in zip(unique_groups, valid_group_labels) if j
+                i for i, j in zip(unique_groups, valid_group_targets) if j
             ]
 
             # Init plot
@@ -59,20 +59,20 @@ class _Plotter:
                     for k, v in ts_subset._data_vars_features.items():
                         x = v.time
                         y = v.values[:, 0]
-                        axs[c].plot(x, y, label=k)
+                        axs[c].plot(x, y, target=k)
                     axs[c].legend()
                     axs[c].set_title("Features: " + str(g))
                     c += 1
 
-            for i, (g, cond) in enumerate(zip(unique_groups, valid_group_labels)):
+            for i, (g, cond) in enumerate(zip(unique_groups, valid_group_targets)):
                 if cond:
-                    ts_subset = ts.labels.sel_attr({group_by_attr: g})
-                    for k, v in ts_subset._data_vars_labels.items():
+                    ts_subset = ts.targets.sel_attr({group_by_attr: g})
+                    for k, v in ts_subset._data_vars_targets.items():
                         x = v.time
                         y = v.values[:, 0]
-                        axs[c].plot(x, y, label=k)
+                        axs[c].plot(x, y, target=k)
                     axs[c].legend()
-                    axs[c].set_title("Labels: " + str(g))
+                    axs[c].set_title("targets: " + str(g))
                     c += 1
 
     def time(self, ax=None, group_by_attr=None):
@@ -82,33 +82,33 @@ class _Plotter:
 
         plt_sts = dict(solid_capstyle="butt", lw=1)
         plt_sts_features = dict(c="r")
-        plt_sts_labels = dict(c="b")
+        plt_sts_targets = dict(c="b")
 
         if group_by_attr is None:
             n_features = ts.n_features
-            n_labels = ts.n_labels
-            n_items = n_features + n_labels
-            names = ts.features.names + ts.labels.names
+            n_targets = ts.n_targets
+            n_items = n_features + n_targets
+            names = ts.features.names + ts.targets.names
 
             for i, (k, v) in enumerate(ts.features.items()):
                 time = v.time
                 values = ~np.isnan(v.values)[:, 0] * i
                 ax.plot(time, values, **plt_sts_features, **plt_sts)
 
-            for i, (k, v) in enumerate(ts.labels.items()):
+            for i, (k, v) in enumerate(ts.targets.items()):
                 time = v.time
                 values = ~np.isnan(v.values)[:, 0] * (i + n_features)
-                ax.plot(time, values, **plt_sts_labels, **plt_sts)
+                ax.plot(time, values, **plt_sts_targets, **plt_sts)
 
         else:
             unique_groups = ts.attrs_unique(group_by_attr)
             valid_groups_features = [ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups]
-            valid_group_labels = [ts.sel_attr({group_by_attr: ug}).n_labels != 0 for ug in unique_groups]
+            valid_group_targets = [ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups]
             n_features = np.sum(valid_groups_features)
-            n_labels = np.sum(valid_group_labels)
-            n_items = n_features + n_labels
+            n_targets = np.sum(valid_group_targets)
+            n_items = n_features + n_targets
             names = [i for i, j in zip(unique_groups, valid_groups_features) if j] + [
-                i for i, j in zip(unique_groups, valid_group_labels) if j
+                i for i, j in zip(unique_groups, valid_group_targets) if j
             ]
 
             c = 0
@@ -120,22 +120,22 @@ class _Plotter:
                     ax.plot(time, values, **plt_sts_features, **plt_sts)
                     c += 1
 
-            for i, (g, cond) in enumerate(zip(unique_groups, valid_group_labels)):
+            for i, (g, cond) in enumerate(zip(unique_groups, valid_group_targets)):
                 if cond:
-                    ts_subset = ts.labels.sel_attr({group_by_attr: g})
+                    ts_subset = ts.targets.sel_attr({group_by_attr: g})
                     time = ts_subset.time
                     values = ~np.isnan(ts_subset.values)[:, 0] * c
-                    ax.plot(time, values, **plt_sts_labels, **plt_sts)
+                    ax.plot(time, values, **plt_sts_targets, **plt_sts)
                     c += 1
 
         # Dummy plots for legend
         ax.plot(
             [np.nan],
             [np.nan],
-            label="Feature (n={})".format(n_features),
+            target="Feature (n={})".format(n_features),
             **plt_sts_features,
         )
-        ax.plot([np.nan], [np.nan], label="Label (n={})".format(n_labels), **plt_sts_labels)
+        ax.plot([np.nan], [np.nan], target="target (n={})".format(n_targets), **plt_sts_targets)
 
         # Plot time available
         time_in = ts.time
@@ -147,7 +147,7 @@ class _Plotter:
                 c="k",
                 ls="--",
                 solid_capstyle="butt",
-                label="Time, all",
+                target="Time, all",
             )
             ax.fill_betweenx(
                 [-1.5, n_items + 0.5],
@@ -172,7 +172,7 @@ class _Plotter:
             c="k",
             lw=2,
             solid_capstyle="butt",
-            label="Time, joint",
+            target="Time, joint",
         )
 
         # Format plot
@@ -181,7 +181,7 @@ class _Plotter:
 
         ax.invert_yaxis()
         ax.set_yticks(np.arange(-1, len(names)))
-        ax.set_yticklabels(["Time available"] + names)
+        ax.set_yticktargets(["Time available"] + names)
 
         ax.grid(axis="x")
         ax.grid(axis="y", ls=":")

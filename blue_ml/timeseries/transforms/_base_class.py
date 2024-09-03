@@ -2,16 +2,12 @@ import pandas as pd
 
 from typing import List, Union
 from abc import ABC, abstractmethod
-from sklearn.base import (
-    BaseEstimator,
-    OneToOneFeatureMixin,
-    TransformerMixin,
-)
+
 
 from blue_ml.timeseries import Timeseries
 
 
-class BaseTransformClass(ABC, OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
+class BaseTransformClass(ABC):
     """Generic transformer class to be used in the pipeline"""
 
     def __init__(self):

@@ -6,6 +6,12 @@ from typing import Union
 
 from blue_ml.timeseries.transforms._base_class import BaseTransformClass
 
+# TODO: How to handle the following mixins?
+# from sklearn.base import (
+#     BaseEstimator,
+#     OneToOneFeatureMixin,
+#     TransformerMixin,
+# )
 
 class FFTHarmonics(BaseTransformClass):
 

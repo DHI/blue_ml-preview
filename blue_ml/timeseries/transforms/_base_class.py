@@ -4,7 +4,7 @@ from typing import List
 from abc import ABC, abstractmethod
 
 
-class TransFormGeneric(ABC):
+class BaseTransformClass(ABC):
     """Generic transformer class to be used in the pipeline"""
 
     def __init__(self):

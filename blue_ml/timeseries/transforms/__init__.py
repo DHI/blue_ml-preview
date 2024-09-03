@@ -1,5 +1,5 @@
 from ._transforms import (
-    TransFormGeneric,
+    BaseTransformClass,
     ApplyFunc,
     Dir2Components,
     AssertNames,
@@ -9,7 +9,7 @@ from ._transforms import (
 )
 
 __all__ = [
-    "TransFormGeneric",
+    "BaseTransformClass",
     "ApplyFunc",
     "Dir2Components",
     "AssertNames",

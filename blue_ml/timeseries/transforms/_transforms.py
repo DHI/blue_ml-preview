@@ -6,10 +6,10 @@ from typing import Union
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
-from blue_ml.timeseries.transforms._base_class import TransFormGeneric
+from blue_ml.timeseries.transforms._base_class import BaseTransformClass
 
 
-class FFTHarmonics(TransFormGeneric):
+class FFTHarmonics(BaseTransformClass):
     def __init__(self, item, period=3600):
         super().__init__()
         self.item = item
@@ -70,7 +70,7 @@ class FFTHarmonics(TransFormGeneric):
         return x_out
 
 
-class ApplyFunc(TransFormGeneric):
+class ApplyFunc(BaseTransformClass):
     """Transformer to apply a generic function to (all) the data"""
 
     def __init__(self, func):
@@ -84,7 +84,7 @@ class ApplyFunc(TransFormGeneric):
         return x_out
 
 
-class Dir2Components(TransFormGeneric):
+class Dir2Components(BaseTransformClass):
     """Transformer to convert a direction to its cosine and sine components"""
 
     def __init__(self, item, replace=True, suffix_x="_X", suffix_y="_Y"):
@@ -116,7 +116,7 @@ class Dir2Components(TransFormGeneric):
         return x_out
 
 
-class AssertNames(TransFormGeneric):
+class AssertNames(BaseTransformClass):
     def __init__(self, items):
         """Component to assert that the input and output names are the same
 
@@ -136,7 +136,7 @@ class AssertNames(TransFormGeneric):
         return x
 
 
-class Resample(TransFormGeneric):
+class Resample(BaseTransformClass):
     def __init__(self, resample_freq):
         """Transformer to resample the time axis of the data
 
@@ -155,7 +155,7 @@ class Resample(TransFormGeneric):
         return x_out
 
 
-class Rename(TransFormGeneric):
+class Rename(BaseTransformClass):
     def __init__(self, rename_dict):
         """Transformer to rename items in the data
 

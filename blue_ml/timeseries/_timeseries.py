@@ -7,11 +7,14 @@ import pandas as pd
 import xarray as xr
 from darts.timeseries import TimeSeries as DartsTimeseries
 
+
+from ._repr_hook import dataset_repr, dataset_repr_html
 from ._itemtype import ItemType
 from .plotting._plot import _Plotter
 
 # TODO
 # Add. sel/ .isel for attrs without dict
+
 
 
 class DataAccessor:
@@ -38,6 +41,11 @@ class DataAccessor:
         ts = self.copy()
         ts.values = result
         return ts
+    
+    @property
+    def shape(self):
+        return self.values.shape
+
 
     # Math methods ==========================================
 
@@ -103,6 +111,19 @@ class DataAccessor:
             attrs=self._attrs,
         )
         return ts
+    
+    # Class methods =================================================
+    def is_feature(self, name):
+        return name in self._feature_names
+
+    def is_target(self, name):
+        return name in self._target_names
+    
+    # Properties
+    @property
+    def time(self):
+        df_ = self.to_dataframe()
+        return df_.index
 
 
 # Class based apporach
@@ -192,29 +213,12 @@ class Timeseries(DataAccessor):
 
     # repr =================================================
     def __repr__(self):
-        repr_str = self._ds.__repr__().replace("xarray.Dataset", "Timeseries")
-
-        for s in self.features.names:
-            repr_str = repr_str.replace(f"{s}", f"X: {s}")
-
-        for s in self.targets.names:
-            repr_str = repr_str.replace(f"{s}", f"Y: {s}")
+        repr_str = dataset_repr(self)
 
         return repr_str
 
     def _repr_html_(self):
-        repr_str = self._ds._repr_html_()
-        repr_str = repr_str.replace("xarray.Dataset", "Timeseries")
-
-        for s in self.features.names:
-            repr_str = repr_str.replace(
-                f"<span>{s}</span>", f"<span><strong>X:</strong> {s}</span>"
-            )
-
-        for s in self.targets.names:
-            repr_str = repr_str.replace(
-                f"<span>{s}</span>", f"<span><strong>Y:</strong> {s}</span>"
-            )
+        repr_str = dataset_repr_html(self)
 
         return repr_str
 
@@ -479,12 +483,6 @@ class Timeseries(DataAccessor):
             join=join,
         )
 
-    def is_feature(self, name):
-        return name in self._feature_names
-
-    def is_target(self, name):
-        return name in self._target_names
-
     def drop(self, value):
         ts = self.copy()
         ts._ds = ts._ds.drop_vars(value)
@@ -602,7 +600,7 @@ class Timeseries(DataAccessor):
         # Legacy
         return self.split(locations=split_threshold)
 
-    def to_dataframe(self, join="inner"):
+    def to_dataframe(self):
         midx = [("X", l) for l in self._feature_names] + [
             ("Y", l) for l in self._target_names
         ]
@@ -611,9 +609,6 @@ class Timeseries(DataAccessor):
 
         return df_out
 
-    @property
-    def shape(self):
-        return self.values.shape
 
     @property
     def n_features(self):
@@ -628,12 +623,8 @@ class Timeseries(DataAccessor):
         return len(self._ds.time)
 
     @property
-    def time(self):
-        df_ = self.to_dataframe(join="inner")
-        return df_.index
-
-    @property
     def is_time_valid(self):
+        raise NotImplementedError("method not used anymore")
         t0, t1 = self._time_all, self.time  # outer, inner
         if (len(t0) == len(t1)) and (np.all(t0 == t1)):
             return True
@@ -642,6 +633,7 @@ class Timeseries(DataAccessor):
 
     @property
     def _time_all(self):
+        raise NotImplementedError("method not used anymore")
         df_ = self.to_dataframe(join="outer")
         return df_.index
 
@@ -866,6 +858,18 @@ class _TimeseriesView(DataAccessor):
     @property
     def n_items(self):
         return len(self.names)
+    
+
+    def drop(self, value):
+        fv = self.copy()
+        ts = self.ts.copy()
+        ts._ds = ts._ds.drop_vars(value)
+        if ts.is_feature(value):
+            ts._feature_names.remove(value)
+        if ts.is_target(value):
+            ts._target_names.remove(value)
+        fv.ts = ts
+        return fv
 
 
 class FeaturesView(_TimeseriesView, DataAccessor):
@@ -881,6 +885,32 @@ class FeaturesView(_TimeseriesView, DataAccessor):
     @property
     def _target_names(self):
         return []
+    
+    def add_feature(
+        self,
+        data,
+        names=None,
+        time=None,
+        item_type=ItemType.Undefined,
+        preprocessing="auto",
+        attrs=None,
+        rename=None,
+        join="inner",
+    ):
+        # Covnert to XArray
+        self.ts._add_items(
+            data,
+            names=names,
+            time=time,
+            item_type=item_type,
+            preprocessing=preprocessing,
+            feature_or_target="features",
+            attrs=attrs,
+            rename=rename,
+            join=join,
+        )
+
+    
 
 
 class TargetsView(_TimeseriesView, DataAccessor):
@@ -896,3 +926,27 @@ class TargetsView(_TimeseriesView, DataAccessor):
     @property
     def _target_names(self):
         return self.ts._feature_names
+    
+    def add_target(
+        self,
+        data,
+        item_type=ItemType.Undefined,
+        names=None,
+        time=None,
+        preprocessing="auto",
+        attrs=None,
+        rename=None,
+        join="inner",
+    ):
+        # Covnert to XArray
+        self.ts._add_items(
+            data,
+            names=names,
+            time=time,
+            item_type=item_type,
+            preprocessing=preprocessing,
+            feature_or_target="targets",
+            attrs=attrs,
+            rename=rename,
+            join=join,
+        )

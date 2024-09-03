@@ -189,6 +189,7 @@ class ApplyFunc(TransFormGeneric):
             Function to apply to the data
         items : str | Iterable[str], optional
             Item or items on which to apply the function, by default None. If None, the function is applied to all items
+
         Raises
         ------
         ValueError
@@ -220,21 +221,45 @@ class ApplyFunc(TransFormGeneric):
 class Dir2Components(TransFormGeneric):
     """Transformer to convert a direction to its cosine and sine components"""
 
-    def __init__(self, items:str, replace:bool=True, suffix_x:str="_X", suffix_y:str="_Y"):
+    def __init__(
+        self,
+        items: str = None,
+        attr_equals: Dict[str, str | [str]] = None,
+        replace: bool = True,
+        suffix_x: str = "_X",
+        suffix_y: str = "_Y",
+    ):
         """Convert direction to vector components (x and y vectors)
 
         Parameters
         ----------
         items : str or list of str
             Directional component to convert
+        attr_equals : dict of str:str or str:list of str
+            All items with attribute attr_equals.key == attr_equals.value will be converted.
+            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
         replace : bool, optional
             Replace or drop the original item, by default True
         suffix_x : str, optional
             New x item name is `original_name` + `suffix_x`, by default "_X"
         suffix_y : str, optional
             New y item name is `original_name` + `suffix_x`, by default "_Y"
-        """        
+
+        Raises
+        ------
+        ValueError
+            If `items` or `attr_equals` is not provided
+            If `items` and `attr_equals` are provided at the same time
+        """
         super().__init__()
+
+        if items is None and attr_equals is None:
+            raise ValueError("items or attr_equals must be provided")
+        if items is not None and attr_equals is not None:
+            raise ValueError(
+                "items and attr_equals cannot be provided at the same time"
+            )
+
         if items is not None:
             if isinstance(items, str):
                 items = [items]
@@ -243,15 +268,34 @@ class Dir2Components(TransFormGeneric):
             else:
                 raise ValueError("items must be a string or a list of strings")
         self.items = items
+        self.attr_equals = attr_equals
         self.replace = replace
         self.suffix_x = suffix_x
         self.suffix_y = suffix_y
+
+    def fit(self, x, y=None, **params):
+        if self.attr_equals is not None:
+            data_vars = x.names
+            self.items = []
+            # Loop through the variables in Timeseries
+            for i in data_vars:
+                # Loop through the attribute keys to compare
+                for k, v in self.attr_equals.items():
+                    # Make sure we have a list
+                    if not isinstance(v, list):
+                        v = [v]
+                    # Loop through the list
+                    for vi in v:
+                        # Compare teh attribute of the variable to the value(s) specified
+                        if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
+                            # If found, save to list
+                            self.items.append(i)
+        return super().fit(x, y, **params)
 
     def transform(self, x, **params):
         x_out = x.copy()
 
         for item in self.items:
-
             transform_data = x_out._ds[item]
 
             transform_data_x = np.cos(transform_data)
@@ -291,7 +335,7 @@ class AssertNames(TransFormGeneric):
 
 
 class Resample(TransFormGeneric):
-    def __init__(self, resample_freq:Union[Timedelta, DateOffset, str], method="mean"):
+    def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
         """Transformer to resample the time axis of the data
 
         Parameters
@@ -300,7 +344,7 @@ class Resample(TransFormGeneric):
             The offset string or object representing target conversion.
         method : str, optional
             Method to use for resampling, by default "mean"
-            Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last" 
+            Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
 
         See also
         --------
@@ -318,7 +362,7 @@ class Resample(TransFormGeneric):
 
 
 class Rename(TransFormGeneric):
-    def __init__(self, rename_dict:Dict[str, str]):
+    def __init__(self, rename_dict: Dict[str, str]):
         """Transformer to rename items in the data
 
         Parameters

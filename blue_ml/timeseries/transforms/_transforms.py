@@ -152,6 +152,8 @@ class FFTHarmonics(TransFormGeneric):
         super().__init__()
         self.item = item
         self.period = period
+        self.peak_distance = peak_distance
+        self.peak_prominence = peak_prominence
 
     def fit(self, x, y, **params):
         self.x = x
@@ -176,7 +178,7 @@ class FFTHarmonics(TransFormGeneric):
 
         # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
         # we might need a better version to ensure that we capture the peaks
-        peak_indexes, peak_details = find_peaks(yf_n, prominence=0.01, distance=200)
+        peak_indexes, peak_details = find_peaks(yf_n, prominence=self.peak_prominence, distance=self.peak_distance)
         self.peak_indexes = peak_indexes
         self.xf = xf
         self.yf = yf

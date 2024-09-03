@@ -13,8 +13,8 @@ from .plotting._plot import _Plotter
 # TODO
 # Add. sel/ .isel for attrs without dict
 
-class DataAccessor:
 
+class DataAccessor:
     def copy(self):
         return deepcopy(self)
 
@@ -26,8 +26,8 @@ class DataAccessor:
         self._pointer += 1
         if self._pointer < (len(self.names) + 1):
             return self.to_dataframe().iloc[:, self._pointer - 1]
-        raise StopIteration 
-    
+        raise StopIteration
+
     def __array__(self, dtype=None):
         values = self.values
         arr = np.asarray(values, dtype=dtype)
@@ -38,7 +38,6 @@ class DataAccessor:
         ts = self.copy()
         ts.values = result
         return ts
-    
 
     # Math methods ==========================================
 
@@ -70,7 +69,7 @@ class DataAccessor:
 
     def __truediv__(self, other):
         return self.__math_op__(other, np.divide)
-    
+
     # Pandas methods ==========================================
     # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
     def resample(self, rule, method="mean"):
@@ -104,6 +103,7 @@ class DataAccessor:
             attrs=self._attrs,
         )
         return ts
+
 
 # Class based apporach
 class Timeseries(DataAccessor):
@@ -140,13 +140,12 @@ class Timeseries(DataAccessor):
                 self._ds = data._ds.copy()
                 self._feature_names = data._feature_names.copy()
                 self._target_names = data._target_names.copy()
-            if isinstance(data,_TimeseriesView):
+            if isinstance(data, _TimeseriesView):
                 self._ds = data._get_ds_subset().copy()
                 if data._x_class_ == "features":
                     self._feature_names = data.ts._feature_names.copy()
                 if data._x_class_ == "targets":
                     self._target_names = data.ts._target_names.copy()
-
 
         if features is not None:
             self.add_feature(features, join=join)
@@ -165,7 +164,6 @@ class Timeseries(DataAccessor):
 
         self.features = FeaturesView(self)
         self.targets = TargetsView(self)
-
 
     # Validate methods ==========================================
     def compare(self, other):
@@ -191,8 +189,6 @@ class Timeseries(DataAccessor):
         if not np.all(self.time == other.time):
             return False
         return True
-
-
 
     # repr =================================================
     def __repr__(self):
@@ -300,8 +296,6 @@ class Timeseries(DataAccessor):
 
     # Pandas methods ==========================================
 
-
-
     # Quality Assurance ==========================================
     def _validate_names(self):
         return list(self._ds.data_vars) == self.names
@@ -348,7 +342,7 @@ class Timeseries(DataAccessor):
         """pd.DataFrame to xr.Dataset"""
         df.index.name = "time"
         return df.to_xarray()
-    
+
     @staticmethod
     def _nd_to_ds(data, names=None, index=None):
         """np.ndarray to pd.DataFrame to xr.Dataset"""
@@ -707,14 +701,14 @@ class Timeseries(DataAccessor):
         dct_attrs = {}
         attrs_main = self._ds.attrs
         attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars}
-        dct_attrs['Timeseries'] = attrs_main
+        dct_attrs["Timeseries"] = attrs_main
         dct_attrs.update(attrs_vars)
         return dct_attrs
 
     @_attrs.setter
     def _attrs(self, value):
         if value is not None:
-            attrs_main = value['Timeseries']
+            attrs_main = value["Timeseries"]
             attrs_vars = {v: value[v] for v in self._ds.data_vars}
 
             self._ds.attrs = attrs_main
@@ -828,21 +822,23 @@ class _TimeseriesView(DataAccessor):
 
     def to_dataframe(self):
         return self._get_ds_subset().to_dataframe()
-    
+
     # Attributes based functions
     @property
     def _attrs(self):
         dct_attrs = {}
         attrs_main = self._ds.attrs
-        attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names}
-        dct_attrs['Timeseries'] = attrs_main
+        attrs_vars = {
+            v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names
+        }
+        dct_attrs["Timeseries"] = attrs_main
         dct_attrs.update(attrs_vars)
         return dct_attrs
 
     @_attrs.setter
     def _attrs(self, value):
         if value is not None:
-            attrs_main = value['Timeseries']
+            attrs_main = value["Timeseries"]
             attrs_vars = {v: value[v] for v in self._ds.data_vars}
 
             self._ds.attrs = attrs_main
@@ -853,12 +849,12 @@ class _TimeseriesView(DataAccessor):
     @property
     def values(self):
         return self.to_dataframe().values
-    
+
     @values.setter
     def values(self, other):
         for i, key in enumerate(self.names):
             self.ts._ds[key].values = other[:, i]
-    
+
     @property
     def _ds(self):
         return self._get_ds_subset()
@@ -877,9 +873,11 @@ class FeaturesView(_TimeseriesView, DataAccessor):
         super().__init__(ts=ts)
         self._x_class_ = "features"
         self._item_class_ = "X"
+
     @property
     def _feature_names(self):
         return self.ts._feature_names
+
     @property
     def _target_names(self):
         return []
@@ -894,6 +892,7 @@ class TargetsView(_TimeseriesView, DataAccessor):
     @property
     def _feature_names(self):
         return []
+
     @property
     def _target_names(self):
         return self.ts._feature_names

@@ -3,82 +3,30 @@ import numpy as np
 import pandas as pd
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
-from typing import Union, Literal, Any
+from typing import Union, Literal, Any, Dict, List, Callable, Iterable
 
 from pandas.tseries.offsets import DateOffset
 from pandas import Timedelta
 
+from blue_ml.timeseries import Timeseries
+from blue_ml.timeseries.utils import select_items_from_attrs
 from blue_ml.timeseries.transforms._base_class import (
     ValueTransformer,
+    AppliedFunction,
     CheckTransformer,
     SampleTransformer,
     LabelTransformer,
 )
-from .._timeseries import Timeseries
-
-from collections.abc import (
-    Callable,
-    Iterable,
-)
 
 
-from typing import Dict, List
-
-__all__ = [
-    "ApplyFunc",
-    "DecomposeDirections",
-    "AssertNames",
-    "Resample",
-    "Rename",
-]
-
-
-def _select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
-    """For a given Timeseries object, select the items that have the specified attributes
-
-    Parameters
-    ----------
-    x : Timeseries
-        Timeseries instance
-    attr_equals : dict of str:str or str:list of str
-        All items with attribute attr_equals.key == attr_equals.value will be converted.
-        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-
-    Returns
-    -------
-    items : list of str
-        List of matching items
-    """
-    data_vars = x.names
-    items = []
-    # Loop through the variables in Timeseries
-    for i in data_vars:
-        # Loop through the attribute keys to compare
-        for k, v in attr_equals.items():
-            # Make sure we have a list
-            if not isinstance(v, list):
-                v = [v]
-            # Loop through the list
-            for vi in v:
-                # Compare teh attribute of the variable to the value(s) specified
-                if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
-                    # If found, save to list
-                    items.append(i)
-    return items
-
-
-class DegreesToRadians(ValueTransformer):
-    def fit(self, x, y=None, **params):
-        return super().fit(x, y, **params)
-
-    def transform(self, x, **params):
-        x_out = x.copy()
-
-        attr_equals = {"eumUnit": mikeio.EUMUnit.radian}
-        items = _select_items_from_attrs(x_out, attr_equals)
-        for item in items:
-            x_out._ds[item].values = np.rad2deg(x_out._ds[item].values)
-        return x_out
+class DegreesToRadians(AppliedFunction):
+    def __init__(
+        self,
+        func: Callable = np.rad2deg,
+        items: Iterable[str] | str = None,
+        attr_equals: Dict[str, str | List] = {"eumUnit": mikeio.EUMUnit.radian},
+    ):
+        super().__init__(func, items, attr_equals)
 
 
 class FFTHarmonics(ValueTransformer):
@@ -177,69 +125,6 @@ class FFTHarmonics(ValueTransformer):
         return x_out
 
 
-class ApplyFunc(ValueTransformer):
-    """Transformer to apply a generic function to (all) the data"""
-
-    def __init__(
-        self,
-        func: Callable,
-        items: str | Iterable[str] = None,
-        attr_equals: Dict[str, Union[str, List]] = None,
-    ):
-        """Apply a function to each data variable in this dataset
-
-        Parameters
-        ----------
-        func : Callable
-            Function to apply to the data
-        items : str | Iterable[str], optional
-            Item or items on which to apply the function, by default None. If None, the function is applied to all items
-        attr_equals : dict of str:str or str:list of str
-            All items with attribute attr_equals.key == attr_equals.value will be converted.
-            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-
-        Raises
-        ------
-        ValueError
-            If items is not a string or a list of strings
-        """
-        super().__init__()
-        self.func = func
-
-        if items is not None and attr_equals is not None:
-            raise ValueError(
-                "items and attr_equals cannot be provided at the same time"
-            )
-
-        if items is not None:
-            if isinstance(items, str):
-                items = [items]
-            elif isinstance(items, list):
-                items = items
-            else:
-                raise ValueError("items must be a string or a list of strings")
-        self.items = items
-        self.attr_equals = attr_equals
-
-    def fit(self, x, y=None, **params):
-        self._check_features_format_(x)
-        if self.attr_equals is not None:
-            self.items = _select_items_from_attrs(x, self.attr_equals)
-
-        return super().fit(x, y, **params)
-
-    def transform(self, x, **params):
-        if self.items is None:
-            x_out = self.func(x)
-            return x_out
-        else:
-            x_out = x.copy()
-
-            for item in self.items:
-                x_out._ds[item].values = self.func(x_out._ds[item].values)
-            return x_out
-
-
 class DecomposeDirections(ValueTransformer):
     """Transformer to convert a direction to its cosine and sine components"""
 
@@ -288,7 +173,7 @@ class DecomposeDirections(ValueTransformer):
                     mikeio.EUMType.Current_Direction,
                 ]
             }
-            self.items = _select_items_from_attrs(x, attr_equals)
+            self.items = select_items_from_attrs(x, attr_equals)
 
         return super().fit(x, y, **params)
 

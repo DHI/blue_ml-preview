@@ -38,6 +38,40 @@ __all__ = [
 ]
 
 
+def _select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str,List]]):
+    """For a given Timeseries object, select the items that have the specified attributes
+
+    Parameters
+    ----------
+    x : Timeseries
+        Timeseries instance
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+
+    Returns
+    -------
+    items : list of str
+        List of matching items
+    """
+    data_vars = x.names
+    items = []
+    # Loop through the variables in Timeseries
+    for i in data_vars:
+        # Loop through the attribute keys to compare
+        for k, v in attr_equals.items():
+            # Make sure we have a list
+            if not isinstance(v, list):
+                v = [v]
+            # Loop through the list
+            for vi in v:
+                # Compare teh attribute of the variable to the value(s) specified
+                if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
+                    # If found, save to list
+                    items.append(i)
+    return items
+
+
 class TransFormGeneric(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
     """Generic transformer class to be used in the pipeline"""
 
@@ -180,7 +214,12 @@ class FFTHarmonics(TransFormGeneric):
 class ApplyFunc(TransFormGeneric):
     """Transformer to apply a generic function to (all) the data"""
 
-    def __init__(self, func: Callable, items: str | Iterable[str] = None):
+    def __init__(
+        self,
+        func: Callable,
+        items: str | Iterable[str] = None,
+        attr_equals: Dict[str, Union[str,List]] = None,
+    ):
         """Apply a function to each data variable in this dataset
 
         Parameters
@@ -189,6 +228,9 @@ class ApplyFunc(TransFormGeneric):
             Function to apply to the data
         items : str | Iterable[str], optional
             Item or items on which to apply the function, by default None. If None, the function is applied to all items
+        attr_equals : dict of str:str or str:list of str
+            All items with attribute attr_equals.key == attr_equals.value will be converted.
+            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
 
         Raises
         ------
@@ -197,14 +239,27 @@ class ApplyFunc(TransFormGeneric):
         """
         super().__init__()
         self.func = func
+
+        if items is not None and attr_equals is not None:
+            raise ValueError(
+                "items and attr_equals cannot be provided at the same time"
+            )
+
         if items is not None:
             if isinstance(items, str):
                 items = [items]
             elif isinstance(items, list):
-                pass
+                items = items
             else:
                 raise ValueError("items must be a string or a list of strings")
         self.items = items
+        self.attr_equals = attr_equals
+
+    def fit(self, x, y=None, **params):
+        if self.attr_equals is not None:
+            self.items = _select_items_from_attrs(x, self.attr_equals)
+
+        return super().fit(x, y, **params)
 
     def transform(self, x, **params):
         if self.items is None:
@@ -224,7 +279,7 @@ class Dir2Components(TransFormGeneric):
     def __init__(
         self,
         items: str = None,
-        attr_equals: Dict[str, str | [str]] = None,
+        attr_equals: Dict[str, Union[str, List]] = None,
         replace: bool = True,
         suffix_x: str = "_X",
         suffix_y: str = "_Y",
@@ -269,27 +324,15 @@ class Dir2Components(TransFormGeneric):
                 raise ValueError("items must be a string or a list of strings")
         self.items = items
         self.attr_equals = attr_equals
+
         self.replace = replace
         self.suffix_x = suffix_x
         self.suffix_y = suffix_y
 
     def fit(self, x, y=None, **params):
         if self.attr_equals is not None:
-            data_vars = x.names
-            self.items = []
-            # Loop through the variables in Timeseries
-            for i in data_vars:
-                # Loop through the attribute keys to compare
-                for k, v in self.attr_equals.items():
-                    # Make sure we have a list
-                    if not isinstance(v, list):
-                        v = [v]
-                    # Loop through the list
-                    for vi in v:
-                        # Compare teh attribute of the variable to the value(s) specified
-                        if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
-                            # If found, save to list
-                            self.items.append(i)
+            self.items = _select_items_from_attrs(x, self.attr_equals)
+
         return super().fit(x, y, **params)
 
     def transform(self, x, **params):

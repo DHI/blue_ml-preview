@@ -1,6 +1,6 @@
 import pandas as pd
 
-from typing import List, Union
+from typing import Union
 from abc import ABC, abstractmethod
 
 
@@ -8,10 +8,7 @@ from blue_ml.timeseries import Timeseries
 
 
 class BaseTransformClass(ABC):
-    """Generic transformer class to be used in the pipeline"""
-
-    def __init__(self):
-        pass
+    """Generic transformer class to be used in the pipeline"""  
 
     def _check_features(self, x: Union[pd.DataFrame, Timeseries]):
 
@@ -45,19 +42,6 @@ class BaseTransformClass(ABC):
     def transform(self, x: pd.DataFrame, **params) -> pd.DataFrame:
         return x
 
-    def get_feature_names_out(self, input_features: List = None):
-        if hasattr(self, "feature_names_out_"):
-            return self.feature_names_out_
-        else:
-            self.feature_names_out_ = input_features
-            return input_features
-
     def transform_date(self, date_index):
         return date_index
 
-    def set_output(self, transform):
-        super().set_output(transform=transform)
-        return self
-
-    def fit_transform(self, x, y, **params):
-        return self.fit(x, y, **params).transform(x, **params)

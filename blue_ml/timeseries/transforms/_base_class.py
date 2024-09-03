@@ -1,5 +1,6 @@
 import pandas as pd
 
+from typing import List
 from abc import ABC, abstractmethod
 
 
@@ -9,18 +10,20 @@ class TransFormGeneric(ABC):
     def __init__(self):
         pass
 
+    def _check_features(self, x: pd.DataFrame):
+        assert isinstance(x, pd.DataFrame), "Invalid data format: only pd.Dataframe is accepted"
+        self.feature_names_out_ = self.features_names_in_ = x.columns
+
     @abstractmethod
-    def fit(self, x, y, **params):
+    def fit(self, x: pd.DataFrame, y: pd.DataFrame, **params):
+        self._check_features(x)
         self.x = x
 
-        if isinstance(x, pd.DataFrame):
-            self.feature_names_in_ = x.columns
+    @abstractmethod
+    def transform(self, x: pd.DataFrame, **params) -> pd.DataFrame:
+        return x
 
-        self.feature_names_out_ = self.feature_names_in_
-
-        return self
-
-    def get_feature_names_out(self, input_features=None):
+    def get_feature_names_out(self, input_features: List = None):
         if hasattr(self, "feature_names_out_"):
             return self.feature_names_out_
         else:
@@ -29,10 +32,6 @@ class TransFormGeneric(ABC):
 
     def transform_date(self, date_index):
         return date_index
-
-    @abstractmethod
-    def transform(self, x, **params):
-        return x
 
     def set_output(self, transform):
         return self

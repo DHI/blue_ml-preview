@@ -107,7 +107,7 @@ class BlueAdapter:
             Container with new names.
         """
 
-        X._names = columns
+        #X._names = columns
         return X
 
     def hstack(self, Xs):

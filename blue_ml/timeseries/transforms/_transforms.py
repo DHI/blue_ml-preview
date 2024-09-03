@@ -220,12 +220,12 @@ class ApplyFunc(TransFormGeneric):
 class Dir2Components(TransFormGeneric):
     """Transformer to convert a direction to its cosine and sine components"""
 
-    def __init__(self, item:str, replace:bool=True, suffix_x:str="_X", suffix_y:str="_Y"):
+    def __init__(self, items:str, replace:bool=True, suffix_x:str="_X", suffix_y:str="_Y"):
         """Convert direction to vector components (x and y vectors)
 
         Parameters
         ----------
-        item : str
+        items : str or list of str
             Directional component to convert
         replace : bool, optional
             Replace or drop the original item, by default True
@@ -235,7 +235,14 @@ class Dir2Components(TransFormGeneric):
             New y item name is `original_name` + `suffix_x`, by default "_Y"
         """        
         super().__init__()
-        self.item = item
+        if items is not None:
+            if isinstance(items, str):
+                items = [items]
+            elif isinstance(items, list):
+                items = items
+            else:
+                raise ValueError("items must be a string or a list of strings")
+        self.items = items
         self.replace = replace
         self.suffix_x = suffix_x
         self.suffix_y = suffix_y
@@ -243,20 +250,22 @@ class Dir2Components(TransFormGeneric):
     def transform(self, x, **params):
         x_out = x.copy()
 
-        transform_data = x_out._ds[self.item]
+        for item in self.items:
 
-        transform_data_x = np.cos(transform_data)
-        transform_data_y = np.sin(transform_data)
+            transform_data = x_out._ds[item]
 
-        if x_out.is_feature(self.item):
-            x_out.add_feature(transform_data_x, rename=[self.item + self.suffix_x])
-            x_out.add_feature(transform_data_y, rename=[self.item + self.suffix_y])
-        if x_out.is_label(self.item):
-            x_out.add_label(transform_data_x, rename=[self.item + self.suffix_x])
-            x_out.add_label(transform_data_y, rename=[self.item + self.suffix_y])
+            transform_data_x = np.cos(transform_data)
+            transform_data_y = np.sin(transform_data)
 
-        if self.replace:
-            x_out = x_out.drop(self.item)
+            if x_out.is_feature(item):
+                x_out.add_feature(transform_data_x, rename=[item + self.suffix_x])
+                x_out.add_feature(transform_data_y, rename=[item + self.suffix_y])
+            if x_out.is_label(item):
+                x_out.add_label(transform_data_x, rename=[item + self.suffix_x])
+                x_out.add_label(transform_data_y, rename=[item + self.suffix_y])
+
+            if self.replace:
+                x_out = x_out.drop(item)
 
         return x_out
 

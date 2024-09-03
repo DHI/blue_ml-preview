@@ -3,63 +3,8 @@ import pandas as pd
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 from typing import Union
-from sklearn.base import (
-    BaseEstimator,
-    OneToOneFeatureMixin,
-    TransformerMixin,
-)
-
-from .._timeseries import Timeseries
 
 from blue_ml.timeseries.transforms._base_class import BaseTransformClass
-
-
-class OldTransFormGeneric(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
-    """Generic transformer class to be used in the pipeline"""
-
-    def __init__(self):
-        pass
-
-    def fit(self, x, y=None, **params):
-        self.x = x
-
-        if isinstance(x, pd.DataFrame):
-            self.feature_names_in_ = x.columns
-        if isinstance(x, Timeseries):
-            self.feature_names_in_ = x.names
-
-        if not hasattr(self, "feature_names_out_"):
-            self.feature_names_out_ = self.feature_names_in_
-
-        x = self._validate_data(
-            x,
-            # accept_sparse=("csr", "csc"),
-            # dtype=FLOAT_DTYPES,
-            # force_all_finite="allow-nan",
-            # reset=first_call,
-        )
-
-        return self
-
-    def get_feature_names_out(self, input_features=None):
-        if hasattr(self, "feature_names_out_"):
-            return self.feature_names_out_
-        else:
-            self.feature_names_out_ = input_features
-            return input_features
-
-    def transform_date(self, date_index):
-        return date_index
-
-    def transform(self, x, **params):
-        return x
-
-    def set_output(self, transform):
-        super().set_output(transform=transform)
-        return self
-
-    def fit_transform(self, x, y, **params):
-        return self.fit(x, y, **params).transform(x, **params)
 
 
 class FFTHarmonics(BaseTransformClass):
@@ -207,10 +152,8 @@ class AssertNames(BaseTransformClass):
         return x
 
 
-
 class Resample(BaseTransformClass):
     def __init__(self, resample_freq, method="mean"):
-
         """Transformer to resample the time axis of the data
 
         Parameters

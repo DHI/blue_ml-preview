@@ -57,6 +57,7 @@ class DegreesToRadians(SpecificAppliedFunction):
     ):
         super().__init__(func, items, attr_equals)
 
+
 class FFTHarmonics(SpecificValueTransformer):
     def __init__(
         self,
@@ -221,7 +222,6 @@ class DecomposeDirections(SpecificValueTransformer):
         return x_out
 
 
-
 class Scale(GenericValueTransformer):
     def __init__(
         self,
@@ -292,7 +292,6 @@ class AssertNames(LabelTransformer):
                 raise ValueError("Item assertion fail")
 
         return x
-    
 
 
 class Resample(SampleTransformer):

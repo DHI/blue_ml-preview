@@ -47,6 +47,7 @@ class ValueTransformer(ABC, FeatureTransformer):
     def transform(self, x, **params):
         pass
 
+
 class SpecificValueTransformer(ValueTransformer):
     def _load_items(self, x: Timeseries):
 
@@ -67,6 +68,7 @@ class SpecificValueTransformer(ValueTransformer):
                 ), "items must be a string or a list of strings"
 
         self.items = items
+
 
 class GenericValueTransformer(ValueTransformer):
     def _load_items(self, x: Timeseries):
@@ -97,4 +99,3 @@ class LabelTransformer(ABC, FeatureTransformer):
     @abstractmethod
     def fit(self, x, y, **params):
         return self
-

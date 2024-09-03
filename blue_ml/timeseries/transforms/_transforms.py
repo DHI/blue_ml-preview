@@ -163,9 +163,10 @@ class FFTHarmonics(TransFormGeneric):
 
         x_out = x
         if isinstance(self.item, str):
-            current_speed = x_out[self.item].values.flatten()
+            current_speed = x_out._ds[self.item].values.flatten()
         elif isinstance(self.item, int):
-            current_speed = x_out.iloc[:, self.item].values.flatten()
+            idx = list(self._ds.data_vars).index('Mean Wave Direction (MWD)')
+            current_speed = x_out._ds[idx].values.flatten()
         else:
             raise ValueError("Item must be a string or an integer")
 

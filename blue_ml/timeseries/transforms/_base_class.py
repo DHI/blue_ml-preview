@@ -8,8 +8,8 @@ from sklearn.base import (
     TransformerMixin,
 )
 
-from ...timeseries import Timeseries, _TimeseriesView
-from ...timeseries.utils import select_items_from_attrs
+from .._timeseries import Timeseries, _TimeseriesView
+from ..utils import select_items_from_attrs
 
 
 class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):

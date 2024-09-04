@@ -11,8 +11,8 @@ from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
-from ...timeseries import Timeseries
-from ..transforms._base_class import (
+from .._timeseries import Timeseries
+from ._base_class import (
     GenericFeatureTransformer,
     LimitedFeatureTransformer,
     _SampleTransformer,
@@ -87,7 +87,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
         self.peak_distance = peak_distance
         self.peak_prominence = peak_prominence
 
-    def fit(self, x, y, **params):
+    def fit(self, x, y=None, **params):
         self._check_features_format_(x)
         self.x = x
 
@@ -188,15 +188,17 @@ class DecomposeDirections(LimitedFeatureTransformer):
     def __init__(
         self, replace: bool = True, suffix_x: str = "_X", suffix_y: str = "_Y", **kwargs
     ):
-        kwargs["attr_equals"] = {
-            "eumType": [
-                mikeio.EUMType.Wave_direction,
-                mikeio.EUMType.Mean_Wave_Direction,
-                mikeio.EUMType.Wind_Direction,
-                mikeio.EUMType.Current_Direction,
-            ]
-        }
-
+        # There are some double checking going on, but without this check
+        # it's not possible to specify "items"
+        if "items" not in kwargs.keys() and "attr_equals" not in kwargs.keys():
+            kwargs["attr_equals"] = {
+                "eumType": [
+                    mikeio.EUMType.Wave_direction,
+                    mikeio.EUMType.Mean_Wave_Direction,
+                    mikeio.EUMType.Wind_Direction,
+                    mikeio.EUMType.Current_Direction,
+                ]
+            }
         self._load_items_and_attr_equals(kwargs)
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
@@ -214,9 +216,9 @@ class DecomposeDirections(LimitedFeatureTransformer):
             if x_out.is_feature(item):
                 x_out.add_feature(transform_data_x, rename=[item + self.suffixes["x"]])
                 x_out.add_feature(transform_data_y, rename=[item + self.suffixes["y"]])
-            if x_out.is_label(item):
-                x_out.add_label(transform_data_x, rename=[item + self.suffixes["x"]])
-                x_out.add_label(transform_data_y, rename=[item + self.suffixes["y"]])
+            if x_out.is_target(item):
+                x_out.add_target(transform_data_x, rename=[item + self.suffixes["x"]])
+                x_out.add_target(transform_data_y, rename=[item + self.suffixes["y"]])
 
             if self.replace:
                 x_out = x_out.drop(item)
@@ -275,7 +277,7 @@ class Rename(GenericFeatureTransformer):
         return x_out
 
 
-class AssertNames(LimitedFeatureTransformer):
+class AssertNames(GenericFeatureTransformer):
     # TODO: This class does not work yet
     """Component to assert that the input and output names are the same
 
@@ -285,8 +287,24 @@ class AssertNames(LimitedFeatureTransformer):
         List of input and output names
     """
 
-    def __init__(self, **kwargs):
-        self._load_items_and_attr_equals(**kwargs)
+    def __init__(self,*,feature_names=None, target_names=None, **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.feature_names = feature_names
+        self.target_names = target_names
+
+    def transform(self, x, **params):
+        # Check features
+        if self.feature_names is not None:
+            for item_in, item_out in zip(self.feature_names, x._feature_names):
+                if item_in != item_out:
+                    raise ValueError(f"Item assertion fail on feature:{item_in}")
+        # Check targets
+        if self.target_names is not None:
+            for item_in, item_out in zip(self.target_names, x._target_names):
+                if item_in != item_out:
+                    raise ValueError(f"Item assertion fail on target:{item_in}")
+
+        return x
 
 
 class Resample(_SampleTransformer):
@@ -309,7 +327,7 @@ class Resample(_SampleTransformer):
         self.resample_freq = resample_freq
         self.method = method
 
-    def transform(self, x: pd.DataFrame, **params):
+    def transform(self, x: Timeseries, **params):
         x_out = x.copy()
         x_out = x_out.resample(self.resample_freq, method=self.method)
 

@@ -888,6 +888,10 @@ class _TimeseriesView(DataAccessor):
     @property
     def names(self):
         return list(self._get_ds_subset().data_vars)
+    
+    @property
+    def _names(self):
+        return {"X": list(self._feature_names), "Y": list(self._target_names)}
 
     @property
     def n_items(self):
@@ -924,8 +928,6 @@ class FeaturesView(_TimeseriesView, DataAccessor):
         data,
         names=None,
         time=None,
-        item_type=ItemType.Undefined,
-        preprocessing="auto",
         attrs=None,
         rename=None,
         join="inner",
@@ -935,8 +937,6 @@ class FeaturesView(_TimeseriesView, DataAccessor):
             data,
             names=names,
             time=time,
-            item_type=item_type,
-            preprocessing=preprocessing,
             feature_or_target="features",
             attrs=attrs,
             rename=rename,
@@ -961,10 +961,8 @@ class TargetsView(_TimeseriesView, DataAccessor):
     def add_target(
         self,
         data,
-        item_type=ItemType.Undefined,
         names=None,
         time=None,
-        preprocessing="auto",
         attrs=None,
         rename=None,
         join="inner",
@@ -974,8 +972,6 @@ class TargetsView(_TimeseriesView, DataAccessor):
             data,
             names=names,
             time=time,
-            item_type=item_type,
-            preprocessing=preprocessing,
             feature_or_target="targets",
             attrs=attrs,
             rename=rename,

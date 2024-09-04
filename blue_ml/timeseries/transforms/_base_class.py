@@ -38,12 +38,10 @@ class FeatureTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
 
 
 class SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
-
     def fit(self, x: Any=None, y: Any=None):
         return self
 
 class ValueTransformer(ABC, FeatureTransformer):
-
     def fit(self, x: Any=None, y: Any=None):
         return self
 
@@ -51,12 +49,18 @@ class ValueTransformer(ABC, FeatureTransformer):
     def transform(self, x, **params):
         pass
 
+class LabelTransformer(ABC, FeatureTransformer):
+    def fit(self, x, y, **params):
+        return self
 
-class SpecificValueTransformer(ValueTransformer):
+
+class LimitedValueTransformer(ValueTransformer):
     def _load_items(self, x: Timeseries) -> List:
         
-        #TODO: improve
         items_is_none = self.items is None
+        #TODO: Improve. This if statement shouldn´t be necessary
+        # but there is something that happens during the pipeline
+        # where items turns into an empy list
         if (not items_is_none) and isinstance(self.items, list):
             items_is_none = len(self.items) == 0
         attr_equals_is_none = self.attr_equals is None
@@ -80,8 +84,10 @@ class SpecificValueTransformer(ValueTransformer):
 class GenericValueTransformer(ValueTransformer):
     def _load_items(self, x: Timeseries) -> List:
 
-        #TODO: improve
         items_is_not_none = self.items is not None
+        #TODO: Improve. This if statement shouldn´t be necessary
+        # but there is something that happens during the pipeline
+        # where items turns into an empy list
         if items_is_not_none and isinstance(self.items, list):
             items_is_not_none = len(self.items) > 0
         attr_equals_is_not_none = self.attr_equals is not None
@@ -105,7 +111,4 @@ class GenericValueTransformer(ValueTransformer):
         return list(items)
 
 
-class LabelTransformer(ABC, FeatureTransformer):
-    @abstractmethod
-    def fit(self, x, y, **params):
-        return self
+

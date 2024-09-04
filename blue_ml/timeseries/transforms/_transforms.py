@@ -11,31 +11,31 @@ from pandas import Timedelta
 from blue_ml.timeseries import Timeseries
 from blue_ml.timeseries.transforms._base_class import (
     GenericValueTransformer,
-    SpecificValueTransformer,
+    LimitedValueTransformer,
     LabelTransformer,
     SampleTransformer,
 )
 
 
 class AppliedFunction(GenericValueTransformer):
+    """Apply a function to each data variable in this dataset
+
+    Parameters
+    ----------
+    func : Callable
+        Function to apply to the data
+    items : str | Iterable[str], optional
+        Item or items on which to apply the function, by default None. If None, the function is applied to all items
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+    """
     def __init__(
         self,
         func: Callable,
         items: Union[Iterable[str], str] = None,
         attr_equals: Dict[str, Union[str, List]] = None,
     ):
-        """Apply a function to each data variable in this dataset
-
-        Parameters
-        ----------
-        func : Callable
-            Function to apply to the data
-        items : str | Iterable[str], optional
-            Item or items on which to apply the function, by default None. If None, the function is applied to all items
-        attr_equals : dict of str:str or str:list of str
-            All items with attribute attr_equals.key == attr_equals.value will be converted.
-            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-        """
         self.items = items
         self.attr_equals = attr_equals
         self.func = func
@@ -50,7 +50,7 @@ class AppliedFunction(GenericValueTransformer):
 
 
 
-class FFTHarmonics(SpecificValueTransformer):
+class FFTHarmonics(LimitedValueTransformer):
     def __init__(
         self,
         item: str,
@@ -146,25 +146,10 @@ class FFTHarmonics(SpecificValueTransformer):
         return x_out
 
 
-class DecomposeDirections(SpecificValueTransformer):
-    """Transformer to convert a direction to its cosine and sine components"""
-
-    def __init__(
-        self,
-        items: Union[Iterable[str], str] = None,
-        attr_equals: Dict[str, Union[str, List]] = {
-            "eumType": [
-                mikeio.EUMType.Wave_direction,
-                mikeio.EUMType.Mean_Wave_Direction,
-                mikeio.EUMType.Wind_Direction,
-                mikeio.EUMType.Current_Direction,
-            ]
-        },
-        replace: bool = True,
-        suffix_x: str = "_X",
-        suffix_y: str = "_Y",
-    ):
-        """Convert direction to vector components (x and y vectors)
+class DecomposeDirections(LimitedValueTransformer):
+    """Transformer to convert a direction to its cosine and sine components.
+    
+    Convert direction to vector components (x and y vectors)
 
         Parameters
         ----------
@@ -186,6 +171,22 @@ class DecomposeDirections(SpecificValueTransformer):
             If `items` or `attr_equals` is not provided
             If `items` and `attr_equals` are provided at the same time
         """
+    def __init__(
+        self,
+        items: Union[Iterable[str], str] = None,
+        attr_equals: Dict[str, Union[str, List]] = {
+            "eumType": [
+                mikeio.EUMType.Wave_direction,
+                mikeio.EUMType.Mean_Wave_Direction,
+                mikeio.EUMType.Wind_Direction,
+                mikeio.EUMType.Current_Direction,
+            ]
+        },
+        replace: bool = True,
+        suffix_x: str = "_X",
+        suffix_y: str = "_Y",
+    ):
+
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
         self.items = items
@@ -215,24 +216,25 @@ class DecomposeDirections(SpecificValueTransformer):
 
 
 class Scale(GenericValueTransformer):
+    """Transformer to scale data
+
+    Parameters
+    ----------
+    method : str, optional
+        Currently only supports "minmax"
+
+    See also
+    --------
+    :class:`sklearn.preprocessing.MinMaxScaler`
+    """
     def __init__(
         self,
         items: Union[Iterable[str], str] = None,
         attr_equals: Dict[str, Union[str, List]] = None,
         method: Literal["minmax"] = "minmax",
     ):
-        """Transformer to scale data
-
-        Parameters
-        ----------
-        method : str, optional
-            Currently only supports "minmax"
-
-        See also
-        --------
-        :class:`sklearn.preprocessing.MinMaxScaler`
-        """
-        super().__init__()
+        self.items = items
+        self.attr_equals = attr_equals
         self.method = method
 
     def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
@@ -252,15 +254,14 @@ class Scale(GenericValueTransformer):
 
 
 class Rename(LabelTransformer):
-    def __init__(self, rename_dict: Dict[str, str]):
-        """Transformer to rename items in the data
+    """Transformer to rename items in the data
 
-        Parameters
-        ----------
-        rename_dict : dict of str:str
-            Mapping of input:output names
-        """
-        super().__init__()
+    Parameters
+    ----------
+    rename_dict : dict of str:str
+        Mapping of input:output names
+    """
+    def __init__(self, rename_dict: Dict[str, str]):
         self.rename_dict = rename_dict
 
     def transform(self, x, **params):
@@ -287,21 +288,22 @@ class AssertNames(LabelTransformer):
 
 
 class Resample(SampleTransformer):
+    """Transformer to resample the time axis of the data
+
+    Parameters
+    ----------
+    resample_freq : `DateOffset`, `Timedelta` or str
+        The offset string or object representing target conversion.
+    method : str, optional
+        Method to use for resampling, by default "mean"
+        Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
+
+    See also
+    --------
+    :class:`pandas.DataFrame.resample`
+    """
     def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
-        """Transformer to resample the time axis of the data
 
-        Parameters
-        ----------
-        resample_freq : `DateOffset`, `Timedelta` or str
-            The offset string or object representing target conversion.
-        method : str, optional
-            Method to use for resampling, by default "mean"
-            Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
-
-        See also
-        --------
-        :class:`pandas.DataFrame.resample`
-        """
         self.resample_freq = resample_freq
         self.method = method
 

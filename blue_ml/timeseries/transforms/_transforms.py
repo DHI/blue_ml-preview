@@ -1,126 +1,79 @@
-import numpy as np
-import pandas as pd
-from scipy.fft import fft, fftfreq
-from scipy.signal import find_peaks
-from typing import Union
-from sklearn.base import (
-    BaseEstimator,
-    OneToOneFeatureMixin,
-    TransformerMixin,
-)
-
-from pandas.tseries.offsets import DateOffset
-from pandas import Timedelta
-
-from .._timeseries import Timeseries, _TimeseriesView
-
 from collections.abc import (
     Callable,
-    Collection,
-    Hashable,
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    Sequence,
+)
+from typing import Callable, Dict, Literal, Union
+
+import mikeio
+import numpy as np
+import pandas as pd
+from pandas import Timedelta
+from pandas.tseries.offsets import DateOffset
+from scipy.fft import fft, fftfreq
+from scipy.signal import find_peaks
+
+from ...timeseries import Timeseries
+from ..transforms._base_class import (
+    GenericFeatureTransformer,
+    LimitedFeatureTransformer,
+    _SampleTransformer,
 )
 
-from typing import Any, Dict, List, Tuple, Type, Union
 
-
-__all__ = [
-    "TransFormGeneric",
-    "ApplyFunc",
-    "Dir2Components",
-    "AssertNames",
-    "Resample",
-    "Rename",
-]
-
-
-def _select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
-    """For a given Timeseries object, select the items that have the specified attributes
+class AppliedFunction(GenericFeatureTransformer):
+    """Apply a function to each data variable in this dataset
 
     Parameters
     ----------
-    x : Timeseries
-        Timeseries instance
+    func : Callable
+        Function to apply to the data
+    items : str | Iterable[str], optional
+        Item or items on which to apply the function, by default None. If None, the function is applied to all items
     attr_equals : dict of str:str or str:list of str
         All items with attribute attr_equals.key == attr_equals.value will be converted.
         For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-
-    Returns
-    -------
-    items : list of str
-        List of matching items
     """
-    data_vars = x.names
-    items = []
-    # Loop through the variables in Timeseries
-    for i in data_vars:
-        # Loop through the attribute keys to compare
-        for k, v in attr_equals.items():
-            # Make sure we have a list
-            if not isinstance(v, list):
-                v = [v]
-            # Loop through the list
-            for vi in v:
-                # Compare teh attribute of the variable to the value(s) specified
-                if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
-                    # If found, save to list
-                    items.append(i)
-    return items
+
+    def __init__(
+        self,
+        func: Callable,
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+        self.func = func
+
+    def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out._ds[item].values = self.func(x_out._ds[item].values)
+        return x_out
 
 
-class TransFormGeneric(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
-    """Generic transformer class to be used in the pipeline"""
+class FFTHarmonics(LimitedFeatureTransformer):
+    # TODO: This class does not work yet
+    """Extract peak oscilating signals from signal
 
-    def __init__(self):
-        pass
+    Parameters
+    ----------
+    item : str
+        Item from which to extract the harmonics
+    period : int, optional
+        Sample spacing of time series in seconds (inverse of the sampling rate), by default 3600
+    peak_prominence : float, optional
+        Required prominence of peaks, by default 0.01
+        `scipy.signal.find_peaks` kwarg
+    peak_distance : int, optional
+        Required minimal horizontal distance (>= 1) in samples between neighbouring peaks, by default 200
+        `scipy.signal.find_peaks` kwarg
 
-    def fit(self, x, y=None, **params):
-        self.x = x
+    See also
+    --------
+    :class:`scipy.signal.find_peaks`
 
-        if isinstance(x, pd.DataFrame):
-            self.feature_names_in_ = x.columns
-        if isinstance(x, Timeseries) | isinstance(x, _TimeseriesView):
-            self.feature_names_in_ = x.names
+    :class:`scipy.fft`
+    """
 
-        if not hasattr(self, "feature_names_out_"):
-            self.feature_names_out_ = self.feature_names_in_
-
-        x = self._validate_data(
-            x,
-            # accept_sparse=("csr", "csc"),
-            # dtype=FLOAT_DTYPES,
-            # force_all_finite="allow-nan",
-            # reset=first_call,
-        )
-
-        return self
-
-    def get_feature_names_out(self, input_features=None):
-        if hasattr(self, "feature_names_out_"):
-            return self.feature_names_out_
-        else:
-            self.feature_names_out_ = input_features
-            return input_features
-
-    def transform_date(self, date_index):
-        return date_index
-
-    def transform(self, x, **params):
-        return x
-
-    def set_output(self, transform):
-        super().set_output(transform=transform)
-        return self
-
-    def fit_transform(self, x, y, **params):
-        return self.fit(x, y, **params).transform(x, **params)
-
-
-class FFTHarmonics(TransFormGeneric):
     def __init__(
         self,
         item: str,
@@ -128,27 +81,6 @@ class FFTHarmonics(TransFormGeneric):
         peak_prominence: float = 0.01,
         peak_distance: int = 200,
     ):
-        """Extract peak oscilating signals from signal
-
-        Parameters
-        ----------
-        item : str
-            Item from which to extract the harmonics
-        period : int, optional
-            Sample spacing of time series in seconds (inverse of the sampling rate), by default 3600
-        peak_prominence : float, optional
-            Required prominence of peaks, by default 0.01
-            `scipy.signal.find_peaks` kwarg
-        peak_distance : int, optional
-            Required minimal horizontal distance (>= 1) in samples between neighbouring peaks, by default 200
-            `scipy.signal.find_peaks` kwarg
-
-        See also
-        --------
-        :class:`scipy.signal.find_peaks`
-
-        :class:`scipy.fft`
-        """
         super().__init__()
         self.item = item
         self.period = period
@@ -156,6 +88,7 @@ class FFTHarmonics(TransFormGeneric):
         self.peak_prominence = peak_prominence
 
     def fit(self, x, y, **params):
+        self._check_features_format_(x)
         self.x = x
 
         if isinstance(x, pd.DataFrame):
@@ -215,156 +148,75 @@ class FFTHarmonics(TransFormGeneric):
             # Rounding to int causes duplicate name errors where frequencies are close
             x_out._add_func(
                 amp_i * np.sin((freq_i * period) * 2 * np.pi * t),
-                names=[f"{cs}_sin{t_i:.3f}"],time=x_out.time
+                names=[f"{cs}_sin{t_i:.3f}"],
+                time=x_out.time,
             )
             x_out._add_func(
                 amp_i * np.cos((freq_i * period) * 2 * np.pi * t),
-                names=[f"{cs}_cos{t_i:.3f}"],time=x_out.time
+                names=[f"{cs}_cos{t_i:.3f}"],
+                time=x_out.time,
             )
 
         # self.feature_names_out_ = x_out.columns
         return x_out
 
 
-class ApplyFunc(TransFormGeneric):
-    """Transformer to apply a generic function to (all) the data"""
+class DecomposeDirections(LimitedFeatureTransformer):
+    """Transformer to convert a direction to vector components (x and y vectors)
+
+    Parameters
+    ----------
+    items : str or list of str
+        Directional component to convert
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+    replace : bool, optional
+        Replace or drop the original item, by default True
+    suffix_x : str, optional
+        New x item name is `original_name` + `suffix_x`, by default "_X"
+    suffix_y : str, optional
+        New y item name is `original_name` + `suffix_x`, by default "_Y"
+
+    Raises
+    ------
+    ValueError
+        If `items` or `attr_equals` is not provided
+        If `items` and `attr_equals` are provided at the same time
+    """
 
     def __init__(
-        self,
-        func: Callable,
-        items: str | Iterable[str] = None,
-        attr_equals: Dict[str, Union[str, List]] = None,
+        self, replace: bool = True, suffix_x: str = "_X", suffix_y: str = "_Y", **kwargs
     ):
-        """Apply a function to each data variable in this dataset
+        kwargs["attr_equals"] = {
+            "eumType": [
+                mikeio.EUMType.Wave_direction,
+                mikeio.EUMType.Mean_Wave_Direction,
+                mikeio.EUMType.Wind_Direction,
+                mikeio.EUMType.Current_Direction,
+            ]
+        }
 
-        Parameters
-        ----------
-        func : Callable
-            Function to apply to the data
-        items : str | Iterable[str], optional
-            Item or items on which to apply the function, by default None. If None, the function is applied to all items
-        attr_equals : dict of str:str or str:list of str
-            All items with attribute attr_equals.key == attr_equals.value will be converted.
-            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-
-        Raises
-        ------
-        ValueError
-            If items is not a string or a list of strings
-        """
-        super().__init__()
-        self.func = func
-
-        if items is not None and attr_equals is not None:
-            raise ValueError(
-                "items and attr_equals cannot be provided at the same time"
-            )
-
-        if items is not None:
-            if isinstance(items, str):
-                items = [items]
-            elif isinstance(items, list):
-                items = items
-            else:
-                raise ValueError("items must be a string or a list of strings")
-        self.items = items
-        self.attr_equals = attr_equals
-
-    def fit(self, x, y=None, **params):
-        if self.attr_equals is not None:
-            self.items = _select_items_from_attrs(x, self.attr_equals)
-
-        return super().fit(x, y, **params)
-
-    def transform(self, x, **params):
-        if self.items is None:
-            x_out = self.func(x)
-            return x_out
-        else:
-            x_out = x.copy()
-
-            for item in self.items:
-                x_out._ds[item].values = self.func(x_out._ds[item].values)
-            return x_out
-
-
-class Dir2Components(TransFormGeneric):
-    """Transformer to convert a direction to its cosine and sine components"""
-
-    def __init__(
-        self,
-        items: str = None,
-        attr_equals: Dict[str, Union[str, List]] = None,
-        replace: bool = True,
-        suffix_x: str = "_X",
-        suffix_y: str = "_Y",
-    ):
-        """Convert direction to vector components (x and y vectors)
-
-        Parameters
-        ----------
-        items : str or list of str
-            Directional component to convert
-        attr_equals : dict of str:str or str:list of str
-            All items with attribute attr_equals.key == attr_equals.value will be converted.
-            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-        replace : bool, optional
-            Replace or drop the original item, by default True
-        suffix_x : str, optional
-            New x item name is `original_name` + `suffix_x`, by default "_X"
-        suffix_y : str, optional
-            New y item name is `original_name` + `suffix_x`, by default "_Y"
-
-        Raises
-        ------
-        ValueError
-            If `items` or `attr_equals` is not provided
-            If `items` and `attr_equals` are provided at the same time
-        """
-        super().__init__()
-
-        if items is None and attr_equals is None:
-            raise ValueError("items or attr_equals must be provided")
-        if items is not None and attr_equals is not None:
-            raise ValueError(
-                "items and attr_equals cannot be provided at the same time"
-            )
-
-        if items is not None:
-            if isinstance(items, str):
-                items = [items]
-            elif isinstance(items, list):
-                items = items
-            else:
-                raise ValueError("items must be a string or a list of strings")
-        self.items = items
-        self.attr_equals = attr_equals
-
+        self._load_items_and_attr_equals(kwargs)
+        self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
-        self.suffix_x = suffix_x
-        self.suffix_y = suffix_y
-
-    def fit(self, x, y=None, **params):
-        if self.attr_equals is not None:
-            self.items = _select_items_from_attrs(x, self.attr_equals)
-
-        return super().fit(x, y, **params)
 
     def transform(self, x, **params):
         x_out = x.copy()
 
-        for item in self.items:
+        items = self._get_items_to_transform(x)
+        for item in items:
             transform_data = x_out._ds[item]
 
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
             if x_out.is_feature(item):
-                x_out.add_feature(transform_data_x, rename=[item + self.suffix_x])
-                x_out.add_feature(transform_data_y, rename=[item + self.suffix_y])
-            if x_out.is_target(item):
-                x_out.add_target(transform_data_x, rename=[item + self.suffix_x])
-                x_out.add_target(transform_data_y, rename=[item + self.suffix_y])
+                x_out.add_feature(transform_data_x, rename=[item + self.suffixes["x"]])
+                x_out.add_feature(transform_data_y, rename=[item + self.suffixes["y"]])
+            if x_out.is_label(item):
+                x_out.add_label(transform_data_x, rename=[item + self.suffixes["x"]])
+                x_out.add_label(transform_data_y, rename=[item + self.suffixes["y"]])
 
             if self.replace:
                 x_out = x_out.drop(item)
@@ -372,66 +224,93 @@ class Dir2Components(TransFormGeneric):
         return x_out
 
 
-class AssertNames(TransFormGeneric):
-    def __init__(self, items: List[str]):
-        """Component to assert that the input and output names are the same
+class Scale(GenericFeatureTransformer):
+    """Transformer to scale data
 
-        Parameters
-        ----------
-        items : list of str
-            List of input and output names
-        """
-        super().__init__()
-        self.items = items
+    Parameters
+    ----------
+    method : str, optional
+        Currently only supports "minmax"
 
-    def transform(self, x, **params):
-        for item_in, item_out in zip(self.items, x.names):
-            if item_in != item_out:
-                raise ValueError("Item assertion fail")
+    See also
+    --------
+    :class:`sklearn.preprocessing.MinMaxScaler`
+    """
 
-        return x
-
-
-class Resample(TransFormGeneric):
-    def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
-        """Transformer to resample the time axis of the data
-
-        Parameters
-        ----------
-        resample_freq : `DateOffset`, `Timedelta` or str
-            The offset string or object representing target conversion.
-        method : str, optional
-            Method to use for resampling, by default "mean"
-            Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
-
-        See also
-        --------
-        :class:`pandas.DataFrame.resample`
-        """
-        super().__init__()
-        self.resample_freq = resample_freq
+    def __init__(self, method: Literal["minmax"] = "minmax", **kwargs):
+        self._load_items_and_attr_equals(kwargs)
         self.method = method
 
-    def transform(self, x, **params):
-        x_out = x
-        x_out = x_out.resample(self.resample_freq, method=self.method)
+    def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
+        def scale_value(x: float, x_min: float, x_max: float) -> float:
+            return (x - x_min) / (x_max - x_min)
+
+        if isinstance(x, Timeseries):
+            x = x.to_dataframe()
+
+        x_out = x.copy()
+        for column in x.columns:
+            x_min, x_max = x_out[column].min(), x_out[column].max()
+            x_out[column] = x_out[column].apply(scale_value, args=(x_min, x_max))
 
         return x_out
 
 
-class Rename(TransFormGeneric):
-    def __init__(self, rename_dict: Dict[str, str]):
-        """Transformer to rename items in the data
+class Rename(GenericFeatureTransformer):
+    """Transformer to rename items in the data
 
-        Parameters
-        ----------
-        rename_dict : dict of str:str
-            Mapping of input:output names
-        """
-        super().__init__()
+    Parameters
+    ----------
+    rename_dict : dict of str:str
+        Mapping of input:output names
+    """
+
+    def __init__(self, rename_dict: Dict[str, str], **kwargs):
+        self._load_items_and_attr_equals(kwargs)
         self.rename_dict = rename_dict
 
     def transform(self, x, **params):
         x_out = x.rename(self.rename_dict)
+
+        return x_out
+
+
+class AssertNames(LimitedFeatureTransformer):
+    # TODO: This class does not work yet
+    """Component to assert that the input and output names are the same
+
+    Parameters
+    ----------
+    items : list of str
+        List of input and output names
+    """
+
+    def __init__(self, **kwargs):
+        self._load_items_and_attr_equals(**kwargs)
+
+
+class Resample(_SampleTransformer):
+    """Transformer to resample the time axis of the data
+
+    Parameters
+    ----------
+    resample_freq : `DateOffset`, `Timedelta` or str
+        The offset string or object representing target conversion.
+    method : str, optional
+        Method to use for resampling, by default "mean"
+        Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
+
+    See also
+    --------
+    :class:`pandas.DataFrame.resample`
+    """
+
+    def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
+        self.resample_freq = resample_freq
+        self.method = method
+
+    def transform(self, x: pd.DataFrame, **params):
+        x_out = x.copy()
+        x_out = x_out.resample(self.resample_freq, method=self.method)
 
         return x_out

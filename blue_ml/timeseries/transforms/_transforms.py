@@ -1,9 +1,5 @@
-from collections.abc import (
-    Callable,
-)
 from typing import Callable, Dict, Literal, Union
 
-import mikeio
 import numpy as np
 import pandas as pd
 from pandas import Timedelta
@@ -51,7 +47,6 @@ class AppliedFunction(GenericFeatureTransformer):
 
 
 class FFTHarmonics(LimitedFeatureTransformer):
-    # TODO: This class does not work yet
     """Extract peak oscilating signals from signal
 
     Parameters
@@ -157,7 +152,6 @@ class FFTHarmonics(LimitedFeatureTransformer):
                 time=x_out.time,
             )
 
-        # self.feature_names_out_ = x_out.columns
         return x_out
 
 
@@ -188,17 +182,6 @@ class DecomposeDirections(LimitedFeatureTransformer):
     def __init__(
         self, replace: bool = True, suffix_x: str = "_X", suffix_y: str = "_Y", **kwargs
     ):
-        # There are some double checking going on, but without this check
-        # it's not possible to specify "items"
-        if "items" not in kwargs.keys() and "attr_equals" not in kwargs.keys():
-            kwargs["attr_equals"] = {
-                "eumType": [
-                    mikeio.EUMType.Wave_direction,
-                    mikeio.EUMType.Mean_Wave_Direction,
-                    mikeio.EUMType.Wind_Direction,
-                    mikeio.EUMType.Current_Direction,
-                ]
-            }
         self._load_items_and_attr_equals(kwargs)
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
@@ -278,7 +261,6 @@ class Rename(GenericFeatureTransformer):
 
 
 class AssertNames(GenericFeatureTransformer):
-    # TODO: This class does not work yet
     """Component to assert that the input and output names are the same
 
     Parameters
@@ -287,7 +269,7 @@ class AssertNames(GenericFeatureTransformer):
         List of input and output names
     """
 
-    def __init__(self,*,feature_names=None, target_names=None, **kwargs):
+    def __init__(self, *, feature_names=None, target_names=None, **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.feature_names = feature_names
         self.target_names = target_names

@@ -38,16 +38,18 @@ class FeatureTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
 
 
 class SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
-    def fit(self, x: Any=None, y: Any=None):
+    def fit(self, x: Any = None, y: Any = None):
         return self
 
+
 class ValueTransformer(ABC, FeatureTransformer):
-    def fit(self, x: Any=None, y: Any=None):
+    def fit(self, x: Any = None, y: Any = None):
         return self
 
     @abstractmethod
     def transform(self, x, **params):
         pass
+
 
 class LabelTransformer(ABC, FeatureTransformer):
     def fit(self, x, y, **params):
@@ -56,9 +58,9 @@ class LabelTransformer(ABC, FeatureTransformer):
 
 class LimitedValueTransformer(ValueTransformer):
     def _load_items(self, x: Timeseries) -> List:
-        
+
         items_is_none = self.items is None
-        #TODO: Improve. This if statement shouldn´t be necessary
+        # TODO: Improve. This if statement shouldn´t be necessary
         # but there is something that happens during the pipeline
         # where items turns into an empy list
         if (not items_is_none) and isinstance(self.items, list):
@@ -85,14 +87,14 @@ class GenericValueTransformer(ValueTransformer):
     def _load_items(self, x: Timeseries) -> List:
 
         items_is_not_none = self.items is not None
-        #TODO: Improve. This if statement shouldn´t be necessary
+        # TODO: Improve. This if statement shouldn´t be necessary
         # but there is something that happens during the pipeline
         # where items turns into an empy list
         if items_is_not_none and isinstance(self.items, list):
             items_is_not_none = len(self.items) > 0
         attr_equals_is_not_none = self.attr_equals is not None
-        assert (
-            not (items_is_not_none and attr_equals_is_not_none)
+        assert not (
+            items_is_not_none and attr_equals_is_not_none
         ), "Define none or only one of {items, attr_equals}. Not both."
 
         if items_is_not_none or attr_equals_is_not_none:
@@ -109,6 +111,3 @@ class GenericValueTransformer(ValueTransformer):
             items = x.labels
 
         return list(items)
-
-
-

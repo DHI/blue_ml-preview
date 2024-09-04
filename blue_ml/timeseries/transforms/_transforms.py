@@ -30,6 +30,7 @@ class AppliedFunction(GenericValueTransformer):
         All items with attribute attr_equals.key == attr_equals.value will be converted.
         For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
     """
+
     def __init__(
         self,
         func: Callable,
@@ -47,7 +48,6 @@ class AppliedFunction(GenericValueTransformer):
         for item in items:
             x_out._ds[item].values = self.func(x_out._ds[item].values)
         return x_out
-
 
 
 class FFTHarmonics(LimitedValueTransformer):
@@ -148,7 +148,7 @@ class FFTHarmonics(LimitedValueTransformer):
 
 class DecomposeDirections(LimitedValueTransformer):
     """Transformer to convert a direction to its cosine and sine components.
-    
+
     Convert direction to vector components (x and y vectors)
 
         Parameters
@@ -170,7 +170,8 @@ class DecomposeDirections(LimitedValueTransformer):
         ValueError
             If `items` or `attr_equals` is not provided
             If `items` and `attr_equals` are provided at the same time
-        """
+    """
+
     def __init__(
         self,
         items: Union[Iterable[str], str] = None,
@@ -227,6 +228,7 @@ class Scale(GenericValueTransformer):
     --------
     :class:`sklearn.preprocessing.MinMaxScaler`
     """
+
     def __init__(
         self,
         items: Union[Iterable[str], str] = None,
@@ -261,6 +263,7 @@ class Rename(LabelTransformer):
     rename_dict : dict of str:str
         Mapping of input:output names
     """
+
     def __init__(self, rename_dict: Dict[str, str]):
         self.rename_dict = rename_dict
 
@@ -302,6 +305,7 @@ class Resample(SampleTransformer):
     --------
     :class:`pandas.DataFrame.resample`
     """
+
     def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
 
         self.resample_freq = resample_freq

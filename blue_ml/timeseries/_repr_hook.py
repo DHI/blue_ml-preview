@@ -6,7 +6,7 @@ from xarray.core.formatting_html import (
     datavar_section,
     _get_indexes_dict,
     attr_section,
-    _obj_repr
+    _obj_repr,
 )
 from xarray.core.formatting import (
     render_human_readable_nbytes,
@@ -21,12 +21,12 @@ from xarray.core.formatting import (
     filter_nondefault_indexes,
     indexes_repr,
     attrs_repr,
-
 )
 from html import escape
 
+
 def dataset_repr_html(ts) -> str:
-    '''xr.core.formatting_html'''
+    """xr.core.formatting_html"""
     ds = ts._ds
 
     obj_type = f"blue_ml.{type(ts).__name__}"
@@ -38,13 +38,11 @@ def dataset_repr_html(ts) -> str:
         coord_section(ds.coords),
         datavar_section(ts.features._get_ds_subset(), name="Features"),
         datavar_section(ts.targets._get_ds_subset(), name="Targets"),
-        #index_section(_get_indexes_dict(ds.xindexes)),
+        # index_section(_get_indexes_dict(ds.xindexes)),
         attr_section(ds.attrs),
     ]
 
     return _obj_repr(ds, header_components, sections)
-
-
 
 
 def dataset_repr(ts):
@@ -67,9 +65,23 @@ def dataset_repr(ts):
     if unindexed_dims_str:
         summary.append(unindexed_dims_str)
 
-    summary.append(data_vars_repr(ts.features._get_ds_subset(), col_width=col_width, max_rows=max_rows, title="Features"))
+    summary.append(
+        data_vars_repr(
+            ts.features._get_ds_subset(),
+            col_width=col_width,
+            max_rows=max_rows,
+            title="Features",
+        )
+    )
 
-    summary.append(data_vars_repr(ts.targets._get_ds_subset(), col_width=col_width, max_rows=max_rows, title="Targets"))
+    summary.append(
+        data_vars_repr(
+            ts.targets._get_ds_subset(),
+            col_width=col_width,
+            max_rows=max_rows,
+            title="Targets",
+        )
+    )
 
     display_default_indexes = _get_boolean_with_default(
         "display_default_indexes", False

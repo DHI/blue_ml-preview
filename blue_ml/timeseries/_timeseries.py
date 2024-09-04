@@ -173,11 +173,11 @@ class Timeseries(DataAccessor):
     Targets:
         z        (time) float64 80B 0.9437 0.6818 0.3595 ... 0.6706 0.2104 0.1289
 
-    """   
-    
+    """
+
     def __init__(
         self,
-        data: "Timeseries" =None,
+        data: "Timeseries" = None,
         *,
         features: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
         targets: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
@@ -888,7 +888,7 @@ class _TimeseriesView(DataAccessor):
     @property
     def names(self):
         return list(self._get_ds_subset().data_vars)
-    
+
     @property
     def _names(self):
         return {"X": list(self._feature_names), "Y": list(self._target_names)}

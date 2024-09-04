@@ -38,8 +38,12 @@ class _Plotter:
 
         else:
             unique_groups = ts.attrs_unique(group_by_attr)
-            valid_groups_features = [ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups]
-            valid_group_targets = [ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups]
+            valid_groups_features = [
+                ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups
+            ]
+            valid_group_targets = [
+                ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups
+            ]
             n_features = np.sum(valid_groups_features)
             n_targets = np.sum(valid_group_targets)
             n_items = n_features + n_targets
@@ -102,8 +106,12 @@ class _Plotter:
 
         else:
             unique_groups = ts.attrs_unique(group_by_attr)
-            valid_groups_features = [ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups]
-            valid_group_targets = [ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups]
+            valid_groups_features = [
+                ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups
+            ]
+            valid_group_targets = [
+                ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups
+            ]
             n_features = np.sum(valid_groups_features)
             n_targets = np.sum(valid_group_targets)
             n_items = n_features + n_targets
@@ -135,7 +143,12 @@ class _Plotter:
             target="Feature (n={})".format(n_features),
             **plt_sts_features,
         )
-        ax.plot([np.nan], [np.nan], target="target (n={})".format(n_targets), **plt_sts_targets)
+        ax.plot(
+            [np.nan],
+            [np.nan],
+            target="target (n={})".format(n_targets),
+            **plt_sts_targets,
+        )
 
         # Plot time available
         time_in = ts.time

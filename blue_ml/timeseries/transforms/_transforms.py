@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
-from typing import Union, Literal, Dict, List, Callable, Iterable
+from typing import Union, Literal, Dict, Callable
 
 from pandas.tseries.offsets import DateOffset
 from pandas import Timedelta
@@ -34,11 +34,9 @@ class AppliedFunction(GenericValueTransformer):
     def __init__(
         self,
         func: Callable,
-        items: Union[Iterable[str], str] = None,
-        attr_equals: Dict[str, Union[str, List]] = None,
+        **kwargs,
     ):
-        self.items = items
-        self.attr_equals = attr_equals
+        self._load_items_and_attr_equals(kwargs)
         self.func = func
 
     def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
@@ -147,56 +145,50 @@ class FFTHarmonics(LimitedValueTransformer):
 
 
 class DecomposeDirections(LimitedValueTransformer):
-    """Transformer to convert a direction to its cosine and sine components.
+    """Transformer to convert a direction to vector components (x and y vectors)
 
-    Convert direction to vector components (x and y vectors)
+    Parameters
+    ----------
+    items : str or list of str
+        Directional component to convert
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+    replace : bool, optional
+        Replace or drop the original item, by default True
+    suffix_x : str, optional
+        New x item name is `original_name` + `suffix_x`, by default "_X"
+    suffix_y : str, optional
+        New y item name is `original_name` + `suffix_x`, by default "_Y"
 
-        Parameters
-        ----------
-        items : str or list of str
-            Directional component to convert
-        attr_equals : dict of str:str or str:list of str
-            All items with attribute attr_equals.key == attr_equals.value will be converted.
-            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-        replace : bool, optional
-            Replace or drop the original item, by default True
-        suffix_x : str, optional
-            New x item name is `original_name` + `suffix_x`, by default "_X"
-        suffix_y : str, optional
-            New y item name is `original_name` + `suffix_x`, by default "_Y"
-
-        Raises
-        ------
-        ValueError
-            If `items` or `attr_equals` is not provided
-            If `items` and `attr_equals` are provided at the same time
+    Raises
+    ------
+    ValueError
+        If `items` or `attr_equals` is not provided
+        If `items` and `attr_equals` are provided at the same time
     """
 
     def __init__(
-        self,
-        items: Union[Iterable[str], str] = None,
-        attr_equals: Dict[str, Union[str, List]] = {
+        self, replace: bool = True, suffix_x: str = "_X", suffix_y: str = "_Y", **kwargs
+    ):
+
+        kwargs["attr_equals"] = {
             "eumType": [
                 mikeio.EUMType.Wave_direction,
                 mikeio.EUMType.Mean_Wave_Direction,
                 mikeio.EUMType.Wind_Direction,
                 mikeio.EUMType.Current_Direction,
             ]
-        },
-        replace: bool = True,
-        suffix_x: str = "_X",
-        suffix_y: str = "_Y",
-    ):
+        }
 
+        self._load_items_and_attr_equals(kwargs)
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
-        self.items = items
-        self.attr_equals = attr_equals
 
     def transform(self, x, **params):
         x_out = x.copy()
 
-        items = self._load_items(x)
+        items = self._get_items_to_transform(x)
         for item in items:
             transform_data = x_out._ds[item]
 
@@ -231,12 +223,11 @@ class Scale(GenericValueTransformer):
 
     def __init__(
         self,
-        items: Union[Iterable[str], str] = None,
-        attr_equals: Dict[str, Union[str, List]] = None,
         method: Literal["minmax"] = "minmax",
+        **kwargs
     ):
-        self.items = items
-        self.attr_equals = attr_equals
+        
+        self._load_items_and_attr_equals(kwargs)
         self.method = method
 
     def transform(self, x: Union[pd.DataFrame, Timeseries], **params):

@@ -57,7 +57,25 @@ class LabelTransformer(ABC, FeatureTransformer):
 
 
 class LimitedValueTransformer(ValueTransformer):
-    def _load_items(self, x: Timeseries) -> List:
+
+    def _load_items_and_attr_equals(self, args):
+        items_in_args = "items" in args.keys()
+        attr_equals_in_args = "attr_equals" in args.keys()
+
+        assert (
+            items_in_args != attr_equals_in_args
+        ), "Either items or attr_equals need to be passed, but not both."
+
+        if items_in_args:
+            self.items = args["items"]
+            self.attr_equals = None
+            assert self.items is not None, "items cannot be None"
+        else:
+            self.items = None
+            self.attr_equals = args["attr_equals"]
+            assert self.attr_equals is not None, "attr_equals cannot be None"
+
+    def _get_items_to_transform(self, x: Timeseries) -> List:
 
         items_is_none = self.items is None
         # TODO: Improve. This if statement shouldn´t be necessary
@@ -84,6 +102,26 @@ class LimitedValueTransformer(ValueTransformer):
 
 
 class GenericValueTransformer(ValueTransformer):
+
+    def _load_items_and_attr_equals(self, args):
+        items_in_args = "items" in args.keys()
+        attr_equals_in_args = "attr_equals" in args.keys()
+
+        assert not (
+            items_in_args and attr_equals_in_args
+        ), "Define none or only one of {items, attr_equals}. Not both."
+
+        if items_in_args:
+            self.items = args["items"]
+            self.attr_equals = None
+            assert self.items is not None, "items cannot be None"
+        elif attr_equals_in_args:
+            self.items = None
+            self.attr_equals = args["attr_equals"]
+            assert self.attr_equals is not None, "attr_equals cannot be None"
+        else:
+            self.items = self.attr_equals = None
+
     def _load_items(self, x: Timeseries) -> List:
 
         items_is_not_none = self.items is not None

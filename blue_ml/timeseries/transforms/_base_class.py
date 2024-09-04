@@ -1,17 +1,15 @@
-import pandas as pd
-
-from typing import Union, Dict, List, Iterable, Any
 from abc import ABC, abstractmethod
+from typing import Any, Dict, Iterable, List, Union
 
-
-from blue_ml.timeseries import Timeseries
-from blue_ml.timeseries.utils import select_items_from_attrs
-
+import pandas as pd
 from sklearn.base import (
     BaseEstimator,
     OneToOneFeatureMixin,
     TransformerMixin,
 )
+
+from ...timeseries import Timeseries, _TimeseriesView
+from ...timeseries.utils import select_items_from_attrs
 
 
 class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
@@ -33,13 +31,14 @@ class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerM
         pass
 
     def _check_features_format_(self, x: Union[pd.DataFrame, Timeseries]):
-
         if isinstance(x, pd.DataFrame):
             self.feature_names_in_ = x.columns
-        elif isinstance(x, Timeseries):
+        elif isinstance(x, Timeseries) | isinstance(x, _TimeseriesView):
             self.feature_names_in_ = x.names
         else:
-            raise ValueError("Invalid data format: only pd.Dataframe is accepted")
+            raise ValueError(
+                "Invalid data format: only pd.Dataframe or blue_ml.Timeseries is accepted"
+            )
 
         self.feature_names_out_ = self.feature_names_in_
 
@@ -50,7 +49,6 @@ class _SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
 
 
 class GenericFeatureTransformer(_FeatureTransformer):
-
     def _load_items_and_attr_equals(self, args):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
@@ -71,7 +69,6 @@ class GenericFeatureTransformer(_FeatureTransformer):
             self.items = self.attr_equals = None
 
     def _get_items_to_transform(self, x: Timeseries) -> List:
-
         items_is_not_none = self.items is not None
         # TODO: Improve. This if statement shouldn´t be necessary
         # but there is something that happens during the pipeline
@@ -100,7 +97,6 @@ class GenericFeatureTransformer(_FeatureTransformer):
 
 
 class LimitedFeatureTransformer(_FeatureTransformer):
-
     def _load_items_and_attr_equals(self, args):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
@@ -119,7 +115,6 @@ class LimitedFeatureTransformer(_FeatureTransformer):
             assert self.attr_equals is not None, "attr_equals cannot be None"
 
     def _get_items_to_transform(self, x: Timeseries) -> List:
-
         items_is_none = self.items is None
         # TODO: Improve. This if statement shouldn´t be necessary
         # but there is something that happens during the pipeline

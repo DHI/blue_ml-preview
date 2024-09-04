@@ -10,14 +10,13 @@ from pandas import Timedelta
 
 from blue_ml.timeseries import Timeseries
 from blue_ml.timeseries.transforms._base_class import (
-    GenericValueTransformer,
-    LimitedValueTransformer,
-    LabelTransformer,
-    SampleTransformer,
+    GenericFeatureTransformer,
+    LimitedFeatureTransformer,
+    _SampleTransformer,
 )
 
 
-class AppliedFunction(GenericValueTransformer):
+class AppliedFunction(GenericFeatureTransformer):
     """Apply a function to each data variable in this dataset
 
     Parameters
@@ -42,13 +41,36 @@ class AppliedFunction(GenericValueTransformer):
     def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
         x_out = x.copy()
 
-        items = self._load_items(x)
+        items = self._get_items_to_transform(x)
         for item in items:
             x_out._ds[item].values = self.func(x_out._ds[item].values)
         return x_out
 
 
-class FFTHarmonics(LimitedValueTransformer):
+class FFTHarmonics(LimitedFeatureTransformer):
+    # TODO: This class does not work yet
+    """Extract peak oscilating signals from signal
+
+    Parameters
+    ----------
+    item : str
+        Item from which to extract the harmonics
+    period : int, optional
+        Sample spacing of time series in seconds (inverse of the sampling rate), by default 3600
+    peak_prominence : float, optional
+        Required prominence of peaks, by default 0.01
+        `scipy.signal.find_peaks` kwarg
+    peak_distance : int, optional
+        Required minimal horizontal distance (>= 1) in samples between neighbouring peaks, by default 200
+        `scipy.signal.find_peaks` kwarg
+
+    See also
+    --------
+    :class:`scipy.signal.find_peaks`
+
+    :class:`scipy.fft`
+    """
+
     def __init__(
         self,
         item: str,
@@ -56,27 +78,6 @@ class FFTHarmonics(LimitedValueTransformer):
         peak_prominence: float = 0.01,
         peak_distance: int = 200,
     ):
-        """Extract peak oscilating signals from signal
-
-        Parameters
-        ----------
-        item : str
-            Item from which to extract the harmonics
-        period : int, optional
-            Sample spacing of time series in seconds (inverse of the sampling rate), by default 3600
-        peak_prominence : float, optional
-            Required prominence of peaks, by default 0.01
-            `scipy.signal.find_peaks` kwarg
-        peak_distance : int, optional
-            Required minimal horizontal distance (>= 1) in samples between neighbouring peaks, by default 200
-            `scipy.signal.find_peaks` kwarg
-
-        See also
-        --------
-        :class:`scipy.signal.find_peaks`
-
-        :class:`scipy.fft`
-        """
         super().__init__()
         self.item = item
         self.period = period
@@ -144,7 +145,7 @@ class FFTHarmonics(LimitedValueTransformer):
         return x_out
 
 
-class DecomposeDirections(LimitedValueTransformer):
+class DecomposeDirections(LimitedFeatureTransformer):
     """Transformer to convert a direction to vector components (x and y vectors)
 
     Parameters
@@ -208,7 +209,7 @@ class DecomposeDirections(LimitedValueTransformer):
         return x_out
 
 
-class Scale(GenericValueTransformer):
+class Scale(GenericFeatureTransformer):
     """Transformer to scale data
 
     Parameters
@@ -221,12 +222,8 @@ class Scale(GenericValueTransformer):
     :class:`sklearn.preprocessing.MinMaxScaler`
     """
 
-    def __init__(
-        self,
-        method: Literal["minmax"] = "minmax",
-        **kwargs
-    ):
-        
+    def __init__(self, method: Literal["minmax"] = "minmax", **kwargs):
+
         self._load_items_and_attr_equals(kwargs)
         self.method = method
 
@@ -246,7 +243,7 @@ class Scale(GenericValueTransformer):
         return x_out
 
 
-class Rename(LabelTransformer):
+class Rename(GenericFeatureTransformer):
     """Transformer to rename items in the data
 
     Parameters
@@ -255,7 +252,8 @@ class Rename(LabelTransformer):
         Mapping of input:output names
     """
 
-    def __init__(self, rename_dict: Dict[str, str]):
+    def __init__(self, rename_dict: Dict[str, str], **kwargs):
+        self._load_items_and_attr_equals(kwargs)
         self.rename_dict = rename_dict
 
     def transform(self, x, **params):
@@ -264,7 +262,8 @@ class Rename(LabelTransformer):
         return x_out
 
 
-class AssertNames(LabelTransformer):
+class AssertNames(LimitedFeatureTransformer):
+    # TODO: This class does not work yet
     """Component to assert that the input and output names are the same
 
     Parameters
@@ -273,15 +272,11 @@ class AssertNames(LabelTransformer):
         List of input and output names
     """
 
-    def transform(self, x, **params):
-        for item_in, item_out in zip(self.items, x.names):
-            if item_in != item_out:
-                raise ValueError("Item assertion fail")
-
-        return x
+    def __init__(self, **kwargs):
+        self._load_items_and_attr_equals(**kwargs)
 
 
-class Resample(SampleTransformer):
+class Resample(_SampleTransformer):
     """Transformer to resample the time axis of the data
 
     Parameters

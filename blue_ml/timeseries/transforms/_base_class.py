@@ -14,8 +14,8 @@ from sklearn.base import (
 )
 
 
-class FeatureTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
-    """Generic transformer class to be used in the pipeline"""
+class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
+    """Transformer class to be used in the pipeline"""
 
     def __init__(
         self,
@@ -24,6 +24,13 @@ class FeatureTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
     ):
         self.items = items
         self.attr_equals = attr_equals
+
+    def fit(self, x: Any = None, y: Any = None):
+        return self
+
+    @abstractmethod
+    def transform(self, x, **params):
+        pass
 
     def _check_features_format_(self, x: Union[pd.DataFrame, Timeseries]):
 
@@ -37,26 +44,62 @@ class FeatureTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
         self.feature_names_out_ = self.feature_names_in_
 
 
-class SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
+class _SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
     def fit(self, x: Any = None, y: Any = None):
         return self
 
 
-class ValueTransformer(ABC, FeatureTransformer):
-    def fit(self, x: Any = None, y: Any = None):
-        return self
+class GenericFeatureTransformer(_FeatureTransformer):
 
-    @abstractmethod
-    def transform(self, x, **params):
-        pass
+    def _load_items_and_attr_equals(self, args):
+        items_in_args = "items" in args.keys()
+        attr_equals_in_args = "attr_equals" in args.keys()
+
+        assert not (
+            items_in_args and attr_equals_in_args
+        ), "Define none or only one of {items, attr_equals}. Not both."
+
+        if items_in_args:
+            self.items = args["items"]
+            self.attr_equals = None
+            assert self.items is not None, "items cannot be None"
+        elif attr_equals_in_args:
+            self.items = None
+            self.attr_equals = args["attr_equals"]
+            assert self.attr_equals is not None, "attr_equals cannot be None"
+        else:
+            self.items = self.attr_equals = None
+
+    def _get_items_to_transform(self, x: Timeseries) -> List:
+
+        items_is_not_none = self.items is not None
+        # TODO: Improve. This if statement shouldn´t be necessary
+        # but there is something that happens during the pipeline
+        # where items turns into an empy list
+        if items_is_not_none and isinstance(self.items, list):
+            items_is_not_none = len(self.items) > 0
+        attr_equals_is_not_none = self.attr_equals is not None
+        assert not (
+            items_is_not_none and attr_equals_is_not_none
+        ), "Define none or only one of {items, attr_equals}. Not both."
+
+        if items_is_not_none or attr_equals_is_not_none:
+            if attr_equals_is_not_none:
+                items = select_items_from_attrs(x, self.attr_equals)
+            else:
+                if isinstance(self.items, str):
+                    items = [self.items]
+                else:
+                    assert isinstance(
+                        self.items, list
+                    ), "items must be a string or a list of strings"
+        else:
+            items = x.names
+
+        return list(items)
 
 
-class LabelTransformer(ABC, FeatureTransformer):
-    def fit(self, x, y, **params):
-        return self
-
-
-class LimitedValueTransformer(ValueTransformer):
+class LimitedFeatureTransformer(_FeatureTransformer):
 
     def _load_items_and_attr_equals(self, args):
         items_in_args = "items" in args.keys()
@@ -97,55 +140,5 @@ class LimitedValueTransformer(ValueTransformer):
                 assert isinstance(
                     self.items, list
                 ), "items must be a string or a list of strings"
-
-        return list(items)
-
-
-class GenericValueTransformer(ValueTransformer):
-
-    def _load_items_and_attr_equals(self, args):
-        items_in_args = "items" in args.keys()
-        attr_equals_in_args = "attr_equals" in args.keys()
-
-        assert not (
-            items_in_args and attr_equals_in_args
-        ), "Define none or only one of {items, attr_equals}. Not both."
-
-        if items_in_args:
-            self.items = args["items"]
-            self.attr_equals = None
-            assert self.items is not None, "items cannot be None"
-        elif attr_equals_in_args:
-            self.items = None
-            self.attr_equals = args["attr_equals"]
-            assert self.attr_equals is not None, "attr_equals cannot be None"
-        else:
-            self.items = self.attr_equals = None
-
-    def _load_items(self, x: Timeseries) -> List:
-
-        items_is_not_none = self.items is not None
-        # TODO: Improve. This if statement shouldn´t be necessary
-        # but there is something that happens during the pipeline
-        # where items turns into an empy list
-        if items_is_not_none and isinstance(self.items, list):
-            items_is_not_none = len(self.items) > 0
-        attr_equals_is_not_none = self.attr_equals is not None
-        assert not (
-            items_is_not_none and attr_equals_is_not_none
-        ), "Define none or only one of {items, attr_equals}. Not both."
-
-        if items_is_not_none or attr_equals_is_not_none:
-            if attr_equals_is_not_none:
-                items = select_items_from_attrs(x, self.attr_equals)
-            else:
-                if isinstance(self.items, str):
-                    items = [self.items]
-                else:
-                    assert isinstance(
-                        self.items, list
-                    ), "items must be a string or a list of strings"
-        else:
-            items = x.labels
 
         return list(items)

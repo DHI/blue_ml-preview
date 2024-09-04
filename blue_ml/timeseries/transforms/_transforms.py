@@ -1,4 +1,4 @@
-from typing import Callable, Dict, Literal, Union
+from typing import Callable, Dict, Literal, Union, Tuple
 
 import numpy as np
 import xarray as xr

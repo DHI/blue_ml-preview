@@ -1,7 +1,8 @@
 from typing import Callable, Dict, Literal, Union
 
 import numpy as np
-import pandas as pd
+import xarray as xr
+
 from pandas import Timedelta
 from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
@@ -37,7 +38,7 @@ class AppliedFunction(GenericFeatureTransformer):
         self._load_items_and_attr_equals(kwargs)
         self.func = func
 
-    def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
+    def transform(self, x: Timeseries, **params):
         x_out = x.copy()
 
         items = self._get_items_to_transform(x)
@@ -71,86 +72,68 @@ class FFTHarmonics(LimitedFeatureTransformer):
 
     def __init__(
         self,
-        item: str,
         period: float = 3600,
         peak_prominence: float = 0.01,
         peak_distance: int = 200,
+        **kwargs,
     ):
-        super().__init__()
-        self.item = item
-        self.period = period
+
+        self._load_items_and_attr_equals(kwargs)
+        self.period = period  # in seconds
         self.peak_distance = peak_distance
         self.peak_prominence = peak_prominence
 
-    def fit(self, x, y=None, **params):
-        self._check_features_format_(x)
-        self.x = x
+    def transform(self, x: Timeseries, **params):
 
-        if isinstance(x, pd.DataFrame):
-            self.feature_names_in_ = x.columns
+        def get_frequency_arrays(signal: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
 
-        x_out = x
-        if isinstance(self.item, int):
-            self.item = list(self._ds.data_vars).index(self.item)
-        if isinstance(self.item, str):
-            current_speed = x_out._ds[self.item].values.flatten()
-        else:
-            raise ValueError("Item must be a string or an integer")
+            n = len(signal)
 
-        n = len(current_speed)
-        period = self.period  # in seconds
+            yf = fft(signal)[0 : n // 2]
+            xf = fftfreq(n, self.period)[: n // 2]
 
-        yf = fft(current_speed)[0 : n // 2]
-        xf = fftfreq(n, period)[: n // 2]
-        yf_n = 2.0 / n * np.abs(yf)
-
-        # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
-        # we might need a better version to ensure that we capture the peaks
-        peak_indexes, peak_details = find_peaks(
-            yf_n, prominence=self.peak_prominence, distance=self.peak_distance
-        )
-        self.peak_indexes = peak_indexes
-        self.xf = xf
-        self.yf = yf
-
-        return self
-
-    def transform(self, x: Union[pd.Series, pd.DataFrame], **params):
-        if isinstance(x, pd.Series):
-            x = x.to_frame()
+            return xf, yf
 
         x_out = x.copy()
+        t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
-        # Load data from fit
-        peak_indexes = self.peak_indexes
-        period = self.period  # in seconds
-        xf = self.xf
-        yf = self.yf
-        cs = str(self.item)
+        items = self._get_items_to_transform(x_out)
+        assert all(
+            [isinstance(item, str) for item in items]
+        ), "For this transformer, items should be strings"
 
-        if x_out.is_target(self.item):
-            x_out._add_func = x_out.add_target
-        elif x_out.is_feature(self.item):
-            x_out._add_func = x_out.add_feature
-        else:
-            raise ValueError("Item must be a feature or a target")
+        for item in items:
+            signal = x_out._ds[item].values
+            xf, yf = get_frequency_arrays(signal)
+            yf_n = 2.0 / len(signal) * np.abs(yf)
 
-        t = np.arange(0, x_out.shape[0], 1)  # hours
-        for i in peak_indexes:
-            freq_i = xf[i]
-            amp_i = np.abs(yf[i])
-            t_i = (1 / freq_i) / period  # period in hours
-            # Rounding to int causes duplicate name errors where frequencies are close
-            x_out._add_func(
-                amp_i * np.sin((freq_i * period) * 2 * np.pi * t),
-                names=[f"{cs}_sin{t_i:.3f}"],
-                time=x_out.time,
+            # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
+            # we might need a better version to ensure that we capture the peaks
+            peak_indexes, peak_details = find_peaks(
+                yf_n, prominence=self.peak_prominence, distance=self.peak_distance
             )
-            x_out._add_func(
-                amp_i * np.cos((freq_i * period) * 2 * np.pi * t),
-                names=[f"{cs}_cos{t_i:.3f}"],
-                time=x_out.time,
-            )
+            for i in peak_indexes:
+                freq_i = xf[i]
+                amp_i = np.abs(yf[i])
+                t_i = (1 / freq_i) / self.period  # period in hours
+                new_names = [f"{item}_s{int(t_i)}", f"{item}_c{int(t_i)}"]
+                new_values = amp_i * np.array(
+                    [
+                        np.sin((freq_i * self.period) * 2 * np.pi * t),
+                        np.cos((freq_i * self.period) * 2 * np.pi * t),
+                    ]
+                )
+                for name, val in zip(new_names, new_values):
+                    new_data = xr.DataArray(
+                        data=val,
+                        dims=["time"],
+                        coords=dict(time=x_out.time),
+                        name=name,
+                    )
+                    x_out.add_feature(
+                        data=new_data,
+                        rename=[name],
+                    )
 
         return x_out
 
@@ -186,7 +169,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
 
-    def transform(self, x, **params):
+    def transform(self, x: Timeseries, **params):
         x_out = x.copy()
 
         items = self._get_items_to_transform(x)
@@ -226,7 +209,8 @@ class Scale(GenericFeatureTransformer):
         self._load_items_and_attr_equals(kwargs)
         self.method = method
 
-    def transform(self, x: Union[pd.DataFrame, Timeseries], **params):
+    def transform(self, x: Timeseries, **params):
+
         def scale_value(x: float, x_min: float, x_max: float) -> float:
             return (x - x_min) / (x_max - x_min)
 
@@ -254,7 +238,7 @@ class Rename(GenericFeatureTransformer):
         self._load_items_and_attr_equals(kwargs)
         self.rename_dict = rename_dict
 
-    def transform(self, x, **params):
+    def transform(self, x: Timeseries, **params):
         x_out = x.rename(self.rename_dict)
 
         return x_out

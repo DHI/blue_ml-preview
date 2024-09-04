@@ -49,7 +49,8 @@ class _SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
 
 
 class GenericFeatureTransformer(_FeatureTransformer):
-    def _load_items_and_attr_equals(self, args):
+
+    def _load_items_and_attr_equals(self, args: Dict):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
 
@@ -97,7 +98,8 @@ class GenericFeatureTransformer(_FeatureTransformer):
 
 
 class LimitedFeatureTransformer(_FeatureTransformer):
-    def _load_items_and_attr_equals(self, args):
+
+    def _load_items_and_attr_equals(self, args: Dict):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
 

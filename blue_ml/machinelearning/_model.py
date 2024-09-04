@@ -40,7 +40,9 @@ class ModelSetup:
 
         # Window function
         if window is None:
-            self.window = WindowGenerator(timesteps_input=timesteps_input, timesteps_output=1, shift=0)
+            self.window = WindowGenerator(
+                timesteps_input=timesteps_input, timesteps_output=1, shift=0
+            )
         else:
             self.window = window
 
@@ -75,7 +77,17 @@ class ModelSetup:
         str_metrics = listed("METRICS", as_list(self.metrics))
         str_callbacks = listed("CALLBACKS", as_list(self.callbacks))
 
-        str_concat = "\n".join([str_head, str_built, str_layers, str_loss, str_opt, str_metrics, str_callbacks])
+        str_concat = "\n".join(
+            [
+                str_head,
+                str_built,
+                str_layers,
+                str_loss,
+                str_opt,
+                str_metrics,
+                str_callbacks,
+            ]
+        )
 
         return str_concat
 
@@ -90,7 +102,9 @@ class ModelSetup:
     @loss.setter
     def loss(self, loss):
         self._loss = loss
-        self.model.compile(loss=loss, optimizer=self.model.optimizer, metrics=self.model.metrics)
+        self.model.compile(
+            loss=loss, optimizer=self.model.optimizer, metrics=self.model.metrics
+        )
 
     @property
     def optimizer(self):
@@ -99,7 +113,9 @@ class ModelSetup:
     @optimizer.setter
     def optimizer(self, optimizer):
         self._optimizer = optimizer
-        self.model.compile(loss=self.model.loss, optimizer=optimizer, metrics=self.model.metrics)
+        self.model.compile(
+            loss=self.model.loss, optimizer=optimizer, metrics=self.model.metrics
+        )
 
     @property
     def metrics(self):
@@ -108,10 +124,16 @@ class ModelSetup:
     @metrics.setter
     def metrics(self, metrics):
         self._metrics = metrics
-        self.model.compile(loss=self.model.loss, optimizer=self.model.optimizer, metrics=metrics)
+        self.model.compile(
+            loss=self.model.loss, optimizer=self.model.optimizer, metrics=metrics
+        )
 
     def compile(self):
-        self.model.compile(loss=self.model.loss, optimizer=self.model.optimizer, metrics=self.model.metrics)
+        self.model.compile(
+            loss=self.model.loss,
+            optimizer=self.model.optimizer,
+            metrics=self.model.metrics,
+        )
 
     def summary(self):
         if self.model.built:
@@ -153,7 +175,9 @@ class ModelSetup:
             # TODO: Add support for other data types
             raise NotImplementedError("Only Timeseries objects are supported")
 
-        tf_train = self.window(nd_train_features, nd_train_labels, batch_size=batch_size)
+        tf_train = self.window(
+            nd_train_features, nd_train_labels, batch_size=batch_size
+        )
         tf_validate = None
         if ts_validate is not None:
             self.ts_validate = ts_validate
@@ -199,14 +223,18 @@ class ModelSetup:
             ## Column names
             column_labels = list(self.label_names)
             ## Time ax window adjustment
-            time_ax = time_ax[self.window.total_window_size - 1 :]  # TODO: This may not work if there is a shift
+            time_ax = time_ax[
+                self.window.total_window_size - 1 :
+            ]  # TODO: This may not work if there is a shift
             ## Df
             nd_pred = pd.DataFrame(nd_pred, index=time_ax, columns=column_labels)
 
         return nd_pred
 
     def plot_history(self):
-        hist = pd.DataFrame(self.history.history, index=pd.Index(self.history.epoch, name="epoch"))
+        hist = pd.DataFrame(
+            self.history.history, index=pd.Index(self.history.epoch, name="epoch")
+        )
 
         plt.figure()
         plt.plot(hist.index, hist["loss"], label="Train")
@@ -224,7 +252,9 @@ class ModelSetup:
     def evaluate(self, ts_test=None):
         dict_score = {}
         dict_score["Validation"] = self.model.evaluate(
-            self.window(self.ts_validate.features.values, self.ts_validate.labels.values),
+            self.window(
+                self.ts_validate.features.values, self.ts_validate.labels.values
+            ),
             verbose=0,
             return_dict=True,
         )
@@ -474,7 +504,11 @@ class ModelPresets:
     @staticmethod
     def _set_callbacks(callbacks="auto"):
         if isinstance(callbacks, str) and callbacks == "auto":
-            return _as_list(tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=2, mode="min"))
+            return _as_list(
+                tf.keras.callbacks.EarlyStopping(
+                    monitor="val_loss", patience=2, mode="min"
+                )
+            )
         else:
             return _as_list(callbacks)
 
@@ -518,7 +552,9 @@ class ModelPresets:
         return model
 
     @staticmethod
-    def lstm(timesteps_input, loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):
+    def lstm(
+        timesteps_input, loss="auto", optimizer="auto", metrics="auto", callbacks="auto"
+    ):
         seq_model = tf.keras.Sequential(
             [
                 tf.keras.layers.LSTM(64, return_sequences=True),
@@ -529,7 +565,9 @@ class ModelPresets:
         )
 
         # The window
-        w = WindowGenerator(timesteps_input=timesteps_input, timesteps_output=1, shift=0)
+        w = WindowGenerator(
+            timesteps_input=timesteps_input, timesteps_output=1, shift=0
+        )
 
         # Model dictionary
         model = dict(model=seq_model, window=w)
@@ -540,10 +578,14 @@ class ModelPresets:
         return model
 
     @staticmethod
-    def conv(timesteps_input, loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):
+    def conv(
+        timesteps_input, loss="auto", optimizer="auto", metrics="auto", callbacks="auto"
+    ):
         seq_model = tf.keras.Sequential(
             [
-                tf.keras.layers.Conv1D(filters=32, kernel_size=(timesteps_input,), activation="relu"),
+                tf.keras.layers.Conv1D(
+                    filters=32, kernel_size=(timesteps_input,), activation="relu"
+                ),
                 tf.keras.layers.Dense(units=32, activation="relu"),
                 tf.keras.layers.Dense(units=1),
             ],
@@ -551,7 +593,9 @@ class ModelPresets:
         )
 
         # The window
-        w = WindowGenerator(timesteps_input=timesteps_input, timesteps_output=1, shift=0)
+        w = WindowGenerator(
+            timesteps_input=timesteps_input, timesteps_output=1, shift=0
+        )
 
         # Model dictionary
         model = dict(model=seq_model, window=w)
@@ -562,7 +606,9 @@ class ModelPresets:
         return model
 
     @staticmethod
-    def multistepdense(timesteps_input, loss="auto", optimizer="auto", metrics="auto", callbacks="auto"):
+    def multistepdense(
+        timesteps_input, loss="auto", optimizer="auto", metrics="auto", callbacks="auto"
+    ):
         # The model
         seq_model = tf.keras.Sequential(
             [
@@ -579,7 +625,9 @@ class ModelPresets:
         )
 
         # The window
-        w = WindowGenerator(timesteps_input=timesteps_input, timesteps_output=1, shift=0)
+        w = WindowGenerator(
+            timesteps_input=timesteps_input, timesteps_output=1, shift=0
+        )
 
         # Model dictionary
         model = dict(model=seq_model, window=w)
@@ -601,7 +649,9 @@ class ModelPresets:
         metrics = tf.keras.metrics.MeanAbsoluteError()
 
         # Early stopping
-        early_stopping = tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=2, mode="min")
+        early_stopping = tf.keras.callbacks.EarlyStopping(
+            monitor="val_loss", patience=2, mode="min"
+        )
 
         callbacks = [early_stopping]
 

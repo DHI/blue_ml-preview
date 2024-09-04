@@ -133,7 +133,9 @@ def repr_time(ts):
         time = textlist_box([time0])
     else:
         time0 = rf'<font color="black"> {ts.time[0]} - {ts.time[-1]} (joint)</font>'
-        time1 = rf'<font color="grey"> {ts._time_all[0]} - {ts._time_all[-1]} (all) </font>'
+        time1 = (
+            rf'<font color="grey"> {ts._time_all[0]} - {ts._time_all[-1]} (all) </font>'
+        )
         time = textlist_box([time0, time1])
     time_html = create_boxed_item("Time", time, n=len(ts._time_all))
     return time_html
@@ -142,7 +144,9 @@ def repr_time(ts):
 def repr_features(ts):
     if len(ts._data_vars_features) > 0:
         features_html = create_boxed_item(
-            "Features", dict_to_collapsble_list(ts._data_vars_features), n=len(ts._data_vars_features)
+            "Features",
+            dict_to_collapsble_list(ts._data_vars_features),
+            n=len(ts._data_vars_features),
         )
         return features_html
     else:
@@ -152,7 +156,9 @@ def repr_features(ts):
 def repr_labels(ts):
     if len(ts._data_vars_labels) > 0:
         labels_html = create_boxed_item(
-            "Labels", dict_to_collapsble_list(ts._data_vars_labels), n=len(ts._data_vars_labels)
+            "Labels",
+            dict_to_collapsble_list(ts._data_vars_labels),
+            n=len(ts._data_vars_labels),
         )
         return labels_html
     else:

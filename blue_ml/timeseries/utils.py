@@ -2,9 +2,8 @@ from typing import Dict, Union, List
 
 from blue_ml.timeseries import Timeseries
 
-def select_items_from_attrs(
-    x: Timeseries, attr_equals: Dict[str, Union[str, List]]
-):
+
+def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
     """For a given Timeseries object, select the items that have the specified attributes
 
     Parameters

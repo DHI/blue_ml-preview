@@ -13,7 +13,9 @@ class QuantityType(enum.Enum):
     @staticmethod
     def _validate(qty):
         if not isinstance(qty, QuantityType):
-            raise ValueError(f"Quantity type must be a QuantityType enum, not {type(qty)}")
+            raise ValueError(
+                f"Quantity type must be a QuantityType enum, not {type(qty)}"
+            )
 
         return True
 
@@ -39,7 +41,9 @@ class ItemType(enum.Enum):
     @classmethod
     def parse_from_string(cls, str, break_if_not_found=False):
         # Check if the string is a valid item type
-        key_match = [k for k in ItemType._member_map_.keys() if str.lower() == k.lower()]
+        key_match = [
+            k for k in ItemType._member_map_.keys() if str.lower() == k.lower()
+        ]
         if len(key_match) > 0:
             return cls[key_match[0]]
 

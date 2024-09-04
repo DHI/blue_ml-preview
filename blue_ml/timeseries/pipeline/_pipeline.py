@@ -1,5 +1,5 @@
 from sklearn.pipeline import Pipeline
-from .._timeseries import Timeseries
+from .._timeseries import Timeseries, _TimeseriesView
 import pandas as pd
 from sklearn.utils._set_output import ADAPTERS_MANAGER, get_columns
 
@@ -39,20 +39,29 @@ class BlueAdapter:
         columns = get_columns(columns)
 
         if not inplace or not isinstance(X_output, Timeseries):
+            if isinstance(X_output, _TimeseriesView):
+                return Timeseries(X_output)
+
             if isinstance(X_output, Timeseries):
                 index = X_output.time
                 columns_ = X_output.names
                 attrs_ = X_output._attrs
+                feature_names = X_output._feature_names
+                target_names = X_output._target_names
 
             elif isinstance(X_original, Timeseries):
                 index = X_original.time
                 columns_ = X_original.names
                 attrs_ = X_original._attrs
+                feature_names = X_original._feature_names
+                target_names = X_original._target_names
 
             else:
                 index = None
                 columns_ = None
                 attrs_ = None
+                feature_names = None
+                target_names = None
 
             if isinstance(X_output, Timeseries):
                 index = X_output.time
@@ -65,7 +74,12 @@ class BlueAdapter:
             # instead of renaming.
 
             X_output = Timeseries._init_from_values(
-                X_output, index=index, columns=columns_, attrs=attrs_
+                X_output,
+                index=index,
+                columns=columns_,
+                attrs=attrs_,
+                feature_names=feature_names,
+                target_names=target_names,
             )
 
         if columns is not None:
@@ -88,7 +102,7 @@ class BlueAdapter:
         is_supported_container : bool
             True if X is a supported container.
         """
-        return isinstance(X, pd.DataFrame)
+        return isinstance(X, Timeseries)
 
     def rename_columns(self, X, columns):
         """Rename columns in `X`.
@@ -107,7 +121,7 @@ class BlueAdapter:
             Container with new names.
         """
 
-        #X._names = columns
+        # X._names = columns
         return X
 
     def hstack(self, Xs):

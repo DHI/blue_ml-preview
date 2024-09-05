@@ -31,6 +31,8 @@ def extract_parentheses(text):
 def is_global(fn: str) -> bool:
     return "global" in fn.lower()
 
+def make_item_name(variable: str, source: str) -> str:
+    return f"{variable} - {source}"
 
 def compile_dfs0_dataset(
     datapath: os.PathLike,
@@ -42,7 +44,7 @@ def compile_dfs0_dataset(
     
     def generate_renamer_dict(md: MoodData) -> Dict:
         original_names = md.data.names
-        names_with_alias = [f"{name} - {md.alias}" for name in original_names]
+        names_with_alias = [make_item_name(name, md.alias) for name in original_names]
         return {
             key: value for key, value in zip(original_names, names_with_alias)
         }
@@ -81,9 +83,9 @@ def compile_dfs0_dataset(
     ref_md.data = (
         ref_md.data[target_variable]
         ._to_dataset()
-        .rename({target_variable: f"{target_variable} - {ref_md.alias}"})
+        .rename({target_variable: make_item_name(target_variable, ref_md.alias)})
     )
-    
+
     renamer_dict = generate_renamer_dict(global_mds[0])
     ts0 = Timeseries(features=global_mds[0].data.rename(renamer_dict), targets=ref_md.data)
     for md in global_mds[1:]:

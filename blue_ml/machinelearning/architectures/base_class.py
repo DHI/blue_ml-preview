@@ -19,10 +19,10 @@ class BlueMLModel(ABC):
         series: Timeseries,
     ):
 
-        # TODO: assert train and covariates have same index
-
-        y_ = series.targets.values
         X_ = series.features.values
+        y_ = series.targets.values
+        if y_.shape[1] == 1:
+            y_ = y_.ravel()
 
         self.model.fit(X=X_, y=y_)
 

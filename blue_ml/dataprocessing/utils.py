@@ -7,14 +7,12 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-from typing import List, Literal, Optional, Union, Callable, Dict
+from typing import List, Literal, Optional, Union
 
 from darts import TimeSeries as DartsTimeSeries
 from sklearn.decomposition import PCA
 
-from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
-from blue_ml.timeseries import Timeseries
 
 
 def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):
@@ -26,91 +24,6 @@ def extract_parentheses(text):
     pattern = r"\((.*?)\)"
     # Use regex to find all text within parentheses
     return re.findall(pattern, text)
-
-
-def is_global(fn: str) -> bool:
-    return "global" in fn.lower()
-
-
-def make_item_name(variable: str, source: str) -> str:
-    return f"{variable} - {source}"
-
-
-def get_values(
-    array_like: Union[np.array, Timeseries, pd.Series, pd.DataFrame, DartsTimeSeries]
-):
-    if isinstance(array_like, pd.Series):
-        return array_like.values
-    elif isinstance(array_like, pd.DataFrame):
-        return array_like.values
-    elif isinstance(array_like, DartsTimeSeries):
-        return array_like.values()
-    elif isinstance(array_like, Timeseries):
-        return array_like._ds.values
-    else:
-        return array_like
-
-
-def compile_dfs0_dataset(
-    datapath: os.PathLike,
-    reference_model: str,
-    target_variable: str,
-    by: Literal["alias", "filename"] = "alias",
-    make_alias: Optional[Callable] = None,
-) -> Timeseries:
-
-    def generate_renamer_dict(md: MoodData) -> Dict:
-        original_names = md.data.names
-        names_with_alias = [make_item_name(name, md.alias) for name in original_names]
-        return {key: value for key, value in zip(original_names, names_with_alias)}
-
-    # TODO: expand for multiple target variables
-    if make_alias is None:
-
-        def make_alias(x):
-            return x
-
-    filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
-
-    mood_datasets = []
-    for filename in filenames:
-        alias = make_alias(filename)
-        is_local = not is_global(filename)
-        mdi = MoodData(
-            filename=filename, filedir=datapath, alias=alias, is_local=is_local
-        )
-        mdi.read()
-        mood_datasets.append(mdi)
-
-    # Find target
-    if by == "alias":
-        is_reference = [md.alias == reference_model for md in mood_datasets]
-    elif by == "filename":
-        is_reference = [md.filename == reference_model for md in mood_datasets]
-
-    assert sum(is_reference) == 1, "There can only be one reference"
-    idx_ref = np.where(is_reference)[0][0]
-    ref_md = mood_datasets[idx_ref]
-    global_mds = np.delete(mood_datasets, idx_ref)
-
-    # We select only the target variable.
-    # Also, we rename since Timeseries class will raise issues when variables have the same name
-    ref_md.data = (
-        ref_md.data[target_variable]
-        ._to_dataset()
-        .rename({target_variable: make_item_name(target_variable, ref_md.alias)})
-    )
-
-    renamer_dict = generate_renamer_dict(global_mds[0])
-    ts0 = Timeseries(
-        features=global_mds[0].data.rename(renamer_dict), targets=ref_md.data
-    )
-    for md in global_mds[1:]:
-        renamer_dict = generate_renamer_dict(md)
-        ts0.add_feature(md.data.rename(renamer_dict))
-
-    return ts0
-
 
 def select_variable_names(**kwargs) -> List[str]:
     """Select variables from ds based on predefined variable categories defined in variable_dictionary.

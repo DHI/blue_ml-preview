@@ -7,7 +7,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-from typing import List, Literal, Optional, Union, Callable
+from typing import List, Literal, Optional, Union, Callable, Dict
 
 from darts import TimeSeries as DartsTimeSeries
 from sklearn.decomposition import PCA
@@ -33,9 +33,21 @@ def is_global(fn: str) -> bool:
 
 
 def compile_dfs0_dataset(
-    datapath: os.PathLike, make_alias: Optional[Callable] = None
+    datapath: os.PathLike,
+    reference_model: str,
+    target_variable: str,
+    by: Literal["alias", "filename"] = "alias",
+    make_alias: Optional[Callable] = None,
 ) -> DartsTimeSeries:
+    
+    def generate_renamer_dict(md: MoodData) -> Dict:
+        original_names = md.data.names
+        names_with_alias = [f"{name} - {md.alias}" for name in original_names]
+        return {
+            key: value for key, value in zip(original_names, names_with_alias)
+        }
 
+    # TODO: expand for multiple target variables
     if make_alias is None:
 
         def make_alias(x):
@@ -54,31 +66,29 @@ def compile_dfs0_dataset(
         mood_datasets.append(mdi)
 
     # Find target
-    local_datasets = [md.is_local for md in mood_datasets]
-    assert sum(local_datasets) == 1, "There can only be one reference dataset"
-    idx_local = np.where(local_datasets)[0][0]
-    local_md = mood_datasets[idx_local]
-    old_target_names = local_md.data.names
-    new_target_names = [f"{name} - target" for name in old_target_names]
-    local_md = local_md.data.rename(
-        {key: value for key, value in zip(old_target_names, new_target_names)}
+    if by == "alias":
+        is_reference = [md.alias == reference_model for md in mood_datasets]
+    elif by == "filename":
+        is_reference = [md.filename == reference_model for md in mood_datasets]
+
+    assert sum(is_reference) == 1, "There can only be one reference"
+    idx_ref = np.where(is_reference)[0][0]
+    ref_md = mood_datasets[idx_ref]
+    global_mds = np.delete(mood_datasets, idx_ref)
+
+    # We select only the target variable.
+    # Also, we rename since Timeseries class will raise issues when variables have the same name
+    ref_md.data = (
+        ref_md.data[target_variable]
+        ._to_dataset()
+        .rename({target_variable: f"{target_variable} - {ref_md.alias}"})
     )
-
-    global_mds = np.delete(mood_datasets, idx_local)
-    first_md = global_mds[0]
-    ts0 = Timeseries(features=first_md.data, targets=local_md)
-
-    print(first_md.alias)
+    
+    renamer_dict = generate_renamer_dict(global_mds[0])
+    ts0 = Timeseries(features=global_mds[0].data.rename(renamer_dict), targets=ref_md.data)
     for md in global_mds[1:]:
-        print(md.alias)
-        try:
-            ts0.add_feature(md.data)
-        except ValueError:
-            old_names = md.data.names
-            new_names = [f"{name} - {md.alias}" for name in old_names]
-            ts0.add_feature(
-                md.data.rename({key: value for key, value in zip(old_names, new_names)})
-            )
+        renamer_dict = generate_renamer_dict(md)
+        ts0.add_feature(md.data.rename(renamer_dict))
 
     return ts0
 

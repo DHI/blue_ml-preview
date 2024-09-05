@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 
 from itertools import combinations
-from typing import List, Tuple, Union
+from typing import List, Tuple
 
 import statsmodels.api as sm
 
@@ -24,17 +24,6 @@ def get_lm_params(
     intercept, slope = res.params
 
     return intercept, slope
-
-
-def get_values(array_like: Union[np.array, pd.Series, pd.DataFrame, TimeSeries]):
-    if isinstance(array_like, pd.Series):
-        return array_like.values
-    elif isinstance(array_like, pd.DataFrame):
-        return array_like.values
-    elif isinstance(array_like, TimeSeries):
-        return array_like.values()
-    else:
-        return array_like
 
 
 def get_modelling_elements(

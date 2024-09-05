@@ -31,8 +31,25 @@ def extract_parentheses(text):
 def is_global(fn: str) -> bool:
     return "global" in fn.lower()
 
+
 def make_item_name(variable: str, source: str) -> str:
     return f"{variable} - {source}"
+
+
+def get_values(
+    array_like: Union[np.array, Timeseries, pd.Series, pd.DataFrame, DartsTimeSeries]
+):
+    if isinstance(array_like, pd.Series):
+        return array_like.values
+    elif isinstance(array_like, pd.DataFrame):
+        return array_like.values
+    elif isinstance(array_like, DartsTimeSeries):
+        return array_like.values()
+    elif isinstance(array_like, Timeseries):
+        return array_like._ds.values
+    else:
+        return array_like
+
 
 def compile_dfs0_dataset(
     datapath: os.PathLike,
@@ -41,13 +58,11 @@ def compile_dfs0_dataset(
     by: Literal["alias", "filename"] = "alias",
     make_alias: Optional[Callable] = None,
 ) -> DartsTimeSeries:
-    
+
     def generate_renamer_dict(md: MoodData) -> Dict:
         original_names = md.data.names
         names_with_alias = [make_item_name(name, md.alias) for name in original_names]
-        return {
-            key: value for key, value in zip(original_names, names_with_alias)
-        }
+        return {key: value for key, value in zip(original_names, names_with_alias)}
 
     # TODO: expand for multiple target variables
     if make_alias is None:
@@ -87,7 +102,9 @@ def compile_dfs0_dataset(
     )
 
     renamer_dict = generate_renamer_dict(global_mds[0])
-    ts0 = Timeseries(features=global_mds[0].data.rename(renamer_dict), targets=ref_md.data)
+    ts0 = Timeseries(
+        features=global_mds[0].data.rename(renamer_dict), targets=ref_md.data
+    )
     for md in global_mds[1:]:
         renamer_dict = generate_renamer_dict(md)
         ts0.add_feature(md.data.rename(renamer_dict))

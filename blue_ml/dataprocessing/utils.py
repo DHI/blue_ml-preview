@@ -57,7 +57,7 @@ def compile_dfs0_dataset(
     target_variable: str,
     by: Literal["alias", "filename"] = "alias",
     make_alias: Optional[Callable] = None,
-) -> DartsTimeSeries:
+) -> Timeseries:
 
     def generate_renamer_dict(md: MoodData) -> Dict:
         original_names = md.data.names

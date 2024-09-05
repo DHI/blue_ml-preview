@@ -9,11 +9,12 @@ import matplotlib.pyplot as plt
 
 from typing import List, Literal, Optional, Union, Callable
 
-from darts import TimeSeries
+from darts import TimeSeries as DartsTimeSeries
 from sklearn.decomposition import PCA
 
 from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
+from blue_ml.timeseries import Timeseries
 
 
 def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):
@@ -33,7 +34,7 @@ def is_global(fn: str) -> bool:
 
 def compile_dfs0_dataset(
     datapath: os.PathLike, make_alias: Optional[Callable] = None
-) -> xr.Dataset:
+) -> DartsTimeSeries:
 
     if make_alias is None:
 
@@ -52,19 +53,34 @@ def compile_dfs0_dataset(
         mdi.read()
         mood_datasets.append(mdi)
 
-    mood_dataarrays = xr.align(
-        *[mdi.data_as_array() for mdi in mood_datasets],
-        join="inner",
-        exclude="variable",
+    # Find target
+    local_datasets = [md.is_local for md in mood_datasets]
+    assert sum(local_datasets) == 1, "There can only be one reference dataset"
+    idx_local = np.where(local_datasets)[0][0]
+    local_md = mood_datasets[idx_local]
+    old_target_names = local_md.data.names
+    new_target_names = [f"{name} - target" for name in old_target_names]
+    local_md = local_md.data.rename(
+        {key: value for key, value in zip(old_target_names, new_target_names)}
     )
 
-    compiled_ds = xr.combine_by_coords(list(mood_dataarrays))
+    global_mds = np.delete(mood_datasets, idx_local)
+    first_md = global_mds[0]
+    ts0 = Timeseries(features=first_md.data, targets=local_md)
 
-    for md in mood_datasets:
-        compiled_ds[md.alias].attrs["coords"] = md.coords
-        compiled_ds[md.alias].attrs["is_local"] = md.is_local
+    print(first_md.alias)
+    for md in global_mds[1:]:
+        print(md.alias)
+        try:
+            ts0.add_feature(md.data)
+        except ValueError:
+            old_names = md.data.names
+            new_names = [f"{name} - {md.alias}" for name in old_names]
+            ts0.add_feature(
+                md.data.rename({key: value for key, value in zip(old_names, new_names)})
+            )
 
-    return compiled_ds
+    return ts0
 
 
 def select_variable_names(**kwargs) -> List[str]:
@@ -264,13 +280,13 @@ def prune_variables(
 
 
 def filter_important_variables_by_pca(
-    X: Union[pd.DataFrame, TimeSeries],
+    X: Union[pd.DataFrame, DartsTimeSeries],
     n_pca_components: Optional[int] = 8,
     loading_threshold: Optional[float] = 0.05,
     verbose: Optional[bool] = False,
 ):
 
-    if isinstance(X, TimeSeries):
+    if isinstance(X, DartsTimeSeries):
         X = X.pd_dataframe()
 
     pca = PCA(n_components=n_pca_components)

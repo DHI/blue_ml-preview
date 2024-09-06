@@ -57,7 +57,7 @@ class BlueGBoost(BlueRegressionModel):
                 max_depth=max_depth,
             )
 
-            #TODO: adapt the following for loop to work with custom class Timeseries
+            # TODO: adapt the following for loop to work with custom class Timeseries
             train_index_tuples = get_index_tuples_for_training(y_)
             rmses_ = []
             for train_idx, val_idx in train_index_tuples:

@@ -5,6 +5,7 @@ from blue_ml.machinelearning.architectures import BlueMLModel
 from blue_ml.timeseries import Timeseries
 from blue_ml.timeseries.preprocessing.utils import varnamegen
 
+
 class NumericalModelResults(BlueMLModel):
     def __init__(
         self,

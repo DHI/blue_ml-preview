@@ -25,6 +25,7 @@ def extract_parentheses(text):
     # Use regex to find all text within parentheses
     return re.findall(pattern, text)
 
+
 def select_variable_names(**kwargs) -> List[str]:
     """Select variables from ds based on predefined variable categories defined in variable_dictionary.
     Accepts kwargs {"scope", "magnitude", "source", "feature"} of type ModelScope, Magnitude or WindSource, WaveFeature. See variables.py for more info.

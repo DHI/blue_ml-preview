@@ -101,7 +101,7 @@ def compile_timeseries_from_dfs0_files(
         elif by == "filename":
             is_reference = [md.filename == reference_model for md in list_of_datasets]
 
-        assert sum(is_reference) == 1, "There can only be one reference"
+        assert sum(is_reference) == 1, "There needs to be exactly one reference dataset"
         idx_ref = np.where(is_reference)[0][0]
 
         target_mds = list_of_datasets[idx_ref]

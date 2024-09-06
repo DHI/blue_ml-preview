@@ -3,8 +3,7 @@ import numpy as np
 from typing import Optional
 from blue_ml.machinelearning.architectures import BlueMLModel
 from blue_ml.timeseries import Timeseries
-from blue_ml.dataprocessing.utils import make_item_name
-
+from blue_ml.timeseries.preprocessing.utils import varnamegen
 
 class NumericalModelResults(BlueMLModel):
     def __init__(
@@ -18,7 +17,7 @@ class NumericalModelResults(BlueMLModel):
             assert (
                 variable and reference_model
             ), "If no item is passed, both reference_model and variable are required."
-            self._reference_item = make_item_name(variable, reference_model)
+            self._reference_item = varnamegen(variable, reference_model)
         else:
             self._reference_item = item
 

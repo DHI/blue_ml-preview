@@ -1,0 +1,25 @@
+name: Full test
+
+on:
+  push:
+    branches: [ main]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+
+    runs-on: "ubuntu-latest"
+    container: 
+      image: python:3.10
+    steps:
+    - uses: actions/checkout@v2
+    - name: Install dependencies
+      run: |
+        apt update
+    - name: Install blue_ml
+      run: |
+        pip install .[test]
+    - name: Test with pytest
+      run: |
+        pytest --cov=blue_ml

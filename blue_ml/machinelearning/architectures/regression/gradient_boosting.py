@@ -1,14 +1,10 @@
 import optuna
 import numpy as np
-import pandas as pd
-
-from typing import Union
-
-from darts import TimeSeries
 
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.feature_selection import RFECV
 
+from blue_ml.timeseries import Timeseries
 from blue_ml.machinelearning.utils import get_index_tuples_for_training
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,
@@ -28,20 +24,13 @@ class BlueGBoost(BlueRegressionModel):
 
     def finetune(
         self,
-        target: Union[TimeSeries, pd.DataFrame],
-        covariates: Union[TimeSeries, pd.DataFrame],
+        series: Timeseries,
         n_iters: int = 100,
     ):
-
-        if isinstance(target, pd.DataFrame):
-            target = TimeSeries.from_dataframe(target)
-        elif isinstance(target, pd.Series):
-            target = TimeSeries.from_series(target)
-
-        if isinstance(covariates, pd.DataFrame):
-            covariates = TimeSeries.from_dataframe(covariates)
-        elif isinstance(covariates, pd.Series):
-            covariates = TimeSeries.from_series(covariates)
+        X_ = series.features.values
+        y_ = series.targets.values
+        if y_.shape[1] == 1:
+            y_ = y_.ravel()
 
         def objective(trial):
 
@@ -68,12 +57,13 @@ class BlueGBoost(BlueRegressionModel):
                 max_depth=max_depth,
             )
 
-            train_index_tuples = get_index_tuples_for_training(target)
+            # TODO: adapt the following for loop to work with custom class Timeseries
+            train_index_tuples = get_index_tuples_for_training(y_)
             rmses_ = []
             for train_idx, val_idx in train_index_tuples:
 
-                y_i = target[train_idx].values()
-                X_i = covariates[train_idx].values()
+                y_i = y_[train_idx].values()
+                X_i = X_[train_idx].values()
 
                 idx_fit = np.where(~np.isnan(y_i))[0]
                 y_i = np.ravel(y_i[idx_fit])
@@ -82,8 +72,8 @@ class BlueGBoost(BlueRegressionModel):
                 xgb_regressor.fit(X=X_i, y=y_i)
 
                 # Evaluate model accuracy on validation set
-                X_val_i = covariates[val_idx].values()
-                y_val_i = target[val_idx].values()
+                X_val_i = X_[val_idx].values()
+                y_val_i = y_[val_idx].values()
 
                 idx_fit = np.where(~np.isnan(y_val_i))[0]
                 y_val_i = y_val_i[idx_fit]

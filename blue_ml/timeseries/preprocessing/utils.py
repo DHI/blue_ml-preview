@@ -1,0 +1,158 @@
+import os
+import re
+import mikeio
+
+import numpy as np
+import xarray as xr
+
+from typing import List, Dict, Literal, Optional, Callable, Tuple
+
+from darts import TimeSeries as DartsTimeSeries
+from darts.utils.missing_values import fill_missing_values
+
+from blue_ml.timeseries import Timeseries
+
+
+class MoodDataSet:
+    def __init__(self, filename: str, filedir: str, alias: str):
+        self.filename = filename
+        self._filepath = filedir + filename
+        self.alias = alias
+
+        self.data: mikeio.Dataset = None
+        self.coords: Tuple[float, float] = None
+
+    def read(self):
+        self.data = mikeio.read(self._filepath)
+        self.coords = self.find_coords(self.filename)  # (Longitude, Latitude)
+
+    def data_as_array(self):
+        assert self.data is not None, "No file has been read"
+
+        data_xr = self.data.to_xarray().to_dataarray()
+        data_xr.name = self.alias
+
+        return data_xr
+
+    @staticmethod
+    def find_coords(dfs0_filename: str) -> Tuple[float, float]:
+        """Function that returns the coordinates included in a dfs0 file name.
+        The function assumes that the coordinates are the first two consecutive float numbers
+        (separated by an "_") that are found on the title. The order is (longitude, latitude)
+
+        Parameters
+        ----------
+        input_string : _type_
+            _description_
+
+        Returns
+        -------
+        _type_
+            _description_
+        """
+        parts = dfs0_filename.split("_")
+        # Regex pattern to match floats
+        float_pattern = re.compile(r"^-?\d*\.\d+$")
+        lon_lat = []
+        for i in range(len(parts) - 1):
+            if float_pattern.match(parts[i]) and float_pattern.match(parts[i + 1]):
+                lon_lat.append(float(parts[i]))
+                lon_lat.append(float(parts[i + 1]))
+                break
+
+        return tuple(lon_lat)
+
+
+def varnamegen(variable: str, source: str) -> str:
+    """Generates a variable name for the Timeseries object"""
+    return f"{variable} - {source}"
+
+
+def compile_timeseries_from_dfs0_files(
+    datapath: os.PathLike,
+    reference_model: str,
+    target_name: str,
+    by: Literal["alias", "filename"] = "alias",
+    alias_generator: Optional[Callable] = None,
+) -> Timeseries:
+    # TODO: expand for multiple target variables
+
+    def renamer_dict(md: MoodDataSet) -> Dict:
+        original_names = md.data.names
+        names_with_alias = [varnamegen(name, md.alias) for name in original_names]
+        return {key: value for key, value in zip(original_names, names_with_alias)}
+
+    def read_datasets(algen) -> List[MoodDataSet]:
+        if algen is None:
+            algen = lambda x: x  # noqa: E731
+
+        dfs0_filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
+
+        mood_datasets = []
+        for filename in dfs0_filenames:
+            mdi = MoodDataSet(
+                filename=filename, filedir=datapath, alias=algen(filename)
+            )
+            mdi.read()
+            mood_datasets.append(mdi)
+
+        return mood_datasets
+
+    def set_target_dataset(
+        list_of_datasets: List[MoodDataSet],
+    ) -> Tuple[MoodDataSet, List[MoodDataSet]]:
+        if by == "alias":
+            is_reference = [md.alias == reference_model for md in list_of_datasets]
+        elif by == "filename":
+            is_reference = [md.filename == reference_model for md in list_of_datasets]
+
+        assert sum(is_reference) == 1, "There needs to be exactly one reference dataset"
+        idx_ref = np.where(is_reference)[0][0]
+
+        target_mds = list_of_datasets[idx_ref]
+        other_mds = np.delete(mood_datasets, idx_ref)
+
+        return target_mds, other_mds
+
+    mood_datasets = read_datasets(alias_generator)
+    ref_md, global_mds = set_target_dataset(mood_datasets)
+
+    # We select only the target variable.
+    # Also, we rename since Timeseries class will raise issues when variables have the same name
+    ref_md.data = (
+        ref_md.data[target_name]
+        ._to_dataset()
+        .rename({target_name: varnamegen(target_name, ref_md.alias)})
+    )
+
+    ts0 = Timeseries(
+        features=global_mds[0].data.rename(renamer_dict(global_mds[0])),
+        targets=ref_md.data,
+    )
+    for md in global_mds[1:]:
+        ts0.add_feature(md.data.rename(renamer_dict(md)))
+
+    return ts0
+
+
+def fill_gaps_with_darts(ts: Timeseries, freq: str) -> Timeseries:
+
+    def fill_gaps_of_view(tsview: Timeseries) -> xr.Dataset:
+        datavars = tsview.names
+        attributes = {var: tsview._ds[var].attrs for var in datavars}
+
+        dts = DartsTimeSeries.from_dataframe(
+            tsview.to_dataframe(), fill_missing_dates=True, freq=freq
+        )
+        dts = fill_missing_values(dts)
+
+        ds = xr.Dataset.from_dataframe(dts.pd_dataframe())
+        for var in datavars:
+            ds[var].attrs = attributes[var]
+
+        return ds
+
+    filled_features = fill_gaps_of_view(ts.features)
+    filled_targets = fill_gaps_of_view(ts.targets)
+
+    return Timeseries(targets=filled_targets, features=filled_features)

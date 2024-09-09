@@ -900,7 +900,7 @@ class _TimeseriesView(DataAccessor):
                     self._ds[v].attrs = attrs_vars[v]
 
     @property
-    def values(self):
+    def values(self) -> np.ndarray:
         return self.to_dataframe().values
 
     @values.setter

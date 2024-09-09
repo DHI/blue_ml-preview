@@ -3,10 +3,10 @@ import optuna
 import numpy as np
 
 from sklearn.linear_model import LinearRegression, Ridge
-from darts import TimeSeries
 
 from sklearn.feature_selection import RFECV
 
+from blue_ml.timeseries import Timeseries
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,
 )
@@ -32,7 +32,7 @@ class BlueRidge(BlueRegressionModel):
         else:
             self.model = Ridge(**lm_params)
 
-    def finetune(self, target: TimeSeries, covariates: TimeSeries, n_iters: int = 100):
+    def finetune(self, series: Timeseries, n_iters: int = 100):
 
         def objective(trial):
 
@@ -42,9 +42,12 @@ class BlueRidge(BlueRegressionModel):
                 alpha=alpha,
             )
 
-            ridge_regressor.fit(X=covariates.values(), y=target.values())
-            y_val_hat = ridge_regressor.predict(covariates.values())
-            rmse = np.sqrt(np.mean((y_val_hat - target.values()) ** 2))
+            X_ = series.features.values
+            y_ = series.features.values
+
+            ridge_regressor.fit(X=X_, y=y_)
+            y_val_hat = ridge_regressor.predict(X_)
+            rmse = np.sqrt(np.mean((y_val_hat - y_) ** 2))
 
             return rmse
 

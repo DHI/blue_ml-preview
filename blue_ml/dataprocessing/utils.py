@@ -7,12 +7,11 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-from typing import List, Literal, Optional, Union, Callable
+from typing import List, Literal, Optional, Union
 
-from darts import TimeSeries
+from darts import TimeSeries as DartsTimeSeries
 from sklearn.decomposition import PCA
 
-from blue_ml.dataprocessing.mood_data import MoodData
 from blue_ml.dataprocessing.variables import variable_dictionary
 
 
@@ -25,46 +24,6 @@ def extract_parentheses(text):
     pattern = r"\((.*?)\)"
     # Use regex to find all text within parentheses
     return re.findall(pattern, text)
-
-
-def is_global(fn: str) -> bool:
-    return "global" in fn.lower()
-
-
-def compile_dfs0_dataset(
-    datapath: os.PathLike, make_alias: Optional[Callable] = None
-) -> xr.Dataset:
-
-    if make_alias is None:
-
-        def make_alias(x):
-            return x
-
-    filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
-
-    mood_datasets = []
-    for filename in filenames:
-        alias = make_alias(filename)
-        is_local = not is_global(filename)
-        mdi = MoodData(
-            filename=filename, filedir=datapath, alias=alias, is_local=is_local
-        )
-        mdi.read()
-        mood_datasets.append(mdi)
-
-    mood_dataarrays = xr.align(
-        *[mdi.data_as_array() for mdi in mood_datasets],
-        join="inner",
-        exclude="variable",
-    )
-
-    compiled_ds = xr.combine_by_coords(list(mood_dataarrays))
-
-    for md in mood_datasets:
-        compiled_ds[md.alias].attrs["coords"] = md.coords
-        compiled_ds[md.alias].attrs["is_local"] = md.is_local
-
-    return compiled_ds
 
 
 def select_variable_names(**kwargs) -> List[str]:
@@ -264,13 +223,13 @@ def prune_variables(
 
 
 def filter_important_variables_by_pca(
-    X: Union[pd.DataFrame, TimeSeries],
+    X: Union[pd.DataFrame, DartsTimeSeries],
     n_pca_components: Optional[int] = 8,
     loading_threshold: Optional[float] = 0.05,
     verbose: Optional[bool] = False,
 ):
 
-    if isinstance(X, TimeSeries):
+    if isinstance(X, DartsTimeSeries):
         X = X.pd_dataframe()
 
     pca = PCA(n_components=n_pca_components)

@@ -1,26 +1,31 @@
 import numpy as np
-import pandas as pd
 
-from typing import Any, Union
-
-from darts import TimeSeries
-
+from typing import Optional
 from blue_ml.machinelearning.architectures import BlueMLModel
+from blue_ml.timeseries import Timeseries
+from blue_ml.timeseries.preprocessing.utils import varnamegen
 
 
 class NumericalModelResults(BlueMLModel):
-    def __init__(self, reference_variable: str):
-        self._reference_variable = reference_variable
+    def __init__(
+        self,
+        item: Optional[str] = None,
+        *,
+        reference_model: Optional[str] = None,
+        variable: Optional[str] = None,
+    ):
+        if item is None:
+            assert (
+                variable and reference_model
+            ), "If no item is passed, both reference_model and variable are required."
+            self._reference_item = varnamegen(variable, reference_model)
+        else:
+            self._reference_item = item
 
-    def fit(self, target: Any, covariates: Any):
+    def fit(self, series: Timeseries):
         pass
 
-    def predict(self, covariates: Union[pd.DataFrame, TimeSeries]) -> np.array:
-        assert (
-            self._reference_variable in covariates.columns
-        ), "Reference variable not found"
+    def predict(self, series: Timeseries) -> np.array:
+        assert self._reference_item in series.names, "Reference variable not found"
 
-        if isinstance(covariates, pd.DataFrame):
-            return covariates[self._reference_variable].values
-        else:
-            return covariates[self._reference_variable].values()
+        return series.features._ds[self._reference_item].values

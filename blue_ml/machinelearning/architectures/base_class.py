@@ -1,13 +1,11 @@
 import pickle
 
 import numpy as np
-import pandas as pd
 
-from typing import Optional, Union
+from typing import Optional
 from abc import ABC, abstractmethod
 
-from darts import TimeSeries
-from blue_ml.machinelearning.utils import get_values
+from blue_ml.timeseries import Timeseries
 
 
 class BlueMLModel(ABC):
@@ -18,23 +16,22 @@ class BlueMLModel(ABC):
 
     def fit(
         self,
-        target: Union[pd.Series, TimeSeries],
-        covariates: Union[np.array, pd.DataFrame, TimeSeries],
+        series: Timeseries,
     ):
 
-        # TODO: assert train and covariates have same index
-
-        y_ = get_values(target)
-        X_ = get_values(covariates)
+        X_ = series.features.values
+        y_ = series.targets.values
+        if y_.shape[1] == 1:
+            y_ = y_.ravel()
 
         self.model.fit(X=X_, y=y_)
 
     def predict(
         self,
-        covariates: Union[pd.DataFrame, TimeSeries],
+        series: Timeseries,
     ) -> np.array:
 
-        X_ = get_values(covariates)
+        X_ = series.features.values
         return self.model.predict(X_)
 
     def pickle(self, model_name: str, model_folder: Optional[str] = "./"):

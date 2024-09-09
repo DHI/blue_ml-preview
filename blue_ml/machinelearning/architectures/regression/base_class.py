@@ -1,12 +1,10 @@
 import numpy as np
-import pandas as pd
 
-from typing import Optional, Union
+from typing import Optional
 from abc import abstractmethod
 
-from darts import TimeSeries
+from blue_ml.timeseries import Timeseries
 
-from blue_ml.machinelearning.utils import get_values
 from blue_ml.machinelearning.architectures import BlueMLModel
 from blue_ml.dataprocessing.clustering import ClusteringTransformer
 
@@ -26,29 +24,33 @@ class BlueRegressionModel(BlueMLModel):
 
     def fit(
         self,
-        target: Union[pd.Series, TimeSeries],
-        covariates: Union[np.array, pd.DataFrame, TimeSeries],
+        series: Timeseries,
     ):
         if self.clustering_transformer is not None:
-            covariates = self.clustering_transformer.expand_data_with_clusters(
-                covariates
-            )
-        target_values = get_values(target)
+            # TODO: adapt clustering transformer for Timeseries
+            # covariates = self.clustering_transformer.expand_data_with_clusters(
+            #     covariates
+            # )
+            pass
 
-        super().fit(target=target_values.ravel(), covariates=covariates)
+        super().fit(series=series)
 
     def predict(
         self,
-        covariates: Union[pd.DataFrame, TimeSeries],
+        series: Timeseries,
     ) -> np.array:
 
         if self.clustering_transformer is not None:
             # TODO: we need to make sure that all clusters are present in covariates,
             # otherwise add columns of 0
-
+            # TODO: adapt clustering transformer for Timeseries
+            # covariates = self.clustering_transformer.expand_data_with_clusters(
+            #     covariates
+            # )
             # The model has been fit with a clustered class
-            covariates = self.clustering_transformer.expand_data_with_clusters(
-                covariates
-            )
+            # covariates = self.clustering_transformer.expand_data_with_clusters(
+            #     covariates
+            # )
+            pass
 
-        return super().predict(covariates=covariates)
+        return super().predict(series=series)

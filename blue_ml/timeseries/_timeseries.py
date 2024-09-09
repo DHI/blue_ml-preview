@@ -215,7 +215,7 @@ class Timeseries(DataAccessor, MathFunctions):
         # Init from self-like classes
         if data is not None:
             if isinstance(data, xr.Dataset):
-                self._ds = self._init_from_ds(data)
+                self._ds = data
             if isinstance(data, Timeseries):
                 self._ds = data._ds.copy()
                 self._feature_names = data._feature_names.copy()
@@ -280,8 +280,8 @@ class Timeseries(DataAccessor, MathFunctions):
     
     
     def __setitem__(self, key, value):
-        if key in self._feature_names:
-            self.ts._ds[key].values = value
+        if key in self.names:
+            self._ds[key].values = value
         else:
             raise NotImplementedError(f"Cannot set item from Timeseries['{key}']. Use Timeseries.features['{key}'] or Timeseries.targets['{key}']")
 
@@ -354,7 +354,7 @@ class Timeseries(DataAccessor, MathFunctions):
             for k, v in attrs.items():
                 self._ds[k].attrs = v
 
-    def add_attrs(self, attrs=None, **kw_attrs):
+    def set_attrs(self, attrs=None, **kw_attrs):
         """Set arbitrary metadata for variables
 
         Parameters
@@ -434,7 +434,7 @@ class Timeseries(DataAccessor, MathFunctions):
     def _mikeioda_to_ds(self, ds):
         """mikeio.DataArray to xr.DataArray to xr.Dataset"""
         ds = ds.to_xarray()
-        return Timeseries._xa_to_ds(ds)
+        return self._xa_to_ds(ds)
 
 
     def _df_to_ds(self, df):

@@ -392,8 +392,8 @@ class Timeseries(DataAccessor):
 
     # Class methods =================================================
 
-    @staticmethod
-    def _xa_to_ds(xa):
+
+    def _xa_to_ds(self, xa):
         """xr.DataArray to xr.Dataset"""
         # QC
         if len(xa.dims) > 1:
@@ -404,8 +404,8 @@ class Timeseries(DataAccessor):
 
         return xa.to_dataset()
 
-    @staticmethod
-    def _ds_to_ds(ds):
+
+    def _ds_to_ds(self, ds):
         """xr.Dataset to xr.Dataset"""
         # QC
         if len(ds.dims) > 1:
@@ -415,56 +415,60 @@ class Timeseries(DataAccessor):
             raise ValueError("Time dimension is missing")
         return ds
 
-    @staticmethod
-    def _mikeiods_to_ds(ds):
+
+    def _mikeiods_to_ds(self, ds):
         """mikeio.Dataset to xr.Dataset"""
         ds = ds.to_xarray()
-        return Timeseries._ds_to_ds(ds)
+        return self._ds_to_ds(ds)
 
-    @staticmethod
-    def _mikeioda_to_ds(ds):
+
+    def _mikeioda_to_ds(self, ds):
         """mikeio.DataArray to xr.DataArray to xr.Dataset"""
         ds = ds.to_xarray()
         return Timeseries._xa_to_ds(ds)
 
-    @staticmethod
-    def _df_to_ds(df):
+
+    def _df_to_ds(self, df):
         """pd.DataFrame to xr.Dataset"""
         df.index.name = "time"
         return df.to_xarray()
 
-    @staticmethod
-    def _nd_to_ds(data, names=None, index=None):
-        """np.ndarray to pd.DataFrame to xr.Dataset"""
-        if index is None:
-            raise ValueError("Index must be provided")
-        df = pd.DataFrame(data, columns=names, index=index)
-        return Timeseries._df_to_ds(df)
 
-    @staticmethod
-    def _dseries_to_ds(dseries):
+    def _nd_to_ds(self, data, names=None, index=None):
+        """np.ndarray to pd.DataFrame to xr.Dataset"""
+
+        # Time not spec'ed, try using index in _ds
+        if index is None:
+            if "time" in self._ds.coords:
+                index = self._ds.time
+            else:
+                raise ValueError("Index must be provided")
+        df = pd.DataFrame(data, columns=names, index=index)
+        return self._df_to_ds(df)
+
+    def _dseries_to_ds(self, dseries):
         """pd.Series to pd.DataFrame xr.Dataset"""
         df = pd.DataFrame(dseries)
         df.columns = [dseries.name]
-        return Timeseries._df_to_ds(df)
+        return self._df_to_ds(df)
 
-    @staticmethod
-    def _type_to_ds(data, names="features", index=None):
+
+    def _type_to_ds(self, data, names="features", index=None):
         """Accept multiple data types and convert to xr.Dataset"""
         if isinstance(data, np.ndarray):
-            return Timeseries._nd_to_ds(data, names=names, index=index)
+            return self._nd_to_ds(data, names=names, index=index)
         if isinstance(data, pd.DataFrame):
-            return Timeseries._df_to_ds(data)
+            return self._df_to_ds(data)
         if isinstance(data, pd.Series):
-            return Timeseries._dseries_to_ds(data)
+            return self._dseries_to_ds(data)
         if isinstance(data, xr.DataArray):
-            return Timeseries._xa_to_ds(data)
+            return self._xa_to_ds(data)
         if isinstance(data, xr.Dataset):
-            return Timeseries._ds_to_ds(data)
+            return self._ds_to_ds(data)
         if isinstance(data, mikeio.Dataset):
-            return Timeseries._mikeiods_to_ds(data)
+            return self._mikeiods_to_ds(data)
         if isinstance(data, mikeio.DataArray):
-            return Timeseries._mikeioda_to_ds(data)
+            return self._mikeioda_to_ds(data)
 
     def _add_items(
         self,

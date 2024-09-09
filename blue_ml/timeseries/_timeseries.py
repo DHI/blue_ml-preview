@@ -60,6 +60,9 @@ class MathFunctions:
             return other
         if isinstance(other, Timeseries):
             return other.values
+        if isinstance(other, TimeseriesItem):
+            return other.values
+
         raise ValueError(f"Unsupported type {type(other)}")
 
     def __add__(self, other):

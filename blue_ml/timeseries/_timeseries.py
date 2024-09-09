@@ -31,6 +31,8 @@ class DataAccessor:
     def copy(self):
         return deepcopy(self)
 
+
+    # Iterable
     def __iter__(self):
         self._pointer = 0
         return self
@@ -41,6 +43,7 @@ class DataAccessor:
             return self.to_dataframe().iloc[:, self._pointer - 1]
         raise StopIteration
 
+    # Numpy wrapper
     def __array__(self, dtype=None):
         values = self.values
         arr = np.asarray(values, dtype=dtype)
@@ -51,6 +54,10 @@ class DataAccessor:
         ts = self.copy()
         ts.values = result
         return ts
+    
+    # Acess items
+    def __getitem__(self, key):
+        return _TimeseriesItem(self, key)
 
     @property
     def shape(self):
@@ -239,6 +246,7 @@ class Timeseries(DataAccessor):
         self.features = FeaturesView(self)
         self.targets = TargetsView(self)
 
+
     # Validate methods ==========================================
     def compare(self, other):
         # Compare data
@@ -263,6 +271,12 @@ class Timeseries(DataAccessor):
         if not np.all(self.time == other.time):
             return False
         return True
+
+    # Subscriptable =================================================
+    
+    
+    def __setitem__(self, key, value):
+        raise NotImplementedError("Setting values is not supported")
 
     # repr =================================================
     def __repr__(self):
@@ -422,6 +436,8 @@ class Timeseries(DataAccessor):
     @staticmethod
     def _nd_to_ds(data, names=None, index=None):
         """np.ndarray to pd.DataFrame to xr.Dataset"""
+        if index is None:
+            raise ValueError("Index must be provided")
         df = pd.DataFrame(data, columns=names, index=index)
         return Timeseries._df_to_ds(df)
 
@@ -864,8 +880,6 @@ class _TimeseriesView(DataAccessor):
             .replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
         )
 
-    def __getitem__(self, key):
-        return self.ts._ds[self._item_class_].sel({self._x_class_: key})
 
     def _get_ds_subset(self):
         if self._x_class_ == "features":
@@ -949,6 +963,12 @@ class FeaturesView(_TimeseriesView, DataAccessor):
     @property
     def _target_names(self):
         return []
+    
+    def __setitem__(self, key, value):
+        if key in self._feature_names:
+            self.ts._ds[key].values = value
+        else:
+            self.add_feature(value, names=[key])
 
     def add_feature(
         self,
@@ -985,6 +1005,12 @@ class TargetsView(_TimeseriesView, DataAccessor):
     def _target_names(self):
         return self.ts._feature_names
 
+    def __setitem__(self, key, value):
+        if key in self._target_names:
+            self.ts._ds[key].values = value
+        else:
+            self.add_target(value, names=[key])
+
     def add_target(
         self,
         data,
@@ -1004,3 +1030,21 @@ class TargetsView(_TimeseriesView, DataAccessor):
             rename=rename,
             join=join,
         )
+
+
+class _TimeseriesItem():
+    """Non-public xr.DataArray view class for item based operations"""
+    def __init__(self, ts, key):
+        self.ts = ts
+        self.key = key
+
+    def __repr__(self) -> str:
+        return self.ts._ds[self.key].__repr__()
+    
+    @property
+    def values(self):
+        return self.ts._ds[self.key].values
+
+    @values.setter
+    def values(self, other):
+        self.ts._ds[self.key].values = other

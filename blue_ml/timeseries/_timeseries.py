@@ -8,7 +8,7 @@ import xarray as xr
 from darts.timeseries import TimeSeries as DartsTimeseries
 
 
-from ._repr_hook import dataset_repr, dataset_repr_html
+from ._repr_hook import dataset_repr, dataset_repr_html, array_repr_html
 from ._itemtype import ItemType
 from .plotting._plot import _Plotter
 
@@ -26,22 +26,9 @@ from collections.abc import (
 # TODO
 # Add. sel/ .isel for attrs without dict
 
-
-class DataAccessor:
+class MathFunctions:
     def copy(self):
         return deepcopy(self)
-
-
-    # Iterable
-    def __iter__(self):
-        self._pointer = 0
-        return self
-
-    def __next__(self):
-        self._pointer += 1
-        if self._pointer < (len(self.names) + 1):
-            return self.to_dataframe().iloc[:, self._pointer - 1]
-        raise StopIteration
 
     # Numpy wrapper
     def __array__(self, dtype=None):
@@ -55,14 +42,6 @@ class DataAccessor:
         ts.values = result
         return ts
     
-    # Acess items
-    def __getitem__(self, key):
-        return _TimeseriesItem(self, key)
-
-    @property
-    def shape(self):
-        return self.values.shape
-
     # Math methods ==========================================
 
     def __math_op__(self, other, op):
@@ -81,6 +60,7 @@ class DataAccessor:
             return other
         if isinstance(other, Timeseries):
             return other.values
+        raise ValueError(f"Unsupported type {type(other)}")
 
     def __add__(self, other):
         return self.__math_op__(other, np.add)
@@ -93,6 +73,30 @@ class DataAccessor:
 
     def __truediv__(self, other):
         return self.__math_op__(other, np.divide)
+
+
+class DataAccessor:
+    
+
+    # Iterable
+    def __iter__(self):
+        self._pointer = 0
+        return self
+
+    def __next__(self):
+        self._pointer += 1
+        if self._pointer < (len(self.names) + 1):
+            return self.to_dataframe().iloc[:, self._pointer - 1]
+        raise StopIteration
+
+    # Acess items
+    def __getitem__(self, key):
+        return TimeseriesItem(self, key)
+
+    @property
+    def shape(self):
+        return self.values.shape
+
 
     # Pandas methods ==========================================
     # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
@@ -143,7 +147,7 @@ class DataAccessor:
 
 
 # Class based apporach
-class Timeseries(DataAccessor):
+class Timeseries(DataAccessor, MathFunctions):
     """Xarray based timeseries data structure with features and targets
 
     Parameters
@@ -276,7 +280,10 @@ class Timeseries(DataAccessor):
     
     
     def __setitem__(self, key, value):
-        raise NotImplementedError("Setting values is not supported")
+        if key in self._feature_names:
+            self.ts._ds[key].values = value
+        else:
+            raise NotImplementedError(f"Cannot set item from Timeseries['{key}']. Use Timeseries.features['{key}'] or Timeseries.targets['{key}']")
 
     # repr =================================================
     def __repr__(self):
@@ -393,7 +400,7 @@ class Timeseries(DataAccessor):
     # Class methods =================================================
 
 
-    def _xa_to_ds(self, xa):
+    def _xa_to_ds(self, xa, names=None):
         """xr.DataArray to xr.Dataset"""
         # QC
         if len(xa.dims) > 1:
@@ -402,6 +409,8 @@ class Timeseries(DataAccessor):
         if "time" not in xa.dims:
             raise ValueError("Time dimension is missing")
 
+        if names is not None:
+            xa.name=names[0]
         return xa.to_dataset()
 
 
@@ -453,7 +462,7 @@ class Timeseries(DataAccessor):
         return self._df_to_ds(df)
 
 
-    def _type_to_ds(self, data, names="features", index=None):
+    def _type_to_ds(self, data, names=None, index=None):
         """Accept multiple data types and convert to xr.Dataset"""
         if isinstance(data, np.ndarray):
             return self._nd_to_ds(data, names=names, index=index)
@@ -469,6 +478,9 @@ class Timeseries(DataAccessor):
             return self._mikeiods_to_ds(data)
         if isinstance(data, mikeio.DataArray):
             return self._mikeioda_to_ds(data)
+        if isinstance(data, TimeseriesItem):
+            return self._xa_to_ds(data.to_xarray(), names=names)
+        raise ValueError(f"Cannot set item from data type {type(data)}")
 
     def _add_items(
         self,
@@ -477,7 +489,6 @@ class Timeseries(DataAccessor):
         attrs=None,
         names=None,
         time=None,
-        rename=None,
         join="inner",
     ):
         """Non-public method to add features or targets to the dataset"""
@@ -488,15 +499,15 @@ class Timeseries(DataAccessor):
         # Get names
         item_names = list(data.data_vars)
         ## Rename
-        if rename is not None:
-            if not hasattr(rename, "__len__"):
-                rename = [rename]
+        if names is not None:
+            if not hasattr(names, "__len__"):
+                names = [names]
             ## QC: Must be same length as length of data
-            if len(rename) != len(item_names):
+            if len(names) != len(item_names):
                 raise ValueError(
-                    f"Length of names ({len(item_names)}) and rename ({len(rename)}) must be equal"
+                    f"Length of names ({len(item_names)}) and rename ({len(names)}) must be equal"
                 )
-            item_names = rename
+            item_names = names
             ## Rename dataset Update names in data
             data = data.rename({k: v for k, v in zip(list(data.data_vars), item_names)})
         ## QC Names
@@ -531,7 +542,6 @@ class Timeseries(DataAccessor):
         names=None,
         time=None,
         attrs=None,
-        rename=None,
         join="inner",
     ):
         # Covnert to XArray
@@ -541,7 +551,6 @@ class Timeseries(DataAccessor):
             time=time,
             feature_or_target="features",
             attrs=attrs,
-            rename=rename,
             join=join,
         )
 
@@ -551,7 +560,6 @@ class Timeseries(DataAccessor):
         names=None,
         time=None,
         attrs=None,
-        rename=None,
         join="inner",
     ):
         # Covnert to XArray
@@ -561,7 +569,6 @@ class Timeseries(DataAccessor):
             time=time,
             feature_or_target="targets",
             attrs=attrs,
-            rename=rename,
             join=join,
         )
 
@@ -852,7 +859,7 @@ class Timeseries(DataAccessor):
         return deepcopy(self)
 
 
-class _TimeseriesView(DataAccessor):
+class _TimeseriesView(DataAccessor, MathFunctions):
     """Hidden class for subset of timeseries data (targets or features)"""
 
     def __init__(self, ts):
@@ -954,7 +961,7 @@ class _TimeseriesView(DataAccessor):
         return fv
 
 
-class FeaturesView(_TimeseriesView, DataAccessor):
+class FeaturesView(_TimeseriesView, DataAccessor, MathFunctions):
     def __init__(self, ts):
         super().__init__(ts=ts)
         self._x_class_ = "features"
@@ -980,7 +987,6 @@ class FeaturesView(_TimeseriesView, DataAccessor):
         names=None,
         time=None,
         attrs=None,
-        rename=None,
         join="inner",
     ):
         # Covnert to XArray
@@ -990,12 +996,11 @@ class FeaturesView(_TimeseriesView, DataAccessor):
             time=time,
             feature_or_target="features",
             attrs=attrs,
-            rename=rename,
             join=join,
         )
 
 
-class TargetsView(_TimeseriesView, DataAccessor):
+class TargetsView(_TimeseriesView, DataAccessor, MathFunctions):
     def __init__(self, ts):
         super().__init__(ts=ts)
         self._x_class_ = "targets"
@@ -1007,7 +1012,7 @@ class TargetsView(_TimeseriesView, DataAccessor):
 
     @property
     def _target_names(self):
-        return self.ts._feature_names
+        return self.ts._target_names
 
     def __setitem__(self, key, value):
         if key in self._target_names:
@@ -1021,7 +1026,6 @@ class TargetsView(_TimeseriesView, DataAccessor):
         names=None,
         time=None,
         attrs=None,
-        rename=None,
         join="inner",
     ):
         # Covnert to XArray
@@ -1031,16 +1035,20 @@ class TargetsView(_TimeseriesView, DataAccessor):
             time=time,
             feature_or_target="targets",
             attrs=attrs,
-            rename=rename,
             join=join,
         )
 
 
-class _TimeseriesItem():
+class TimeseriesItem(MathFunctions):
     """Non-public xr.DataArray view class for item based operations"""
     def __init__(self, ts, key):
         self.ts = ts
         self.key = key
+
+    def _repr_html_(self):
+        repr_str = array_repr_html(self, self.key)
+
+        return repr_str
 
     def __repr__(self) -> str:
         return self.ts._ds[self.key].__repr__()
@@ -1052,3 +1060,17 @@ class _TimeseriesItem():
     @values.setter
     def values(self, other):
         self.ts._ds[self.key].values = other
+
+    @property
+    def attrs(self):
+        return self.ts._ds[self.key].attrs
+    @attrs.setter
+    def attrs(self, value):
+        self.ts._ds[self.key].attrs = value
+
+    # Data conversion
+    def to_xarray(self):
+        return self.ts._ds[self.key]
+    
+    def to_dataframe(self):
+        return self.to_xarray().to_dataframe()

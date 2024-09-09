@@ -147,6 +147,8 @@ class Timeseries(DataAccessor):
         Data for features, by default None
     targets : mikeio.DataArray | pd.DataFrame | xr.Dataset, optional
         Data for Targets, by default None
+    attrs : dict, optional
+        Attributes for the dataset, by default None
     join : {"outer", "inner", "left", "right"}, optional
         How to combine objects with different indexes.
         see `xarray.Dataset.merge`
@@ -181,10 +183,10 @@ class Timeseries(DataAccessor):
         *,
         features: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
         targets: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        attrs=None,
         join="inner",
         **kwargs,
     ):
-
         # Sueprseded items
         self._data_vars_features = {}
         self._data_vars_targets = {}
@@ -199,6 +201,7 @@ class Timeseries(DataAccessor):
         self._ds_lables = []
         self._history = []
 
+        # Init from self-like classes
         if data is not None:
             if isinstance(data, xr.Dataset):
                 self._ds = self._init_from_ds(data)
@@ -213,11 +216,17 @@ class Timeseries(DataAccessor):
                 if data._x_class_ == "targets":
                     self._target_names = data.ts._target_names.copy()
 
+        # Preferred initialization methods
+        ## Add features and targets
         if features is not None:
             self.add_feature(features, join=join)
 
         if targets is not None:
             self.add_target(targets, join=join)
+
+        ## Add attrs
+        if attrs is not None:
+            self._init_attrs(attrs)
 
         # Special inits from kwargs
         if "_feature_names" in kwargs:
@@ -227,7 +236,6 @@ class Timeseries(DataAccessor):
 
         # Init sub classes
         self.plot = _Plotter(self)
-
         self.features = FeaturesView(self)
         self.targets = TargetsView(self)
 
@@ -278,9 +286,6 @@ class Timeseries(DataAccessor):
     def _init_from_values(
         values, index, columns=None, attrs=None, feature_names=None, target_names=None
     ):
-        # TODO
-        # Set attrs
-
         # Empty ds
         ds = Timeseries()
 
@@ -318,6 +323,28 @@ class Timeseries(DataAccessor):
         # Empty ds
         ds = Timeseries._ds_to_ds(ds)
         return ds
+
+    def _init_attrs(self, attrs):
+        if attrs is not None:
+            if not isinstance(attrs, dict):
+                raise ValueError("attrs must be a dictionary")
+
+            # Set xarray attrs
+            for k, v in attrs.items():
+                self._ds[k].attrs = v
+
+    def add_attrs(self, attrs=None, **kw_attrs):
+        """Set arbitrary metadata for variables
+
+        Parameters
+        ----------
+        attrs : dictionary, optional
+            Mapping of variable:(key:value), by default None
+        kw_attrs : key-value pairs, optional
+            Key-value pairs of variable:(key:value), by default None
+        """        
+        self._init_attrs(attrs)
+        self._init_attrs(kw_attrs)
 
     @staticmethod
     def _from_xarray(ds):

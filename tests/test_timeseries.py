@@ -26,90 +26,83 @@ def nd_time():
     return reference_time
 
 
+@pytest.fixture
+def feature_names():
+    return ["a", "b", "c"]
+
+
+@pytest.fixture
+def target_names():
+    return ["z"]
+
+
+@pytest.fixture
+def df_features(nd_features, nd_time, feature_names):
+    return pd.DataFrame(nd_features, index=nd_time, columns=feature_names)
+
+
+@pytest.fixture
+def df_targets(nd_targets, nd_time, target_names):
+    return pd.DataFrame(nd_targets, index=nd_time, columns=target_names)
+
+
+@pytest.fixture
+def ts_sample(df_features, df_targets):
+    return Timeseries(
+        features=df_features, targets=df_targets, attrs={"a": {"k_test": "v_test"}}
+    )
+
+
+@pytest.fixture
+def arbitrary_vector():
+    return np.random.randn(10)
+
 
 class TestInit:
-    def test_from_dataframe(df_fend_featuresatures, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
-
-        ts = Timeseries(
-            features=df_features, targets=df_targets, attrs={"a": {"test": "test"}}
-        )
+    def test_from_dataframe(self, df_targets, df_features):
+        ts = Timeseries(features=df_features, targets=df_targets)
         assert ts["a"].values[0] == df_features["a"].values[0]
 
+
 class TestAttributeAccess:
-    def test_access_features(self, nd_features, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
+    def test_access_features(self, ts_sample, df_features):
+        assert np.all(ts_sample.features.values == df_features.values)
 
-        ts = Timeseries(features=df_features, targets=df_targets)
-        assert np.all(ts.features.values == df_features.values)
+    def test_access_targets(self, ts_sample, df_targets):
+        assert np.all(ts_sample.targets.values == df_targets.values)
 
-    def test_access_targets(self, nd_features, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
+    def test_access_attrs(self, ts_sample):
+        assert ts_sample["a"].attrs["k_test"] == "v_test"
 
-        ts = Timeseries(features=df_features, targets=df_targets)
-        assert np.all(ts.targets.values == df_targets.values)
-
-    def test_access_attrs(self, nd_features, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
-
-        ts = Timeseries(features=df_features, targets=df_targets, attrs={"a": {"test": "test"}})
-        assert ts["a"].attrs["test"] == "test"
 
 class TestBasicOperations:
-    def test_add_feature(self, nd_features, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
+    def test_add_feature(self, ts_sample, arbitrary_vector):
+        ts_sample.features["d"] = arbitrary_vector
+        assert "d" in ts_sample.features.names
 
-        ts = Timeseries(features=df_features, targets=df_targets)
-        ts.features["d"] = np.random.randn(10)
-        assert "d" in ts.features.names
-
-    def test_remove_feature(self, nd_features, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
-
-        ts = Timeseries(features=df_features, targets=df_targets)
-        ts = ts.drop("a")
-        assert "a" not in ts.names
+    def test_remove_feature(self, ts_sample):
+        ts_sample = ts_sample.drop("a")
+        assert "a" not in ts_sample.names
 
 
 class TestMathOperations:
-    def test_addition(self, nd_features, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
-
-        ts = Timeseries(features=df_features, targets=df_targets)
-        result = ts.features["a"] + ts.features["b"]
+    def test_addition(self, ts_sample, df_features):
+        result = ts_sample.features["a"] + ts_sample.features["b"]
         expected_result = df_features["a"] + df_features["b"]
         assert np.all(result.values == expected_result.values)
 
-    def test_subtraction(self, nd_features, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
-
-        ts = Timeseries(features=df_features, targets=df_targets)
-        result = ts.features["c"] - ts.features["b"]
+    def test_subtraction(self, ts_sample, df_features):
+        result = ts_sample.features["c"] - ts_sample.features["b"]
         expected_result = df_features["c"] - df_features["b"]
         assert np.all(result.values == expected_result.values)
 
-    def test_multiplication(self, nd_features, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
-
-        ts = Timeseries(features=df_features, targets=df_targets)
-        result = ts.features["a"] * ts.features["c"]
+    def test_multiplication(self, ts_sample, df_features):
+        result = ts_sample.features["a"] * ts_sample.features["c"]
         expected_result = df_features["a"] * df_features["c"]
         assert np.all(result.values == expected_result.values)
 
-    def test_division(self, nd_features, nd_targets, nd_time):
-        df_features = pd.DataFrame(nd_features, index=nd_time, columns=["a", "b", "c"])
-        df_targets = pd.DataFrame(nd_targets, index=nd_time, columns=["z"])
-
-        ts = Timeseries(features=df_features, targets=df_targets)
-        result = ts.features["c"] / ts.features["b"]
+    def test_division(self, ts_sample, df_features):
+        result = ts_sample.features["c"] / ts_sample.features["b"]
         expected_result = df_features["c"] / df_features["b"]
         assert np.all(result.values == expected_result.values)
+

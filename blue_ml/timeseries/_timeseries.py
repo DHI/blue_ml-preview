@@ -16,7 +16,7 @@ from collections.abc import Iterable
 # Add. sel/ .isel for attrs without dict
 
 
-class MathFunctions:
+class _BaseFunctions:
     def copy(self):
         return deepcopy(self)
 
@@ -24,7 +24,6 @@ class MathFunctions:
     def __array__(self, dtype=None):
         values = self.values
         arr = np.asarray(values, dtype=dtype)
-
         return arr
 
     def __array_wrap__(self, result):
@@ -68,77 +67,8 @@ class MathFunctions:
         return self.__math_op__(other, np.divide)
 
 
-class DataAccessor:
-
-    # Iterable
-    def __iter__(self):
-        self._pointer = 0
-        return self
-
-    def __next__(self):
-        self._pointer += 1
-        if self._pointer < (len(self.names) + 1):
-            return self.to_dataframe().iloc[:, self._pointer - 1]
-        raise StopIteration
-
-    # Acess items
-    def __getitem__(self, key):
-        return TimeseriesItem(self, key)
-
-    @property
-    def shape(self):
-        return self.values.shape
-
-    # Pandas methods ==========================================
-    # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
-    def resample(self, rule, method="mean"):
-        df = self.to_dataframe()
-        if method.lower() == "mean":
-            df = df.resample(rule).mean()
-        elif method.lower() == "sum":
-            df = df.resample(rule).sum()
-        elif method.lower() == "max":
-            df = df.resample(rule).max()
-        elif method.lower() == "min":
-            df = df.resample(rule).min()
-        elif method.lower() == "median":
-            df = df.resample(rule).median()
-        elif method.lower() == "std":
-            df = df.resample(rule).std()
-        elif method.lower() == "first":
-            df = df.resample(rule).first()
-        elif method.lower() == "last":
-            df = df.resample(rule).last()
-
-        else:
-            raise ValueError(f"Method '{method}' not supported")
-
-        ts = Timeseries._init_from_values(
-            values=df.values,
-            index=df.index,
-            columns=self.names,
-            feature_names=self._feature_names,
-            target_names=self._target_names,
-            attrs=self._attrs,
-        )
-        return ts
-
-    # Class methods =================================================
-    def is_feature(self, name):
-        return name in self._feature_names
-
-    def is_target(self, name):
-        return name in self._target_names
-
-    # Properties
-    @property
-    def time(self):
-        df_ = self.to_dataframe()
-        return df_.index
-
-
 # Class based apporach
-class Timeseries(DataAccessor, MathFunctions):
+class Timeseries(_BaseFunctions):
     """Xarray based timeseries data structure with features and targets
 
     Parameters
@@ -267,6 +197,9 @@ class Timeseries(DataAccessor, MathFunctions):
         return True
 
     # Subscriptable =================================================
+    # Acess items
+    def __getitem__(self, key):
+        return TimeseriesItem(self, key)
 
     def __setitem__(self, key, value):
         if key in self.names:
@@ -275,6 +208,68 @@ class Timeseries(DataAccessor, MathFunctions):
             raise NotImplementedError(
                 f"Cannot set item from Timeseries['{key}']. Use Timeseries.features['{key}'] or Timeseries.targets['{key}']"
             )
+        
+    # Iterable
+    def __iter__(self):
+        self._pointer = 0
+        return self
+
+    def __next__(self):
+        self._pointer += 1
+        if self._pointer < (len(self.names) + 1):
+            return self.to_dataframe().iloc[:, self._pointer - 1]
+        raise StopIteration    
+
+    @property
+    def shape(self):
+        return self.values.shape
+
+    # Pandas methods ==========================================
+    # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
+    def resample(self, rule, method="mean"):
+        df = self.to_dataframe()
+        if method.lower() == "mean":
+            df = df.resample(rule).mean()
+        elif method.lower() == "sum":
+            df = df.resample(rule).sum()
+        elif method.lower() == "max":
+            df = df.resample(rule).max()
+        elif method.lower() == "min":
+            df = df.resample(rule).min()
+        elif method.lower() == "median":
+            df = df.resample(rule).median()
+        elif method.lower() == "std":
+            df = df.resample(rule).std()
+        elif method.lower() == "first":
+            df = df.resample(rule).first()
+        elif method.lower() == "last":
+            df = df.resample(rule).last()
+
+        else:
+            raise ValueError(f"Method '{method}' not supported")
+
+        ts = Timeseries._init_from_values(
+            values=df.values,
+            index=df.index,
+            columns=self.names,
+            feature_names=self._feature_names,
+            target_names=self._target_names,
+            attrs=self._attrs,
+        )
+        return ts
+
+    # Class methods =================================================
+    def is_feature(self, name):
+        return name in self._feature_names
+
+    def is_target(self, name):
+        return name in self._target_names
+
+    # Properties
+    @property
+    def time(self):
+        df_ = self.to_dataframe()
+        return df_.index
 
     # repr =================================================
     def __repr__(self):
@@ -382,7 +377,6 @@ class Timeseries(DataAccessor, MathFunctions):
     def gaps(self, mode="all"):
         return self.to_darts().gaps(mode=mode)
 
-    # Pandas methods ==========================================
 
     # Quality Assurance ==========================================
     def _validate_names(self):
@@ -565,40 +559,6 @@ class Timeseries(DataAccessor, MathFunctions):
             ts._target_names.remove(value)
         return ts
 
-    def add_time_feature(self, cycle="24h", target="time", offset=None):
-        # Add offset
-        if offset is not None:
-            offset = pd.to_timedelta(offset)
-        else:
-            offset = pd.Timedelta("0s")
-
-        # Get data
-        timeax = self._data_arrays_xy_.time
-
-        # Convert to datetime
-        date_time = pd.to_datetime(timeax) - offset
-        # Convert cycle to seconds
-        cycle = pd.to_timedelta(cycle).total_seconds()
-
-        # Calculte time cycle
-        time_cycle = (date_time.map(pd.Timestamp.timestamp) * 2 * np.pi) / (cycle)
-        time_cos, time_sin = np.cos(time_cycle), np.sin(time_cycle)
-
-        ds = xr.Dataset(
-            {
-                f"{target}_cos": (["time"], time_cos),
-                f"{target}_sin": (["time"], time_sin),
-            },
-            coords={"time": timeax},
-        )
-
-        ds_sel_x = ds.to_dataarray(dim="features", name="X")
-
-        # Save
-        self._data_arrays_xy_ = self._data_arrays_xy_.merge(ds_sel_x)
-
-    def joint(self):
-        return self[self.time]
 
     # Indexers =================================================
     def sel(
@@ -843,7 +803,7 @@ class Timeseries(DataAccessor, MathFunctions):
         return deepcopy(self)
 
 
-class _TimeseriesView(DataAccessor, MathFunctions):
+class _TimeseriesView(Timeseries):
     """Hidden class for subset of timeseries data (targets or features)"""
 
     def __init__(self, ts):
@@ -923,6 +883,21 @@ class _TimeseriesView(DataAccessor, MathFunctions):
     @property
     def names(self):
         return list(self._get_ds_subset().data_vars)
+    
+    @property
+    def _feature_names(self):
+        if self._x_class_ == "features":
+            return self.ts._feature_names
+        else:
+            return []
+        
+    @property
+    def _target_names(self):
+        if self._x_class_ == "targets":
+            return self.ts._target_names
+        else:
+            return []
+
 
     @property
     def _names(self):
@@ -944,19 +919,11 @@ class _TimeseriesView(DataAccessor, MathFunctions):
         return fv
 
 
-class FeaturesView(_TimeseriesView, DataAccessor, MathFunctions):
+class FeaturesView(_TimeseriesView):
     def __init__(self, ts):
         super().__init__(ts=ts)
         self._x_class_ = "features"
         self._item_class_ = "X"
-
-    @property
-    def _feature_names(self):
-        return self.ts._feature_names
-
-    @property
-    def _target_names(self):
-        return []
 
     def __setitem__(self, key, value):
         if key in self._feature_names:
@@ -983,19 +950,11 @@ class FeaturesView(_TimeseriesView, DataAccessor, MathFunctions):
         )
 
 
-class TargetsView(_TimeseriesView, DataAccessor, MathFunctions):
+class TargetsView(_TimeseriesView):
     def __init__(self, ts):
         super().__init__(ts=ts)
         self._x_class_ = "targets"
         self._item_class_ = "Y"
-
-    @property
-    def _feature_names(self):
-        return []
-
-    @property
-    def _target_names(self):
-        return self.ts._target_names
 
     def __setitem__(self, key, value):
         if key in self._target_names:
@@ -1022,7 +981,7 @@ class TargetsView(_TimeseriesView, DataAccessor, MathFunctions):
         )
 
 
-class TimeseriesItem(MathFunctions):
+class TimeseriesItem(_BaseFunctions):
     """Non-public xr.DataArray view class for item based operations"""
 
     def __init__(self, ts, key):

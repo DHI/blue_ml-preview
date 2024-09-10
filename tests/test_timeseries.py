@@ -74,6 +74,32 @@ class TestAttributeAccess:
     def test_access_attrs(self, ts_sample):
         assert ts_sample["a"].attrs["k_test"] == "v_test"
 
+    def test_names(self, ts_sample, feature_names, target_names):
+        assert np.all(ts_sample.features.names == feature_names)
+        assert np.all(ts_sample.targets.names == target_names)
+        assert np.all(ts_sample.names == feature_names + target_names)
+
+    def test_time(self,ts_sample, nd_time):
+        assert np.all(ts_sample.time == nd_time)
+        assert np.all(ts_sample.features.time == nd_time)
+        assert np.all(ts_sample.targets.time == nd_time)
+
+    def test_id(self, ts_sample, feature_names, target_names):
+        assert ts_sample.is_feature(feature_names[0])
+        assert ts_sample.is_target(target_names[0])
+        assert not ts_sample.is_feature(target_names[0])
+        assert not ts_sample.is_target(feature_names[0])
+
+        assert ts_sample.features.is_feature(feature_names[0])
+        assert not ts_sample.features.is_feature(target_names[0])
+        assert not ts_sample.features.is_target(feature_names[0])
+        assert not ts_sample.features.is_target(target_names[0])
+        
+        assert ts_sample.targets.is_target(target_names[0])
+        assert not ts_sample.targets.is_target(feature_names[0])
+        assert not ts_sample.targets.is_feature(target_names[0])
+        assert not ts_sample.targets.is_feature(feature_names[0])
+
 
 class TestBasicOperations:
     def test_add_feature(self, ts_sample, arbitrary_vector):
@@ -105,4 +131,3 @@ class TestMathOperations:
         result = ts_sample.features["c"] / ts_sample.features["b"]
         expected_result = df_features["c"] / df_features["b"]
         assert np.all(result.values == expected_result.values)
-

@@ -1,6 +1,5 @@
 from sklearn.pipeline import Pipeline
 from .._timeseries import Timeseries, _TimeseriesView
-import pandas as pd
 from sklearn.utils._set_output import ADAPTERS_MANAGER, get_columns
 
 

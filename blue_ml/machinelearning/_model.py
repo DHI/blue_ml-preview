@@ -56,7 +56,7 @@ class ModelSetup:
         str_head = f"MODEL: '{self.name}'"
         str_built = f"Built: {self.model.built}"
         str_layers = "layers "
-        for l in self.model.layers:
+        for l in self.model.layers:  # noqa: E741
             str_layers = str_layers + "\n - " + str(l)
 
         def as_list(x):
@@ -68,7 +68,7 @@ class ModelSetup:
 
         def listed(name, lst):
             str_return = name
-            for l in lst:
+            for l in lst:  # noqa: E741
                 str_return = str_return + "\n - " + str(l)
             return str_return
 
@@ -393,70 +393,6 @@ class _Optimizer:
     @staticmethod
     def nesterov():
         return tf.keras.optimizers.SGD(nesterov=True)
-
-    @staticmethod
-    def adagrad():
-        return tf.keras.optimizers.Adagrad()
-
-    @staticmethod
-    def adadelta():
-        return tf.keras.optimizers.Adadelta()
-
-    @staticmethod
-    def adamax():
-        return tf.keras.optimizers.Adamax()
-
-    @staticmethod
-    def nadam():
-        return tf.keras.optimizers.Nadam()
-
-    @staticmethod
-    def ftrl():
-        return tf.keras.optimizers.Ftrl()
-
-    @staticmethod
-    def adamw():
-        return tf.keras.optimizers.AdamW()
-
-    @staticmethod
-    def nesterov():
-        return tf.keras.optimizers.SGD(nesterov=True)
-
-    @staticmethod
-    def adagrad():
-        return tf.keras.optimizers.Adagrad()
-
-    @staticmethod
-    def adadelta():
-        return tf.keras.optimizers.Adadelta()
-
-    @staticmethod
-    def adamax():
-        return tf.keras.optimizers.Adamax()
-
-    @staticmethod
-    def nadam():
-        return tf.keras.optimizers.Nadam()
-
-    @staticmethod
-    def ftrl():
-        return tf.keras.optimizers.Ftrl()
-
-    @staticmethod
-    def adamw():
-        return tf.keras.optimizers.AdamW()
-
-    @staticmethod
-    def nesterov():
-        return tf.keras.optimizers.SGD(nesterov=True)
-
-    @staticmethod
-    def adagrad():
-        return tf.keras.optimizers.Adagrad()
-
-    @staticmethod
-    def adadelta():
-        return tf.keras.optimizers.Adadelta()
 
 
 class ModelPresets:

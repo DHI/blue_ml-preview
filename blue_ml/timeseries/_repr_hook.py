@@ -25,9 +25,9 @@ from xarray.core.formatting import (
     filter_nondefault_indexes,
     indexes_repr,
     attrs_repr,
-    
 )
 from html import escape
+
 
 def array_repr_html(tsi, key) -> str:
     arr = tsi.ts._ds[key]

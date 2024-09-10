@@ -1,5 +1,4 @@
 from copy import deepcopy
-from typing import Iterable
 
 import mikeio
 import numpy as np
@@ -9,22 +8,13 @@ from darts.timeseries import TimeSeries as DartsTimeseries
 
 
 from ._repr_hook import dataset_repr, dataset_repr_html, array_repr_html
-from ._itemtype import ItemType
 from .plotting._plot import _Plotter
 
-from collections.abc import (
-    Callable,
-    Collection,
-    Hashable,
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    Sequence,
-)
+from collections.abc import Iterable
 
 # TODO
 # Add. sel/ .isel for attrs without dict
+
 
 class MathFunctions:
     def copy(self):
@@ -41,7 +31,7 @@ class MathFunctions:
         ts = self.copy()
         ts.values = result
         return ts
-    
+
     # Math methods ==========================================
 
     def __math_op__(self, other, op):
@@ -79,7 +69,6 @@ class MathFunctions:
 
 
 class DataAccessor:
-    
 
     # Iterable
     def __iter__(self):
@@ -99,7 +88,6 @@ class DataAccessor:
     @property
     def shape(self):
         return self.values.shape
-
 
     # Pandas methods ==========================================
     # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
@@ -253,7 +241,6 @@ class Timeseries(DataAccessor, MathFunctions):
         self.features = FeaturesView(self)
         self.targets = TargetsView(self)
 
-
     # Validate methods ==========================================
     def compare(self, other):
         # Compare data
@@ -280,13 +267,14 @@ class Timeseries(DataAccessor, MathFunctions):
         return True
 
     # Subscriptable =================================================
-    
-    
+
     def __setitem__(self, key, value):
         if key in self.names:
             self._ds[key].values = value
         else:
-            raise NotImplementedError(f"Cannot set item from Timeseries['{key}']. Use Timeseries.features['{key}'] or Timeseries.targets['{key}']")
+            raise NotImplementedError(
+                f"Cannot set item from Timeseries['{key}']. Use Timeseries.features['{key}'] or Timeseries.targets['{key}']"
+            )
 
     # repr =================================================
     def __repr__(self):
@@ -366,7 +354,7 @@ class Timeseries(DataAccessor, MathFunctions):
             Mapping of variable:(key:value), by default None
         kw_attrs : key-value pairs, optional
             Key-value pairs of variable:(key:value), by default None
-        """        
+        """
         self._init_attrs(attrs)
         self._init_attrs(kw_attrs)
 
@@ -402,7 +390,6 @@ class Timeseries(DataAccessor, MathFunctions):
 
     # Class methods =================================================
 
-
     def _xa_to_ds(self, xa, names=None):
         """xr.DataArray to xr.Dataset"""
         # QC
@@ -413,9 +400,8 @@ class Timeseries(DataAccessor, MathFunctions):
             raise ValueError("Time dimension is missing")
 
         if names is not None:
-            xa.name=names[0]
+            xa.name = names[0]
         return xa.to_dataset()
-
 
     def _ds_to_ds(self, ds):
         """xr.Dataset to xr.Dataset"""
@@ -427,24 +413,20 @@ class Timeseries(DataAccessor, MathFunctions):
             raise ValueError("Time dimension is missing")
         return ds
 
-
     def _mikeiods_to_ds(self, ds):
         """mikeio.Dataset to xr.Dataset"""
         ds = ds.to_xarray()
         return self._ds_to_ds(ds)
-
 
     def _mikeioda_to_ds(self, ds):
         """mikeio.DataArray to xr.DataArray to xr.Dataset"""
         ds = ds.to_xarray()
         return self._xa_to_ds(ds)
 
-
     def _df_to_ds(self, df):
         """pd.DataFrame to xr.Dataset"""
         df.index.name = "time"
         return df.to_xarray()
-
 
     def _nd_to_ds(self, data, names=None, index=None):
         """np.ndarray to pd.DataFrame to xr.Dataset"""
@@ -463,7 +445,6 @@ class Timeseries(DataAccessor, MathFunctions):
         df = pd.DataFrame(dseries)
         df.columns = [dseries.name]
         return self._df_to_ds(df)
-
 
     def _type_to_ds(self, data, names=None, index=None):
         """Accept multiple data types and convert to xr.Dataset"""
@@ -693,8 +674,8 @@ class Timeseries(DataAccessor, MathFunctions):
         return self.split(locations=split_threshold)
 
     def to_dataframe(self):
-        midx = [("X", l) for l in self._feature_names] + [
-            ("Y", l) for l in self._target_names
+        midx = [("X", l) for l in self._feature_names] + [  # noqa: E741
+            ("Y", l) for l in self._target_names  # noqa: E741
         ]
         df_out = self._ds.to_dataframe()
         df_out.columns = pd.MultiIndex.from_tuples(midx)
@@ -894,7 +875,6 @@ class _TimeseriesView(DataAccessor, MathFunctions):
             .replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
         )
 
-
     def _get_ds_subset(self):
         if self._x_class_ == "features":
             return self.ts._ds[self.ts._feature_names]
@@ -977,7 +957,7 @@ class FeaturesView(_TimeseriesView, DataAccessor, MathFunctions):
     @property
     def _target_names(self):
         return []
-    
+
     def __setitem__(self, key, value):
         if key in self._feature_names:
             self.ts._ds[key].values = value
@@ -1044,6 +1024,7 @@ class TargetsView(_TimeseriesView, DataAccessor, MathFunctions):
 
 class TimeseriesItem(MathFunctions):
     """Non-public xr.DataArray view class for item based operations"""
+
     def __init__(self, ts, key):
         self.ts = ts
         self.key = key
@@ -1055,7 +1036,7 @@ class TimeseriesItem(MathFunctions):
 
     def __repr__(self) -> str:
         return self.ts._ds[self.key].__repr__()
-    
+
     @property
     def values(self):
         return self.ts._ds[self.key].values
@@ -1067,6 +1048,7 @@ class TimeseriesItem(MathFunctions):
     @property
     def attrs(self):
         return self.ts._ds[self.key].attrs
+
     @attrs.setter
     def attrs(self, value):
         self.ts._ds[self.key].attrs = value
@@ -1074,6 +1056,6 @@ class TimeseriesItem(MathFunctions):
     # Data conversion
     def to_xarray(self):
         return self.ts._ds[self.key]
-    
+
     def to_dataframe(self):
         return self.to_xarray().to_dataframe()

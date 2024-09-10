@@ -208,7 +208,7 @@ class Timeseries(_BaseFunctions):
             raise NotImplementedError(
                 f"Cannot set item from Timeseries['{key}']. Use Timeseries.features['{key}'] or Timeseries.targets['{key}']"
             )
-        
+
     # Iterable
     def __iter__(self):
         self._pointer = 0
@@ -218,7 +218,7 @@ class Timeseries(_BaseFunctions):
         self._pointer += 1
         if self._pointer < (len(self.names) + 1):
             return self.to_dataframe().iloc[:, self._pointer - 1]
-        raise StopIteration    
+        raise StopIteration
 
     @property
     def shape(self):
@@ -376,7 +376,6 @@ class Timeseries(_BaseFunctions):
 
     def gaps(self, mode="all"):
         return self.to_darts().gaps(mode=mode)
-
 
     # Quality Assurance ==========================================
     def _validate_names(self):
@@ -559,7 +558,6 @@ class Timeseries(_BaseFunctions):
             ts._target_names.remove(value)
         return ts
 
-
     # Indexers =================================================
     def sel(
         self,
@@ -635,7 +633,8 @@ class Timeseries(_BaseFunctions):
 
     def to_dataframe(self):
         midx = [("X", l) for l in self._feature_names] + [  # noqa: E741
-            ("Y", l) for l in self._target_names  # noqa: E741
+            ("Y", l)
+            for l in self._target_names  # noqa: E741
         ]
         df_out = self._ds.to_dataframe()
         df_out.columns = pd.MultiIndex.from_tuples(midx)
@@ -883,21 +882,20 @@ class _TimeseriesData(Timeseries):
     @property
     def names(self):
         return list(self._get_ds_subset().data_vars)
-    
+
     @property
     def _feature_names(self):
         if self._x_class_ == "features":
             return self.ts._feature_names
         else:
             return []
-        
+
     @property
     def _target_names(self):
         if self._x_class_ == "targets":
             return self.ts._target_names
         else:
             return []
-
 
     @property
     def _names(self):

@@ -16,6 +16,7 @@ dependencies = [
 
 authors = [
   { name="Stephan Kistner",email="stki@dhigroup.com"},
+  { name="Jaume Palmer Real",email="japr@dhigroup.com"},
 ]
 
 description="Time series prediction, simplified"
@@ -35,6 +36,9 @@ classifiers = [
 [project.optional-dependencies]
 dev = ["pytest", "black"]
 
+[tool.setuptools.packages.find]
+exclude = ['nvidia*']
+
 test =  [
         "pytest",
         "pytest-cov",
@@ -47,5 +51,5 @@ notebooks = [
 
 
 [project.urls]
-"Homepage" = "https://github.com/DHI/blue.ml"
-"Bug Tracker" = "https://github.com/DHI/blue.ml/issues"
+"Homepage" = "https://github.com/DHI/blue_ml"
+"Bug Tracker" = "https://github.com/DHI/blue_ml/issues"

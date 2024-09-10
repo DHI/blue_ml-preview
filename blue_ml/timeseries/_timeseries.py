@@ -131,7 +131,7 @@ class Timeseries(_BaseFunctions):
                 self._feature_names = data._feature_names.copy()
                 self._target_names = data._target_names.copy()
             if isinstance(data, _TimeseriesData):
-                self._ds = data._get_ds_subset().copy()
+                self._ds = data._ds.copy()
                 if data._x_class_ == "features":
                     self._feature_names = data.ts._feature_names.copy()
                 if data._x_class_ == "targets":
@@ -620,13 +620,15 @@ class Timeseries(_BaseFunctions):
         # Legacy
         return self.split(locations=split_threshold)
 
-    def to_dataframe(self):
-        midx = [("X", l) for l in self._feature_names] + [  # noqa: E741
-            ("Y", l)
-            for l in self._target_names  # noqa: E741
-        ]
+    def to_dataframe(self, multiindex=True):
         df_out = self._ds.to_dataframe()
-        df_out.columns = pd.MultiIndex.from_tuples(midx)
+        if multiindex:
+            midx = [("X", l) for l in self._feature_names] + [  # noqa: E741
+                ("Y", l)
+                for l in self._target_names  # noqa: E741
+            ]
+
+            df_out.columns = pd.MultiIndex.from_tuples(midx)
 
         return df_out
 
@@ -733,28 +735,24 @@ class _TimeseriesData(Timeseries):
 
     def __repr__(self):
         return (
-            self._get_ds_subset()
+            self._ds()
             .__repr__()
             .replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
         )
 
     def _repr_html_(self):
         return (
-            self._get_ds_subset()
+            self._ds()
             ._repr_html_()
             .replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
         )
 
-    def _get_ds_subset(self):
-        return self.ts._ds[self.names]
-
-
     def to_dataframe(self):
-        return self._get_ds_subset().to_dataframe()
+        return super().to_dataframe(multiindex=False)
 
     @property
     def _ds(self):
-        return self._get_ds_subset()
+        return self.ts._ds[self.names]
 
     @property
     def _feature_names(self):
@@ -769,7 +767,6 @@ class _TimeseriesData(Timeseries):
             return self.ts._target_names
         else:
             return []
-
 
     def drop(self, value):
         fv = self.copy()
@@ -812,7 +809,6 @@ class TimeseriesFeatures(_TimeseriesData):
             attrs=attrs,
             join=join,
         )
-    
 
 
 class TimeseriesTargets(_TimeseriesData):

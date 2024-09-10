@@ -71,8 +71,8 @@ def dataset_repr_html(ts) -> str:
     sections = [
         dim_section(ds),
         coord_section(ds.coords),
-        datavar_section(ts.features._get_ds_subset(), name="Features"),
-        datavar_section(ts.targets._get_ds_subset(), name="Targets"),
+        datavar_section(ts.features._ds, name="Features"),
+        datavar_section(ts.targets._ds, name="Targets"),
         # index_section(_get_indexes_dict(ds.xindexes)),
         attr_section(ds.attrs),
     ]
@@ -102,7 +102,7 @@ def dataset_repr(ts):
 
     summary.append(
         data_vars_repr(
-            ts.features._get_ds_subset(),
+            ts.features._ds,
             col_width=col_width,
             max_rows=max_rows,
             title="Features",
@@ -111,7 +111,7 @@ def dataset_repr(ts):
 
     summary.append(
         data_vars_repr(
-            ts.targets._get_ds_subset(),
+            ts.targets._ds,
             col_width=col_width,
             max_rows=max_rows,
             title="Targets",

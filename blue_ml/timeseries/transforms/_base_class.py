@@ -8,7 +8,7 @@ from sklearn.base import (
     TransformerMixin,
 )
 
-from .._timeseries import Timeseries, _TimeseriesView
+from .._timeseries import Timeseries, _TimeseriesData
 from ..utils import select_items_from_attrs
 
 
@@ -33,7 +33,7 @@ class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerM
     def _check_features_format_(self, x: Union[pd.DataFrame, Timeseries]):
         if isinstance(x, pd.DataFrame):
             self.feature_names_in_ = x.columns
-        elif isinstance(x, Timeseries) | isinstance(x, _TimeseriesView):
+        elif isinstance(x, Timeseries) | isinstance(x, _TimeseriesData):
             self.feature_names_in_ = x.names
         else:
             raise ValueError(

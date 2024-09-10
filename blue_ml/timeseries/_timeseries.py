@@ -73,7 +73,7 @@ class Timeseries(_BaseFunctions):
 
     Parameters
     ----------
-    data : Timeseries | FeaturesView | TargetsView, optional
+    data : Timeseries | TimeseriesFeatures | TimeseriesTargets, optional
         Direct initialization from Timeseries-like class , by default None
     features : mikeio.DataArray | pd.DataFrame | xr.Dataset, optional
         Data for features, by default None
@@ -141,7 +141,7 @@ class Timeseries(_BaseFunctions):
                 self._ds = data._ds.copy()
                 self._feature_names = data._feature_names.copy()
                 self._target_names = data._target_names.copy()
-            if isinstance(data, _TimeseriesView):
+            if isinstance(data, _TimeseriesData):
                 self._ds = data._get_ds_subset().copy()
                 if data._x_class_ == "features":
                     self._feature_names = data.ts._feature_names.copy()
@@ -168,8 +168,8 @@ class Timeseries(_BaseFunctions):
 
         # Init sub classes
         self.plot = _Plotter(self)
-        self.features = FeaturesView(self)
-        self.targets = TargetsView(self)
+        self.features = TimeseriesFeatures(self)
+        self.targets = TimeseriesTargets(self)
 
     # Validate methods ==========================================
     def compare(self, other):
@@ -803,7 +803,7 @@ class Timeseries(_BaseFunctions):
         return deepcopy(self)
 
 
-class _TimeseriesView(Timeseries):
+class _TimeseriesData(Timeseries):
     """Hidden class for subset of timeseries data (targets or features)"""
 
     def __init__(self, ts):
@@ -919,7 +919,7 @@ class _TimeseriesView(Timeseries):
         return fv
 
 
-class FeaturesView(_TimeseriesView):
+class TimeseriesFeatures(_TimeseriesData):
     def __init__(self, ts):
         super().__init__(ts=ts)
         self._x_class_ = "features"
@@ -950,7 +950,7 @@ class FeaturesView(_TimeseriesView):
         )
 
 
-class TargetsView(_TimeseriesView):
+class TimeseriesTargets(_TimeseriesData):
     def __init__(self, ts):
         super().__init__(ts=ts)
         self._x_class_ = "targets"

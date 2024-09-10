@@ -810,16 +810,6 @@ class _TimeseriesData(Timeseries):
         self._x_class_ = "_features_or_targets_"
         self._item_class_ = "_X_or_Y_"
 
-    def __iter__(self):
-        self._pointer = 0
-        return self
-
-    def __next__(self):
-        self._pointer += 1
-        if self._pointer < (self.n_items + 1):
-            return self.to_dataframe().iloc[:, self._pointer - 1]
-        raise StopIteration
-
     def __repr__(self):
         return (
             self._get_ds_subset()

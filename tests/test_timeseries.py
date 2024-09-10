@@ -73,13 +73,15 @@ class TestAttributeAccess:
 
     def test_access_attrs(self, ts_sample):
         assert ts_sample["a"].attrs["k_test"] == "v_test"
+        assert "k_test" in ts_sample["a"].attrs.keys()
+        assert "k_test" in ts_sample.features["a"].attrs.keys()
 
     def test_names(self, ts_sample, feature_names, target_names):
         assert np.all(ts_sample.features.names == feature_names)
         assert np.all(ts_sample.targets.names == target_names)
         assert np.all(ts_sample.names == feature_names + target_names)
 
-    def test_time(self,ts_sample, nd_time):
+    def test_time(self, ts_sample, nd_time):
         assert np.all(ts_sample.time == nd_time)
         assert np.all(ts_sample.features.time == nd_time)
         assert np.all(ts_sample.targets.time == nd_time)
@@ -94,7 +96,7 @@ class TestAttributeAccess:
         assert not ts_sample.features.is_feature(target_names[0])
         assert not ts_sample.features.is_target(feature_names[0])
         assert not ts_sample.features.is_target(target_names[0])
-        
+
         assert ts_sample.targets.is_target(target_names[0])
         assert not ts_sample.targets.is_target(feature_names[0])
         assert not ts_sample.targets.is_feature(target_names[0])

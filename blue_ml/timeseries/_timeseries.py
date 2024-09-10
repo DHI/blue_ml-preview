@@ -117,19 +117,10 @@ class Timeseries(_BaseFunctions):
         join="inner",
         **kwargs,
     ):
-        # Sueprseded items
-        self._data_vars_features = {}
-        self._data_vars_targets = {}
-
         # Storage of data
         self._ds = self._init_empty_ds()
         self._feature_names = []
         self._target_names = []
-
-        # Not used
-        self._ds_features = []
-        self._ds_lables = []
-        self._history = []
 
         # Init from self-like classes
         if data is not None:
@@ -656,21 +647,6 @@ class Timeseries(_BaseFunctions):
         return len(self._ds.time)
 
     @property
-    def is_time_valid(self):
-        raise NotImplementedError("method not used anymore")
-        t0, t1 = self._time_all, self.time  # outer, inner
-        if (len(t0) == len(t1)) and (np.all(t0 == t1)):
-            return True
-        else:
-            return False
-
-    @property
-    def _time_all(self):
-        raise NotImplementedError("method not used anymore")
-        df_ = self.to_dataframe(join="outer")
-        return df_.index
-
-    @property
     def values(self):
         return self.to_dataframe().values
 
@@ -742,65 +718,6 @@ class Timeseries(_BaseFunctions):
             for v in self._ds.data_vars:
                 if v in self._ds and v in attrs_vars:
                     self._ds[v].attrs = attrs_vars[v]
-
-    def sel_attr(self, keyval_pair):
-        dct_attrs = self.attrs
-
-        def find_keys_in_dct(
-            keyval_pair,
-            dct_attrs,
-            dct_vars,
-        ):
-            keys_found = []
-            # Loop through attributes of each item
-            for k, attr_k in dct_attrs.items():
-                # Conv _AttributeDict to dict
-                dct_attr_k = attr_k.to_dict()
-                if np.all(
-                    [
-                        (key in dct_attr_k and val == dct_attr_k[key])
-                        for key, val in keyval_pair.items()
-                    ]
-                ):
-                    keys_found.append(k)
-            return {k: dct_vars[k] for k in keys_found}
-
-        _data_vars_features = find_keys_in_dct(
-            keyval_pair, dct_attrs["features"], self._data_vars_features
-        )
-        _data_vars_targets = find_keys_in_dct(
-            keyval_pair, dct_attrs["targets"], self._data_vars_targets
-        )
-        dct_cons = {
-            "_data_vars_features": _data_vars_features,
-            "_data_vars_targets": _data_vars_targets,
-        }
-
-        return self.__class__(dct_cons)
-
-    def attrs_unique(self, key=None):
-        dct_unique = {}
-        dct_attrs = self.attrs
-
-        def find_keys_in_dct(dct_attrs, dct_all):
-            for k, attr_k in dct_attrs.items():
-                # Conv _AttributeDict to dict
-                dct_attr_k = attr_k.to_dict()
-                for i, j in dct_attr_k.items():
-                    if i not in dct_all:
-                        dct_all[i] = set()
-                    dct_all[i].add(j)
-            return dct_all
-
-        dct_unique.update(find_keys_in_dct(dct_attrs["features"], dct_unique))
-        dct_unique.update(find_keys_in_dct(dct_attrs["targets"], dct_unique))
-        if key is not None:
-            if key in dct_unique:
-                return list(dct_unique[key])
-            else:
-                raise KeyError(f"No key named: {key}. Valid keys: {dct_unique.keys()}")
-
-        return dct_unique
 
     def copy(self):
         return deepcopy(self)

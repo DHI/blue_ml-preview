@@ -91,6 +91,7 @@ class GenericFeatureTransformer(_FeatureTransformer):
                     assert isinstance(
                         self.items, list
                     ), "items must be a string or a list of strings"
+                    items = self.items
         else:
             items = x.names
 

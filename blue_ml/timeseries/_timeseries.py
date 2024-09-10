@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from copy import deepcopy
 
 import mikeio
@@ -6,11 +7,8 @@ import pandas as pd
 import xarray as xr
 from darts.timeseries import TimeSeries as DartsTimeseries
 
-
-from ._repr_hook import dataset_repr, dataset_repr_html, array_repr_html
+from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-
-from collections.abc import Iterable
 
 # TODO
 # Add. sel/ .isel for attrs without dict
@@ -650,6 +648,10 @@ class Timeseries(_BaseFunctions):
         return len(self._target_names)
 
     @property
+    def n_items(self):
+        return len(self.names)
+
+    @property
     def n_time(self):
         return len(self._ds.time)
 
@@ -674,8 +676,8 @@ class Timeseries(_BaseFunctions):
 
     @values.setter
     def values(self, other):
-        for i, key in enumerate(self._ds.keys()):
-            self._ds[key].values = other[:, i]
+        for i, key in enumerate(self.names):
+            self.ts._ds[key].values = other[:, i]
 
     @property
     def names(self):
@@ -723,7 +725,9 @@ class Timeseries(_BaseFunctions):
     def _attrs(self):
         dct_attrs = {}
         attrs_main = self._ds.attrs
-        attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars}
+        attrs_vars = {
+            v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names
+        }
         dct_attrs["Timeseries"] = attrs_main
         dct_attrs.update(attrs_vars)
         return dct_attrs
@@ -833,38 +837,6 @@ class _TimeseriesData(Timeseries):
     def to_dataframe(self):
         return self._get_ds_subset().to_dataframe()
 
-    # Attributes based functions
-    @property
-    def _attrs(self):
-        dct_attrs = {}
-        attrs_main = self._ds.attrs
-        attrs_vars = {
-            v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names
-        }
-        dct_attrs["Timeseries"] = attrs_main
-        dct_attrs.update(attrs_vars)
-        return dct_attrs
-
-    @_attrs.setter
-    def _attrs(self, value):
-        if value is not None:
-            attrs_main = value["Timeseries"]
-            attrs_vars = {v: value[v] for v in self._ds.data_vars}
-
-            self._ds.attrs = attrs_main
-            for v in self._ds.data_vars:
-                if v in self._ds and v in attrs_vars:
-                    self._ds[v].attrs = attrs_vars[v]
-
-    @property
-    def values(self) -> np.ndarray:
-        return self.to_dataframe().values
-
-    @values.setter
-    def values(self, other):
-        for i, key in enumerate(self.names):
-            self.ts._ds[key].values = other[:, i]
-
     @property
     def _ds(self):
         return self._get_ds_subset()
@@ -890,10 +862,6 @@ class _TimeseriesData(Timeseries):
     @property
     def _names(self):
         return {"X": list(self._feature_names), "Y": list(self._target_names)}
-
-    @property
-    def n_items(self):
-        return len(self.names)
 
     def drop(self, value):
         fv = self.copy()

@@ -21,6 +21,11 @@ def nd_targets():
 
 
 @pytest.fixture
+def nd_all(nd_features, nd_targets):
+    return np.concatenate([nd_features, nd_targets], axis=1)
+
+
+@pytest.fixture
 def nd_time():
     reference_time = pd.date_range(start="1/1/2018", periods=10, freq="D")
     return reference_time
@@ -101,6 +106,11 @@ class TestAttributeAccess:
         assert not ts_sample.targets.is_target(feature_names[0])
         assert not ts_sample.targets.is_feature(target_names[0])
         assert not ts_sample.targets.is_feature(feature_names[0])
+
+    def test_shape(self, ts_sample, nd_features, nd_targets, nd_all):
+        assert ts_sample.shape == nd_all.shape
+        assert ts_sample.features.shape == nd_features.shape
+        assert ts_sample.targets.shape == nd_targets.shape
 
 
 class TestBasicOperations:

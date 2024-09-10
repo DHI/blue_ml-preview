@@ -746,10 +746,8 @@ class _TimeseriesData(Timeseries):
         )
 
     def _get_ds_subset(self):
-        if self._x_class_ == "features":
-            return self.ts._ds[self.ts._feature_names]
-        if self._x_class_ == "targets":
-            return self.ts._ds[self.ts._target_names]
+        return self.ts._ds[self.names]
+
 
     def to_dataframe(self):
         return self._get_ds_subset().to_dataframe()
@@ -757,10 +755,6 @@ class _TimeseriesData(Timeseries):
     @property
     def _ds(self):
         return self._get_ds_subset()
-
-    @property
-    def names(self):
-        return list(self._get_ds_subset().data_vars)
 
     @property
     def _feature_names(self):
@@ -776,9 +770,6 @@ class _TimeseriesData(Timeseries):
         else:
             return []
 
-    @property
-    def _names(self):
-        return {"X": list(self._feature_names), "Y": list(self._target_names)}
 
     def drop(self, value):
         fv = self.copy()
@@ -821,6 +812,7 @@ class TimeseriesFeatures(_TimeseriesData):
             attrs=attrs,
             join=join,
         )
+    
 
 
 class TimeseriesTargets(_TimeseriesData):

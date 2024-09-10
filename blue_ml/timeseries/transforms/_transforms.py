@@ -2,6 +2,7 @@ from typing import Callable, Dict, Literal, Union, Tuple
 
 import numpy as np
 import xarray as xr
+import pandas as pd
 
 from pandas import Timedelta
 from pandas.tseries.offsets import DateOffset
@@ -45,6 +46,29 @@ class AppliedFunction(GenericFeatureTransformer):
         for item in items:
             x_out._ds[item].values = self.func(x_out._ds[item].values)
         return x_out
+
+class ReplaceZerosWithOffset(GenericFeatureTransformer):
+
+    def __init__(
+        self, offset: float = 1e-8, **kwargs
+    ):
+        self._load_items_and_attr_equals(kwargs)
+        self.offset = offset
+
+    def replace_zero_with_offset(self, x: Union[pd.Series, np.array]) -> Union[pd.Series, np.array]:
+        x_out = x.copy()
+        x_out[x_out == 0] = self.offset
+        return x_out
+    
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out._ds[item].values = self.replace_zero_with_offset(x_out._ds[item].values)
+        return x_out
+    
+
 
 
 class FFTHarmonics(LimitedFeatureTransformer):

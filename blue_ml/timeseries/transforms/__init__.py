@@ -1,6 +1,7 @@
 from ._transforms import (
     AppliedFunction,
     DecomposeDirections,
+    ReplaceZerosWithOffset,
     AssertNames,
     Resample,
     Rename,
@@ -11,6 +12,7 @@ from ._transforms import (
 __all__ = [
     "AppliedFunction",
     "DecomposeDirections",
+    "ReplaceZerosWithOffset",
     "AssertNames",
     "Resample",
     "Rename",

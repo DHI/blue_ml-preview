@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 from copy import deepcopy
+from enum import Enum
 
 import mikeio
 import numpy as np
@@ -9,6 +10,12 @@ from darts.timeseries import TimeSeries as DartsTimeseries
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
+
+
+class _ItemClass(Enum):
+    TARGETS = "targets"
+    FEATURES = "features"
+
 
 # TODO
 # Add. sel/ .isel for attrs without dict
@@ -132,9 +139,9 @@ class Timeseries(_BaseFunctions):
                 self._target_names = data._target_names.copy()
             if isinstance(data, _TimeseriesData):
                 self._ds = data._ds.copy()
-                if data._x_class_ == "features":
+                if data._item_class_ == _ItemClass.FEATURES:
                     self._feature_names = data.ts._feature_names.copy()
-                if data._x_class_ == "targets":
+                if data._item_class_ == _ItemClass.TARGETS:
                     self._target_names = data.ts._target_names.copy()
 
         # Preferred initialization methods
@@ -451,7 +458,7 @@ class Timeseries(_BaseFunctions):
     def _add_items(
         self,
         data,
-        feature_or_target="features",
+        feature_or_target: _ItemClass,
         attrs=None,
         names=None,
         time=None,
@@ -484,9 +491,9 @@ class Timeseries(_BaseFunctions):
                 )
 
         # Save names
-        if feature_or_target == "features":
+        if feature_or_target == _ItemClass.FEATURES:
             [self._feature_names.append(i) for i in item_names]
-        if feature_or_target == "targets":
+        if feature_or_target == _ItemClass.TARGETS:
             [self._target_names.append(i) for i in item_names]
 
         # Merge with backend data array
@@ -515,7 +522,7 @@ class Timeseries(_BaseFunctions):
             data,
             names=names,
             time=time,
-            feature_or_target="features",
+            feature_or_target=_ItemClass.FEATURES,
             attrs=attrs,
             join=join,
         )
@@ -533,7 +540,7 @@ class Timeseries(_BaseFunctions):
             data,
             names=names,
             time=time,
-            feature_or_target="targets",
+            feature_or_target=_ItemClass.TARGETS,
             attrs=attrs,
             join=join,
         )
@@ -728,23 +735,18 @@ class Timeseries(_BaseFunctions):
 class _TimeseriesData(Timeseries):
     """Hidden class for subset of timeseries data (targets or features)"""
 
-    def __init__(self, ts):
-        self.ts = ts
-        self._x_class_ = "_features_or_targets_"
-        self._item_class_ = "_X_or_Y_"
-
     def __repr__(self):
         return (
-            self._ds()
+            self._ds
             .__repr__()
-            .replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
+            .replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
         )
 
     def _repr_html_(self):
         return (
-            self._ds()
+            self._ds
             ._repr_html_()
-            .replace("xarray.Dataset", f"Timeseries.{self._x_class_}View")
+            .replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
         )
 
     def to_dataframe(self):
@@ -756,14 +758,14 @@ class _TimeseriesData(Timeseries):
 
     @property
     def _feature_names(self):
-        if self._x_class_ == "features":
+        if self._item_class_ == _ItemClass.FEATURES:
             return self.ts._feature_names
         else:
             return []
 
     @property
     def _target_names(self):
-        if self._x_class_ == "targets":
+        if self._item_class_ == _ItemClass.TARGETS:
             return self.ts._target_names
         else:
             return []
@@ -782,9 +784,8 @@ class _TimeseriesData(Timeseries):
 
 class TimeseriesFeatures(_TimeseriesData):
     def __init__(self, ts):
-        super().__init__(ts=ts)
-        self._x_class_ = "features"
-        self._item_class_ = "X"
+        self.ts = ts
+        self._item_class_ = _ItemClass.FEATURES
 
     def __setitem__(self, key, value):
         if key in self._feature_names:
@@ -805,7 +806,7 @@ class TimeseriesFeatures(_TimeseriesData):
             data,
             names=names,
             time=time,
-            feature_or_target="features",
+            feature_or_target=_ItemClass.FEATURES,
             attrs=attrs,
             join=join,
         )
@@ -813,9 +814,8 @@ class TimeseriesFeatures(_TimeseriesData):
 
 class TimeseriesTargets(_TimeseriesData):
     def __init__(self, ts):
-        super().__init__(ts=ts)
-        self._x_class_ = "targets"
-        self._item_class_ = "Y"
+        self.ts = ts
+        self._item_class_ = _ItemClass.TARGETS
 
     def __setitem__(self, key, value):
         if key in self._target_names:
@@ -836,7 +836,7 @@ class TimeseriesTargets(_TimeseriesData):
             data,
             names=names,
             time=time,
-            feature_or_target="targets",
+            feature_or_target=_ItemClass.TARGETS,
             attrs=attrs,
             join=join,
         )

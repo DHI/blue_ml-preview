@@ -22,7 +22,6 @@ class _Plotter:
             n_features = ts.n_features
             n_targets = ts.n_targets
             n_items = n_features + n_targets
-            names = ts.features.names + ts.targets.names
 
             for k, v in ts._data_vars_features.items():
                 x = v.time
@@ -47,9 +46,6 @@ class _Plotter:
             n_features = np.sum(valid_groups_features)
             n_targets = np.sum(valid_group_targets)
             n_items = n_features + n_targets
-            names = [i for i, j in zip(unique_groups, valid_groups_features) if j] + [
-                i for i, j in zip(unique_groups, valid_group_targets) if j
-            ]
 
             # Init plot
             if figsize is None:

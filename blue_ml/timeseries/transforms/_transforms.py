@@ -132,7 +132,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
                     )
                     x_out.add_feature(
                         data=new_data,
-                        rename=[name],
+                        names=[name],
                     )
 
         return x_out
@@ -180,11 +180,11 @@ class DecomposeDirections(LimitedFeatureTransformer):
             transform_data_y = np.sin(transform_data)
 
             if x_out.is_feature(item):
-                x_out.add_feature(transform_data_x, rename=[item + self.suffixes["x"]])
-                x_out.add_feature(transform_data_y, rename=[item + self.suffixes["y"]])
+                x_out.add_feature(transform_data_x, names=[item + self.suffixes["x"]])
+                x_out.add_feature(transform_data_y, names=[item + self.suffixes["y"]])
             if x_out.is_target(item):
-                x_out.add_target(transform_data_x, rename=[item + self.suffixes["x"]])
-                x_out.add_target(transform_data_y, rename=[item + self.suffixes["y"]])
+                x_out.add_target(transform_data_x, names=[item + self.suffixes["x"]])
+                x_out.add_target(transform_data_y, names=[item + self.suffixes["y"]])
 
             if self.replace:
                 x_out = x_out.drop(item)

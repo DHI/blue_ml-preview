@@ -1,6 +1,5 @@
 from sklearn.pipeline import Pipeline
-from .._timeseries import Timeseries, _TimeseriesView
-import pandas as pd
+from .._timeseries import Timeseries, _TimeseriesData
 from sklearn.utils._set_output import ADAPTERS_MANAGER, get_columns
 
 
@@ -39,7 +38,7 @@ class BlueAdapter:
         columns = get_columns(columns)
 
         if not inplace or not isinstance(X_output, Timeseries):
-            if isinstance(X_output, _TimeseriesView):
+            if isinstance(X_output, _TimeseriesData):
                 return Timeseries(X_output)
 
             if isinstance(X_output, Timeseries):

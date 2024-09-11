@@ -6,10 +6,12 @@ import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-from darts.timeseries import TimeSeries as DartsTimeseries
+from darts.timeseries import TimeSeries as DartsTimeSeries
+from darts.utils.missing_values import fill_missing_values
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
+from typing import Union
 
 
 class _ItemClass(Enum):
@@ -364,11 +366,57 @@ class Timeseries(_BaseFunctions):
         xa_ = ds.to_dataarray("component")
         # Correct order
         xa_ = xa_.expand_dims({"sample": 1}).transpose("time", "component", "sample")
-        return DartsTimeseries(xa_)
+        return DartsTimeSeries(xa_)
 
     # Darts methods ==========================================
     def to_darts(self):
         return self._ds_to_darts(self._ds)
+    
+    @classmethod
+    def from_darts(cls, ts: DartsTimeSeries, features=None, targets=None, attrs=None):
+        # Convert to xarray
+        ds = ts._xa.to_dataset('component').isel({'sample':0})
+        if features is not None:
+            features = ds[features]
+        if targets is not None:
+            targets = ds[targets]
+        return cls(features=features, targets=targets, attrs=attrs)
+    
+    def fill_missing_values(self, fill: Union[str, float] = "auto", **interpolate_kwargs):
+        """
+        Fills missing values in the provided time series
+
+        wraps the `darts.utils.missing_values.fill_missing_values` method
+
+        Parameters
+        ----------
+        fill
+            The value used to replace the missing values.
+            If set to 'auto', will auto-fill missing values using the `pandas.Dataframe.interpolate()` method.
+        interpolate_kwargs
+            Keyword arguments for `pandas.Dataframe.interpolate()`, only used when fit is set to 'auto'.
+            See `the documentation
+            <https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.interpolate.html>`_
+            for the list of supported parameters.
+
+        Returns
+        -------
+        Timeseries
+            A new Timeseries with all missing values filled according to the rules above.
+        """
+        return self._darts_wrapper(fill_missing_values, fill=fill, **interpolate_kwargs)
+
+    def _darts_wrapper(self, func, **kwargs):
+        # Meta to keep
+        attrs = {var: self._ds[var].attrs for var in self.names}
+        # To darts
+        td = self.to_darts()
+        # Apply darts function
+        td_ = func(td,**kwargs)
+        # to Timeseries
+        return Timeseries.from_darts(td_,features=self.features.names,targets=self.targets.names,attrs=attrs)
+
+
 
     def gaps(self, mode="all"):
         return self.to_darts().gaps(mode=mode)

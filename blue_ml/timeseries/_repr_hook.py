@@ -7,6 +7,10 @@ from xarray.core.formatting_html import (
     _get_indexes_dict,
     attr_section,
     _obj_repr,
+    OrderedDict,
+    format_dims,
+    array_section,
+    index_section,
 )
 from xarray.core.formatting import (
     render_human_readable_nbytes,
@@ -25,6 +29,37 @@ from xarray.core.formatting import (
 from html import escape
 
 
+def array_repr_html(tsi, key) -> str:
+    arr = tsi.ts._ds[key]
+    dims = OrderedDict((k, v) for k, v in zip(arr.dims, arr.shape))
+    if hasattr(arr, "xindexes"):
+        indexed_dims = arr.xindexes.dims
+    else:
+        indexed_dims = {}
+
+    obj_type = f"blue_ml.{type(tsi).__name__}"
+    arr_name = f"'{arr.name}'" if getattr(arr, "name", None) else ""
+
+    header_components = [
+        f"<div class='xr-obj-type'>{obj_type}</div>",
+        f"<div class='xr-array-name'>{arr_name}</div>",
+        format_dims(dims, indexed_dims),
+    ]
+
+    sections = [array_section(arr)]
+
+    if hasattr(arr, "coords"):
+        sections.append(coord_section(arr.coords))
+
+    if hasattr(arr, "xindexes"):
+        indexes = _get_indexes_dict(arr.xindexes)
+        sections.append(index_section(indexes))
+
+    sections.append(attr_section(arr.attrs))
+
+    return _obj_repr(arr, header_components, sections)
+
+
 def dataset_repr_html(ts) -> str:
     """xr.core.formatting_html"""
     ds = ts._ds
@@ -36,8 +71,8 @@ def dataset_repr_html(ts) -> str:
     sections = [
         dim_section(ds),
         coord_section(ds.coords),
-        datavar_section(ts.features._get_ds_subset(), name="Features"),
-        datavar_section(ts.targets._get_ds_subset(), name="Targets"),
+        datavar_section(ts.features._ds, name="Features"),
+        datavar_section(ts.targets._ds, name="Targets"),
         # index_section(_get_indexes_dict(ds.xindexes)),
         attr_section(ds.attrs),
     ]
@@ -67,7 +102,7 @@ def dataset_repr(ts):
 
     summary.append(
         data_vars_repr(
-            ts.features._get_ds_subset(),
+            ts.features._ds,
             col_width=col_width,
             max_rows=max_rows,
             title="Features",
@@ -76,7 +111,7 @@ def dataset_repr(ts):
 
     summary.append(
         data_vars_repr(
-            ts.targets._get_ds_subset(),
+            ts.targets._ds,
             col_width=col_width,
             max_rows=max_rows,
             title="Targets",

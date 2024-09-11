@@ -82,7 +82,6 @@ class WindowGenerator:
             data = np.array(data, dtype=np.float32)
         else:
             n_features = data.shape[1]
-            n_labels = data_labels.shape[1]
             data = np.concatenate([data, data_labels], axis=1, dtype=np.float32)
 
         def split_window(features):

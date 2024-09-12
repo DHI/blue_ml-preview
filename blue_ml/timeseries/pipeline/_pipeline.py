@@ -1,6 +1,7 @@
+from numpy import ndarray
 from sklearn.pipeline import Pipeline
 from .._timeseries import Timeseries, _TimeseriesData
-from sklearn.utils._set_output import ADAPTERS_MANAGER, get_columns
+from sklearn.utils._set_output import ADAPTERS_MANAGER, get_columns, _wrap_method_output
 
 
 class BlueAdapter:
@@ -171,3 +172,42 @@ class BluePipeline(Pipeline):
         super().__init__(steps, memory=memory, verbose=verbose)
         # Makes I/O consistent with BlueML
         self.set_output(transform="blueml")
+        # Hook on "inverse_transform"  output wrapper
+        for step_name, step in self.steps:
+            # Only wrap methods defined by cls itself
+            if "inverse_transform" not in step.__class__.__dict__:
+                continue
+            wrapped_method = _wrap_method_output(getattr(step.__class__, "inverse_transform"), "transform")
+            setattr(step.__class__, "inverse_transform", wrapped_method)
+
+    def inverse_transform(self, X=None, **params) :
+        """Apply `inverse_transform` for each step in a reverse order.
+
+        All estimators in the pipeline must support `inverse_transform`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_transformed_features)
+            Data samples, where ``n_samples`` is the number of samples and
+            ``n_features`` is the number of features. Must fulfill
+            input requirements of last step of pipeline's
+            ``inverse_transform`` method.
+
+        **params : dict of str -> object
+            Parameters requested and accepted by steps. Each step must have
+            requested certain metadata for these parameters to be forwarded to
+            them.
+
+            .. versionadded:: 1.4
+                Only available if `enable_metadata_routing=True`. See
+                :ref:`Metadata Routing User Guide <metadata_routing>` for more
+                details.
+
+        Returns
+        -------
+        X : Timeseries
+            Inverse transformed data, that is, data in the original feature
+            space.
+        """
+        X = super().inverse_transform(X, **params)
+        return X

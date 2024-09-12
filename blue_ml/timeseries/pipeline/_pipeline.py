@@ -179,35 +179,3 @@ class BluePipeline(Pipeline):
                 continue
             wrapped_method = _wrap_method_output(getattr(step.__class__, "inverse_transform"), "transform")
             setattr(step.__class__, "inverse_transform", wrapped_method)
-
-    def inverse_transform(self, X=None, **params) :
-        """Apply `inverse_transform` for each step in a reverse order.
-
-        All estimators in the pipeline must support `inverse_transform`.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_transformed_features)
-            Data samples, where ``n_samples`` is the number of samples and
-            ``n_features`` is the number of features. Must fulfill
-            input requirements of last step of pipeline's
-            ``inverse_transform`` method.
-
-        **params : dict of str -> object
-            Parameters requested and accepted by steps. Each step must have
-            requested certain metadata for these parameters to be forwarded to
-            them.
-
-            .. versionadded:: 1.4
-                Only available if `enable_metadata_routing=True`. See
-                :ref:`Metadata Routing User Guide <metadata_routing>` for more
-                details.
-
-        Returns
-        -------
-        X : Timeseries
-            Inverse transformed data, that is, data in the original feature
-            space.
-        """
-        X = super().inverse_transform(X, **params)
-        return X

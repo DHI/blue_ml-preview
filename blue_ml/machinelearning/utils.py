@@ -10,6 +10,23 @@ from darts import TimeSeries
 from darts.dataprocessing.transformers import Scaler
 from darts.utils.model_selection import train_test_split
 
+from statsmodels.tsa.stattools import ccf
+
+
+def ccf_(x: np.array | pd.Series, y: np.array | pd.Series, nlags: int = 30):
+
+    if isinstance(x, pd.Series):
+        x = x.values
+
+    if isinstance(y, pd.Series):
+        y = y.values
+
+    ccf_left = ccf(y, x, nlags=nlags)[::-1][:-1]
+    ccf_right = ccf(x, y, nlags=nlags)
+    ccf_values = np.concatenate([ccf_left, ccf_right])
+    lag_axis = np.arange(-(nlags - 1), nlags)
+    return pd.Series(ccf_values, index=lag_axis)
+
 
 def get_lm_params(
     var1: pd.Series,
@@ -26,17 +43,13 @@ def get_lm_params(
     return intercept, slope
 
 
-def get_modelling_elements(
-    target: pd.Series, features: pd.DataFrame, drop_features=None
-):
+def get_modelling_elements(target: pd.Series, features: pd.DataFrame, drop_features=None):
 
     target = target.copy()
     features = features.copy()
 
     ones = pd.DataFrame({"one": [1]})
-    target_as_series = TimeSeries.from_series(
-        pd_series=target, freq="h", static_covariates=ones
-    )
+    target_as_series = TimeSeries.from_series(pd_series=target, freq="h", static_covariates=ones)
 
     global_columns = [cn for cn in features.columns if "local" not in cn]
     features_df = features[global_columns]
@@ -97,9 +110,7 @@ def get_index_tuples_for_training(
             # Generate combinations of length r and add them to the all_combinations list
             all_combinations.extend(combinations(lst, r))
 
-        consecutive_combinations = [
-            c for c in all_combinations if values_are_consecutive(c)
-        ]
+        consecutive_combinations = [c for c in all_combinations if values_are_consecutive(c)]
         return consecutive_combinations
 
     def filter_combinations(all_combinations: List[Tuple[int]]) -> List[Tuple[int]]:
@@ -120,9 +131,7 @@ def get_index_tuples_for_training(
 
         filtered_combinations = []
         for length in lengths:
-            combinations_of_length = [
-                comb for comb in all_combinations if len(comb) == length
-            ]
+            combinations_of_length = [comb for comb in all_combinations if len(comb) == length]
             unique_elements = {num for comb in combinations_of_length for num in comb}
             element_count = {num: 0 for num in unique_elements}
 
@@ -137,9 +146,7 @@ def get_index_tuples_for_training(
             filtered_combinations.extend(filtered_combinations_of_length)
 
         # Remove duplicates and sort the final list of filtered combinations
-        filtered_combinations = sorted(
-            set(filtered_combinations), key=lambda x: (len(x), x)
-        )
+        filtered_combinations = sorted(set(filtered_combinations), key=lambda x: (len(x), x))
 
         return filtered_combinations
 

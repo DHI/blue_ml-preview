@@ -1,11 +1,11 @@
-import pandas as pd
 import numpy as np
 
 import matplotlib.pyplot as plt
 import plotly.graph_objects as go
 
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
-from statsmodels.tsa.stattools import ccf
+
+from blue_ml.machinelearning.utils import ccf_
 
 
 def plot_acf_pacf(x, n_lags):
@@ -19,20 +19,11 @@ def plot_acf_pacf(x, n_lags):
 
 def plot_ccf(output, variables, n_lags=30, titles=None, ylim=(-0.9, 1)):
 
-    def ccf_(x, y, nlags=30):
-        ccf_left = ccf(y, x, nlags=nlags)[::-1][:-1]
-        ccf_right = ccf(x, y, nlags=nlags)
-        ccf_values = np.concatenate([ccf_left, ccf_right])
-        lag_axis = np.arange(-(nlags - 1), nlags)
-        return pd.Series(ccf_values, index=lag_axis)
-
     n_subplots = len(variables)
     if not titles:
         titles = ["output"] + ["" for _ in range(n_subplots)]
 
-    fig, axes = plt.subplots(
-        1, n_subplots, figsize=((n_subplots * 3) + 1, 3), sharey=True
-    )
+    fig, axes = plt.subplots(1, n_subplots, figsize=((n_subplots * 3) + 1, 3), sharey=True)
 
     for i, var_title in enumerate(zip(variables, titles[1:])):
         var, title = var_title
@@ -79,9 +70,7 @@ def plot_matched_results_with_plotly(data, modeldict, other_models=[]):
         trace = go.Scatter(x=time_index, y=y, mode="lines", name=name, line=style)
         other_traces.append(trace)
 
-    layout = go.Layout(
-        title="Comparison", xaxis=dict(title="Index"), yaxis=dict(title="Values")
-    )
+    layout = go.Layout(title="Comparison", xaxis=dict(title="Index"), yaxis=dict(title="Values"))
 
     fig = go.Figure(data=[trace1] + other_traces, layout=layout)
     fig.show()

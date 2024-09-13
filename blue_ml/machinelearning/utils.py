@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 
 from itertools import combinations
-from typing import List, Tuple
+from typing import List, Tuple, Union
 
 import statsmodels.api as sm
 
@@ -13,7 +13,7 @@ from darts.utils.model_selection import train_test_split
 from statsmodels.tsa.stattools import ccf
 
 
-def ccf_(x: np.array | pd.Series, y: np.array | pd.Series, nlags: int = 30):
+def ccf_(x: Union[np.array, pd.Series], y: Union[np.array, pd.Series], nlags: int = 30):
 
     if isinstance(x, pd.Series):
         x = x.values

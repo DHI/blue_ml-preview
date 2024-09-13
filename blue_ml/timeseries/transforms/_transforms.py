@@ -298,3 +298,14 @@ class Resample(_SampleTransformer):
         x_out = x_out.resample(self.resample_freq, method=self.method)
 
         return x_out
+
+class FillMissing(GenericFeatureTransformer):
+    def __init__(self, fill: str | float = "auto", **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.fill = fill
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.fill_missing_values(fill=self.fill)
+
+        return x_out
+

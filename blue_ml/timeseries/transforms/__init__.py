@@ -6,6 +6,7 @@ from ._transforms import (
     Rename,
     Scale,
     FFTHarmonics,
+    FillMissing,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "Rename",
     "Scale",
     "FFTHarmonics",
+    "FillMissing",
 ]

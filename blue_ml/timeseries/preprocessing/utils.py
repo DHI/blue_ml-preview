@@ -5,7 +5,7 @@ import mikeio
 import numpy as np
 import xarray as xr
 
-from typing import List, Dict, Literal, Optional, Callable, Tuple
+from typing import List, Dict, Literal, Union, Optional, Callable, Tuple
 
 from darts import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
@@ -87,6 +87,22 @@ def update_item_name(
         new_var_name = f"{new_var_name}{appendix_sep}{suffix}"
 
     return new_var_name + variable_source_separator + source
+
+
+def copy_item_attributes(
+    x: Timeseries, from_item: str, to_item: str, unchanged: Optional[Union[str, List[str]]] = ["name"]
+) -> Timeseries:
+
+    if "__len__" not in dir(unchanged):
+        unchanged = [unchanged]
+
+    original_attributes = x[to_item].attrs
+    new_attributes = x[from_item].attrs
+    for attr in unchanged:
+        new_attributes[attr] = original_attributes[attr]
+
+    x.set_attrs({to_item: new_attributes})
+    return x
 
 
 def compile_timeseries_from_dfs0_files(

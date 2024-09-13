@@ -16,6 +16,7 @@ from ._base_class import (
     _SampleTransformer,
 )
 from blue_ml.machinelearning.utils import ccf_
+from blue_ml.timeseries.preprocessing.utils import update_item_name
 
 
 class AppliedFunction(GenericFeatureTransformer):
@@ -82,14 +83,19 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
                 ccf_results.append(ccf_as_series)
 
                 if np.abs(max_lag) > 0:
-                    features_as_df[f"{col}.L{max_lag}"] = features_as_df[col].shift(max_lag)
+                    newcol = update_item_name(col, suffix=f"L{max_lag}", appendix_sep=".")
+                    features_as_df[newcol] = features_as_df[col].shift(max_lag)
+                    features_as_df.drop(columns=[col], inplace=True)
+
+                    attributes[newcol] = attributes[col]
+                    del attributes[col]
 
         features_as_df = features_as_df.dropna()
         targets_as_df = targets_as_df.loc[features_as_df.index].copy()
 
         features_with_lags = xr.Dataset.from_dataframe(features_as_df)
         targets_with_lags = xr.Dataset.from_dataframe(targets_as_df)
-        for var in datavars:
+        for var in attributes.keys():
             try:
                 features_with_lags[var].attrs = attributes[var]
             except KeyError:
@@ -229,7 +235,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
         If `items` and `attr_equals` are provided at the same time
     """
 
-    def __init__(self, replace: bool = True, suffix_x: str = "_X", suffix_y: str = "_Y", **kwargs):
+    def __init__(self, replace: bool = True, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
@@ -244,12 +250,15 @@ class DecomposeDirections(LimitedFeatureTransformer):
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
+            new_item_name_x = update_item_name(item, suffix=self.suffixes["x"])
+            new_item_name_y = update_item_name(item, suffix=self.suffixes["y"])
+
             if x_out.is_feature(item):
-                x_out.add_feature(transform_data_x, names=[item + self.suffixes["x"]])
-                x_out.add_feature(transform_data_y, names=[item + self.suffixes["y"]])
+                x_out.add_feature(transform_data_x, names=[new_item_name_x])
+                x_out.add_feature(transform_data_y, names=[new_item_name_y])
             if x_out.is_target(item):
-                x_out.add_target(transform_data_x, names=[item + self.suffixes["x"]])
-                x_out.add_target(transform_data_y, names=[item + self.suffixes["y"]])
+                x_out.add_target(transform_data_x, names=[new_item_name_x])
+                x_out.add_target(transform_data_y, names=[new_item_name_y])
 
             if self.replace:
                 x_out = x_out.drop(item)

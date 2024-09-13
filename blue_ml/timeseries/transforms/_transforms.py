@@ -16,6 +16,8 @@ from ._base_class import (
     _SampleTransformer,
 )
 from blue_ml.timeseries.preprocessing.utils import update_item_name
+from blue_ml.analysis.temporal import crosscorrelation
+
 
 class AppliedFunction(GenericFeatureTransformer):
     """Apply a function to each data variable in this dataset
@@ -72,7 +74,7 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
 
         ccf_results = []
         for col in x.features.names:
-            ccf_as_series = ccf_(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
+            ccf_as_series = crosscorrelation(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
             if ccf_as_series.abs().max() > self.cc_threshold:
 
                 max_lag = -ccf_as_series.abs().idxmax()

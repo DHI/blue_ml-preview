@@ -14,6 +14,7 @@ from ._base_class import (
     LimitedFeatureTransformer,
     _SampleTransformer,
 )
+from blue_ml.timeseries.preprocessing.utils import update_item_name
 
 
 class AppliedFunction(GenericFeatureTransformer):
@@ -98,9 +99,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
         items = self._get_items_to_transform(x_out)
-        assert all(
-            [isinstance(item, str) for item in items]
-        ), "For this transformer, items should be strings"
+        assert all([isinstance(item, str) for item in items]), "For this transformer, items should be strings"
 
         for item in items:
             signal = x_out._ds[item].values
@@ -109,9 +108,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
 
             # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
             # we might need a better version to ensure that we capture the peaks
-            peak_indexes, peak_details = find_peaks(
-                yf_n, prominence=self.peak_prominence, distance=self.peak_distance
-            )
+            peak_indexes, peak_details = find_peaks(yf_n, prominence=self.peak_prominence, distance=self.peak_distance)
             for i in peak_indexes:
                 freq_i = xf[i]
                 amp_i = np.abs(yf[i])
@@ -162,9 +159,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
         If `items` and `attr_equals` are provided at the same time
     """
 
-    def __init__(
-        self, replace: bool = True, suffix_x: str = "_X", suffix_y: str = "_Y", **kwargs
-    ):
+    def __init__(self, replace: bool = True, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
@@ -179,12 +174,15 @@ class DecomposeDirections(LimitedFeatureTransformer):
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
+            new_item_name_x = update_item_name(item, suffix=self.suffixes["x"])
+            new_item_name_y = update_item_name(item, suffix=self.suffixes["y"])
+
             if x_out.is_feature(item):
-                x_out.add_feature(transform_data_x, names=[item + self.suffixes["x"]])
-                x_out.add_feature(transform_data_y, names=[item + self.suffixes["y"]])
+                x_out.add_feature(transform_data_x, names=[new_item_name_x])
+                x_out.add_feature(transform_data_y, names=[new_item_name_y])
             if x_out.is_target(item):
-                x_out.add_target(transform_data_x, names=[item + self.suffixes["x"]])
-                x_out.add_target(transform_data_y, names=[item + self.suffixes["y"]])
+                x_out.add_target(transform_data_x, names=[new_item_name_x])
+                x_out.add_target(transform_data_y, names=[new_item_name_y])
 
             if self.replace:
                 x_out = x_out.drop(item)

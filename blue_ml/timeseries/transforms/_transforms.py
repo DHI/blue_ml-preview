@@ -15,6 +15,7 @@ from ._base_class import (
     LimitedFeatureTransformer,
     _SampleTransformer,
 )
+from blue_ml.timeseries.preprocessing.utils import update_item_name
 
 class AppliedFunction(GenericFeatureTransformer):
     """Apply a function to each data variable in this dataset

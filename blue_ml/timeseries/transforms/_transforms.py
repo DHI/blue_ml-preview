@@ -15,7 +15,7 @@ from ._base_class import (
     LimitedFeatureTransformer,
     _SampleTransformer,
 )
-from blue_ml.machinelearning.utils import ccf_
+from blue_ml.analysis.temporal import ccf_
 from blue_ml.timeseries.preprocessing.utils import update_item_name
 
 

@@ -2,30 +2,13 @@ import pandas as pd
 import numpy as np
 
 from itertools import combinations
-from typing import List, Tuple, Union
+from typing import List, Tuple
 
 import statsmodels.api as sm
 
 from darts import TimeSeries
 from darts.dataprocessing.transformers import Scaler
 from darts.utils.model_selection import train_test_split
-
-from statsmodels.tsa.stattools import ccf
-
-
-def ccf_(x: Union[np.array, pd.Series], y: Union[np.array, pd.Series], nlags: int = 30):
-
-    if isinstance(x, pd.Series):
-        x = x.values
-
-    if isinstance(y, pd.Series):
-        y = y.values
-
-    ccf_left = ccf(y, x, nlags=nlags)[::-1][:-1]
-    ccf_right = ccf(x, y, nlags=nlags)
-    ccf_values = np.concatenate([ccf_left, ccf_right])
-    lag_axis = np.arange(-(nlags - 1), nlags)
-    return pd.Series(ccf_values, index=lag_axis)
 
 
 def get_lm_params(

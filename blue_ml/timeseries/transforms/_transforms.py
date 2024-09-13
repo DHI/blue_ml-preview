@@ -2,6 +2,7 @@ from typing import Callable, Dict, Literal, Union, Tuple
 
 import numpy as np
 import xarray as xr
+import pandas as pd
 
 from pandas import Timedelta
 from pandas.tseries.offsets import DateOffset
@@ -14,7 +15,6 @@ from ._base_class import (
     LimitedFeatureTransformer,
     _SampleTransformer,
 )
-
 
 class AppliedFunction(GenericFeatureTransformer):
     """Apply a function to each data variable in this dataset
@@ -44,6 +44,80 @@ class AppliedFunction(GenericFeatureTransformer):
         items = self._get_items_to_transform(x)
         for item in items:
             x_out._ds[item].values = self.func(x_out._ds[item].values)
+        return x_out
+
+
+class IncludeLaggedFeatures(GenericFeatureTransformer):
+
+    def __init__(
+        self,
+        cc_threshold: float = 0.5,
+        max_n_lags: int = 48,
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+        self.cc_threshold = cc_threshold
+        self.max_n_lags = max_n_lags
+
+    def transform(self, x: Timeseries, **params):
+
+        datavars = x.names
+        attributes = {var: x._ds[var].attrs for var in datavars}
+
+        features_as_df = x.features.to_dataframe().copy()
+        targets_as_df = x.targets.to_dataframe()
+        # TODO: Improve, this only works if there is only one target
+        y = targets_as_df.iloc[:, 0].values
+
+        ccf_results = []
+        for col in x.features.names:
+            ccf_as_series = ccf_(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
+            if ccf_as_series.abs().max() > self.cc_threshold:
+
+                max_lag = -ccf_as_series.abs().idxmax()
+
+                ccf_as_series.name = col
+                ccf_results.append(ccf_as_series)
+
+                if np.abs(max_lag) > 0:
+                    newcol = update_item_name(col, suffix=f"L{max_lag}", appendix_sep=".")
+                    features_as_df[newcol] = features_as_df[col].shift(max_lag)
+                    features_as_df.drop(columns=[col], inplace=True)
+
+                    attributes[newcol] = attributes[col]
+                    del attributes[col]
+
+        features_as_df = features_as_df.dropna()
+        targets_as_df = targets_as_df.loc[features_as_df.index].copy()
+
+        features_with_lags = xr.Dataset.from_dataframe(features_as_df)
+        targets_with_lags = xr.Dataset.from_dataframe(targets_as_df)
+        for var in attributes.keys():
+            try:
+                features_with_lags[var].attrs = attributes[var]
+            except KeyError:
+                targets_with_lags[var].attrs = attributes[var]
+
+        return Timeseries(targets=targets_with_lags, features=features_with_lags)
+
+
+class ReplaceZerosWithOffset(GenericFeatureTransformer):
+
+    def __init__(self, offset: float = 1e-8, **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.offset = offset
+
+    def replace_zero_with_offset(self, x: Union[pd.Series, np.array]) -> Union[pd.Series, np.array]:
+        x_out = x.copy()
+        x_out[x_out == 0] = self.offset
+        return x_out
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out._ds[item].values = self.replace_zero_with_offset(x_out._ds[item].values)
         return x_out
 
 
@@ -98,9 +172,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
         items = self._get_items_to_transform(x_out)
-        assert all(
-            [isinstance(item, str) for item in items]
-        ), "For this transformer, items should be strings"
+        assert all([isinstance(item, str) for item in items]), "For this transformer, items should be strings"
 
         for item in items:
             signal = x_out._ds[item].values
@@ -109,9 +181,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
 
             # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
             # we might need a better version to ensure that we capture the peaks
-            peak_indexes, peak_details = find_peaks(
-                yf_n, prominence=self.peak_prominence, distance=self.peak_distance
-            )
+            peak_indexes, peak_details = find_peaks(yf_n, prominence=self.peak_prominence, distance=self.peak_distance)
             for i in peak_indexes:
                 freq_i = xf[i]
                 amp_i = np.abs(yf[i])
@@ -162,9 +232,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
         If `items` and `attr_equals` are provided at the same time
     """
 
-    def __init__(
-        self, replace: bool = True, suffix_x: str = "_X", suffix_y: str = "_Y", **kwargs
-    ):
+    def __init__(self, replace: bool = True, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.suffixes = {"x": suffix_x, "y": suffix_y}
         self.replace = replace
@@ -179,12 +247,15 @@ class DecomposeDirections(LimitedFeatureTransformer):
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
+            new_item_name_x = update_item_name(item, suffix=self.suffixes["x"])
+            new_item_name_y = update_item_name(item, suffix=self.suffixes["y"])
+
             if x_out.is_feature(item):
-                x_out.add_feature(transform_data_x, names=[item + self.suffixes["x"]])
-                x_out.add_feature(transform_data_y, names=[item + self.suffixes["y"]])
+                x_out.add_feature(transform_data_x, names=[new_item_name_x])
+                x_out.add_feature(transform_data_y, names=[new_item_name_y])
             if x_out.is_target(item):
-                x_out.add_target(transform_data_x, names=[item + self.suffixes["x"]])
-                x_out.add_target(transform_data_y, names=[item + self.suffixes["y"]])
+                x_out.add_target(transform_data_x, names=[new_item_name_x])
+                x_out.add_target(transform_data_y, names=[new_item_name_y])
 
             if self.replace:
                 x_out = x_out.drop(item)

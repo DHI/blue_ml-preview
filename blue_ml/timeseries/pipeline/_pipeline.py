@@ -1,6 +1,7 @@
+from numpy import ndarray
 from sklearn.pipeline import Pipeline
 from .._timeseries import Timeseries, _TimeseriesData
-from sklearn.utils._set_output import ADAPTERS_MANAGER, get_columns
+from sklearn.utils._set_output import ADAPTERS_MANAGER, get_columns, _wrap_method_output
 
 
 class BlueAdapter:
@@ -171,3 +172,10 @@ class BluePipeline(Pipeline):
         super().__init__(steps, memory=memory, verbose=verbose)
         # Makes I/O consistent with BlueML
         self.set_output(transform="blueml")
+        # Hook on "inverse_transform"  output wrapper
+        for step_name, step in self.steps:
+            # Only wrap methods defined by cls itself
+            if "inverse_transform" not in step.__class__.__dict__:
+                continue
+            wrapped_method = _wrap_method_output(getattr(step.__class__, "inverse_transform"), "transform")
+            setattr(step.__class__, "inverse_transform", wrapped_method)

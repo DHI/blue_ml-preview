@@ -7,12 +7,34 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-from typing import List, Literal, Optional, Union
+from typing import List, Literal, Optional, Union, Tuple
 
 from darts import TimeSeries as DartsTimeSeries
 from sklearn.decomposition import PCA
+from sklearn.metrics import mean_squared_error
+
+import statsmodels.api as sm
 
 from blue_ml.dataprocessing.variables import variable_dictionary
+
+
+# TODO: improve
+def smooth_curve(
+    h: float, df: pd.DataFrame, x_label: str, y_label: str, *, is_opt=True, n=100
+) -> Union[float, Tuple[np.ndarray, np.ndarray]]:
+    x_vals = df[x_label].values
+    y_vals = df[y_label].values
+    if is_opt:
+        qs = np.quantile(x_vals, q=(0.005, 0.995))
+        idx_qs = np.where((x_vals > qs[0]) * (x_vals < qs[1]))
+        y_loess = sm.nonparametric.lowess(
+            y_vals[idx_qs], x_vals[idx_qs], frac=h, xvals=x_vals
+        )
+        return mean_squared_error(y_vals, y_loess)
+    else:
+        x_loess = np.linspace(x_vals.min(), x_vals.max(), n)
+        y_loess = sm.nonparametric.lowess(y_vals, x_vals, frac=h, xvals=x_loess)
+        return x_loess, y_loess
 
 
 def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):

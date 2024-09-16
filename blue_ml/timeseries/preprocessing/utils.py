@@ -72,7 +72,10 @@ def base_item_name_gen(variable: str, source: str) -> str:
 
 
 def update_item_name(
-    item_name: str, suffix: Optional[str] = None, preffix: Optional[str] = None, appendix_sep: str = "_"
+    item_name: str,
+    suffix: Optional[str] = None,
+    preffix: Optional[str] = None,
+    appendix_sep: str = "_",
 ) -> str:
 
     assert (
@@ -90,7 +93,10 @@ def update_item_name(
 
 
 def copy_item_attributes(
-    x: Timeseries, from_item: str, to_item: str, unchanged: Optional[Union[str, List[str]]] = ["name"]
+    x: Timeseries,
+    from_item: str,
+    to_item: str,
+    unchanged: Optional[Union[str, List[str]]] = ["name"],
 ) -> Timeseries:
 
     if "__len__" not in dir(unchanged):
@@ -116,7 +122,9 @@ def compile_timeseries_from_dfs0_files(
 
     def renamer_dict(md: MoodDataSet) -> Dict:
         original_names = md.data.names
-        names_with_alias = [base_item_name_gen(name, md.alias) for name in original_names]
+        names_with_alias = [
+            base_item_name_gen(name, md.alias) for name in original_names
+        ]
         return {key: value for key, value in zip(original_names, names_with_alias)}
 
     def read_datasets(alias_genenerator) -> List[MoodDataSet]:
@@ -127,7 +135,9 @@ def compile_timeseries_from_dfs0_files(
 
         mood_datasets = []
         for filename in dfs0_filenames:
-            mdi = MoodDataSet(filename=filename, filedir=datapath, alias=alias_genenerator(filename))
+            mdi = MoodDataSet(
+                filename=filename, filedir=datapath, alias=alias_genenerator(filename)
+            )
             mdi.read()
             mood_datasets.append(mdi)
 
@@ -155,7 +165,9 @@ def compile_timeseries_from_dfs0_files(
     # We select only the target variable.
     # Also, we rename since Timeseries class will raise issues when variables have the same name
     ref_md.data = (
-        ref_md.data[target_name]._to_dataset().rename({target_name: base_item_name_gen(target_name, ref_md.alias)})
+        ref_md.data[target_name]
+        ._to_dataset()
+        .rename({target_name: base_item_name_gen(target_name, ref_md.alias)})
     )
 
     ts0 = Timeseries(
@@ -174,7 +186,9 @@ def fill_gaps_with_darts(ts: Timeseries, freq: str) -> Timeseries:
         datavars = tsview.names
         attributes = {var: tsview._ds[var].attrs for var in datavars}
 
-        dts = DartsTimeSeries.from_dataframe(tsview.to_dataframe(), fill_missing_dates=True, freq=freq)
+        dts = DartsTimeSeries.from_dataframe(
+            tsview.to_dataframe(), fill_missing_dates=True, freq=freq
+        )
         dts = fill_missing_values(dts)
 
         ds = xr.Dataset.from_dataframe(dts.pd_dataframe())

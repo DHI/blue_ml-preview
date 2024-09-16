@@ -7,6 +7,53 @@ import plotly.graph_objects as go
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
 from statsmodels.tsa.stattools import ccf
 
+from blue_ml.dataprocessing.utils import smooth_curve
+
+import seaborn as sns
+from scipy.optimize import minimize_scalar
+
+
+def plot_smooth_curve(results, ref_item_label):
+
+    results = results.copy()
+
+    models_to_compare = [col for col in results.columns if col != ref_item_label]
+    for m in models_to_compare:
+        results[f"residuals_{m}"] = results[ref_item_label].values - results[m].values
+
+    melted_results = results[
+        [ref_item_label] + [f"residuals_{m}" for m in models_to_compare]
+    ].melt(id_vars=ref_item_label, value_name="residuals")
+
+    g = sns.jointplot(
+        data=melted_results,
+        x=ref_item_label,
+        y="residuals",
+        hue="variable",
+        joint_kws=dict(alpha=0.6, marker="."),
+    )
+
+    for m in models_to_compare:
+        h_opt = minimize_scalar(
+            smooth_curve,
+            bounds=(0.2, 0.9),
+            args=(results, ref_item_label, f"residuals_{m}"),
+        )
+        print(m, round(h_opt.x, 3))
+        x_loess, y_loess = smooth_curve(
+            h_opt.x, results, ref_item_label, f"residuals_{m}", is_opt=False, n=500
+        )
+        g.ax_joint.plot(x_loess, y_loess, lw=3)
+
+    g.ax_joint.axhline(y=0, c="lightgrey", ls="dashed", zorder=-1)
+    g.ax_joint.set_xlim(0, 5)
+
+    g.ax_joint.grid(False)
+    g.ax_marg_x.grid(False)
+    g.ax_marg_y.grid(False)
+
+    plt.show()
+
 
 def plot_acf_pacf(x, n_lags):
     fig, axes = plt.subplots(2, 1, sharex=True, figsize=(6, 4))

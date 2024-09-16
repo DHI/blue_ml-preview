@@ -2,6 +2,7 @@ from typing import Callable, Dict, Literal, Union, Tuple
 
 import numpy as np
 import xarray as xr
+import pandas as pd
 
 from pandas import Timedelta
 from pandas.tseries.offsets import DateOffset
@@ -15,6 +16,7 @@ from ._base_class import (
     _SampleTransformer,
 )
 from blue_ml.timeseries.preprocessing.utils import update_item_name
+from blue_ml.analysis.temporal import crosscorrelation
 
 
 class AppliedFunction(GenericFeatureTransformer):
@@ -45,6 +47,80 @@ class AppliedFunction(GenericFeatureTransformer):
         items = self._get_items_to_transform(x)
         for item in items:
             x_out._ds[item].values = self.func(x_out._ds[item].values)
+        return x_out
+
+
+class IncludeLaggedFeatures(GenericFeatureTransformer):
+
+    def __init__(
+        self,
+        cc_threshold: float = 0.5,
+        max_n_lags: int = 48,
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+        self.cc_threshold = cc_threshold
+        self.max_n_lags = max_n_lags
+
+    def transform(self, x: Timeseries, **params):
+
+        datavars = x.names
+        attributes = {var: x._ds[var].attrs for var in datavars}
+
+        features_as_df = x.features.to_dataframe().copy()
+        targets_as_df = x.targets.to_dataframe()
+        # TODO: Improve, this only works if there is only one target
+        y = targets_as_df.iloc[:, 0].values
+
+        ccf_results = []
+        for col in x.features.names:
+            ccf_as_series = crosscorrelation(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
+            if ccf_as_series.abs().max() > self.cc_threshold:
+
+                max_lag = -ccf_as_series.abs().idxmax()
+
+                ccf_as_series.name = col
+                ccf_results.append(ccf_as_series)
+
+                if np.abs(max_lag) > 0:
+                    newcol = update_item_name(col, suffix=f"L{max_lag}", appendix_sep=".")
+                    features_as_df[newcol] = features_as_df[col].shift(max_lag)
+                    features_as_df.drop(columns=[col], inplace=True)
+
+                    attributes[newcol] = attributes[col]
+                    del attributes[col]
+
+        features_as_df = features_as_df.dropna()
+        targets_as_df = targets_as_df.loc[features_as_df.index].copy()
+
+        features_with_lags = xr.Dataset.from_dataframe(features_as_df)
+        targets_with_lags = xr.Dataset.from_dataframe(targets_as_df)
+        for var in attributes.keys():
+            try:
+                features_with_lags[var].attrs = attributes[var]
+            except KeyError:
+                targets_with_lags[var].attrs = attributes[var]
+
+        return Timeseries(targets=targets_with_lags, features=features_with_lags)
+
+
+class ReplaceZerosWithValue(GenericFeatureTransformer):
+
+    def __init__(self, value: float = 1e-8, **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self._new_value = value
+
+    def replace_zero_with_value(self, x: Union[pd.Series, np.array]) -> Union[pd.Series, np.array]:
+        x_out = x.copy()
+        x_out[x_out == 0] = self._new_value
+        return x_out
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out._ds[item].values = self.replace_zero_with_value(x_out._ds[item].values)
         return x_out
 
 

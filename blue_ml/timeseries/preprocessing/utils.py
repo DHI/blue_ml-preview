@@ -119,15 +119,15 @@ def compile_timeseries_from_dfs0_files(
         names_with_alias = [base_item_name_gen(name, md.alias) for name in original_names]
         return {key: value for key, value in zip(original_names, names_with_alias)}
 
-    def read_datasets(algen) -> List[MoodDataSet]:
-        if algen is None:
-            algen = lambda x: x  # noqa: E731
+    def read_datasets(alias_genenerator) -> List[MoodDataSet]:
+        if alias_genenerator is None:
+            alias_genenerator = lambda x: x.replace(".dfs0", "")  # noqa: E731
 
         dfs0_filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
 
         mood_datasets = []
         for filename in dfs0_filenames:
-            mdi = MoodDataSet(filename=filename, filedir=datapath, alias=algen(filename))
+            mdi = MoodDataSet(filename=filename, filedir=datapath, alias=alias_genenerator(filename))
             mdi.read()
             mood_datasets.append(mdi)
 

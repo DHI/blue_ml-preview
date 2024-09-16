@@ -378,10 +378,14 @@ class Timeseries(_BaseFunctions):
     def from_darts(cls, ts: DartsTimeSeries, features=None, targets=None, attrs=None):
         # Convert to xarray
         ds = ts._xa.to_dataset('component').isel({'sample':0})
-        if features is not None:
+        if features is not None and len(features) > 0:
             features = ds[features]
-        if targets is not None:
+        else:
+            features = None # handling for features = []
+        if targets is not None and len(targets) > 0:
             targets = ds[targets]
+        else:
+            targets = None
         return cls(features=features, targets=targets, attrs=attrs)
     
     def fill_missing_values(self, fill: Union[str, float] = "auto", **interpolate_kwargs):

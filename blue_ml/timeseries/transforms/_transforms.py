@@ -161,7 +161,9 @@ class DecomposeDirections(LimitedFeatureTransformer):
 
     def __init__(self, replace: bool = True, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
         self._load_items_and_attr_equals(kwargs)
-        self.suffixes = {"x": suffix_x, "y": suffix_y}
+        # Need to have all kwargs as self.attrs, otherwise sklearn's checks will fail
+        self.suffix_x = suffix_x
+        self.suffix_y = suffix_y
         self.replace = replace
 
     def transform(self, x: Timeseries, **params):
@@ -174,8 +176,8 @@ class DecomposeDirections(LimitedFeatureTransformer):
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
-            new_item_name_x = update_item_name(item, suffix=self.suffixes["x"])
-            new_item_name_y = update_item_name(item, suffix=self.suffixes["y"])
+            new_item_name_x = update_item_name(item, suffix=self.suffix_x)
+            new_item_name_y = update_item_name(item, suffix=self.suffix_y)
 
             if x_out.is_feature(item):
                 x_out.add_feature(transform_data_x, names=[new_item_name_x])

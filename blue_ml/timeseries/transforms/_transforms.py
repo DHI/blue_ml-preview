@@ -104,15 +104,15 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
         return Timeseries(targets=targets_with_lags, features=features_with_lags)
 
 
-class ReplaceZerosWithOffset(GenericFeatureTransformer):
+class ReplaceZerosWithValue(GenericFeatureTransformer):
 
-    def __init__(self, offset: float = 1e-8, **kwargs):
+    def __init__(self, value: float = 1e-8, **kwargs):
         self._load_items_and_attr_equals(kwargs)
-        self.offset = offset
+        self._new_value = value
 
-    def replace_zero_with_offset(self, x: Union[pd.Series, np.array]) -> Union[pd.Series, np.array]:
+    def replace_zero_with_value(self, x: Union[pd.Series, np.array]) -> Union[pd.Series, np.array]:
         x_out = x.copy()
-        x_out[x_out == 0] = self.offset
+        x_out[x_out == 0] = self._new_value
         return x_out
 
     def transform(self, x: Timeseries, **params):
@@ -120,7 +120,7 @@ class ReplaceZerosWithOffset(GenericFeatureTransformer):
 
         items = self._get_items_to_transform(x)
         for item in items:
-            x_out._ds[item].values = self.replace_zero_with_offset(x_out._ds[item].values)
+            x_out._ds[item].values = self.replace_zero_with_value(x_out._ds[item].values)
         return x_out
 
 

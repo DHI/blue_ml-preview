@@ -16,7 +16,7 @@ from ._base_class import (
     _SampleTransformer,
 )
 from blue_ml.timeseries.preprocessing.utils import update_item_name
-from blue_ml.analysis.temporal import crosscorrelation
+from blue_ml.analysis.utils import crosscorrelation
 
 
 class AppliedFunction(GenericFeatureTransformer):

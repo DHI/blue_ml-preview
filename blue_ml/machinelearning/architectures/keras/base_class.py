@@ -24,9 +24,8 @@ class BlueKeras(BlueMLModel):
         batch_size=32,
         epochs=20,
         callbacks=None,
+        early_stopping_patience=2,
     ):
-        # X_ = series.features.values
-        # y_ = series.targets.values
         self.n_targets = series.n_targets
         self.targets_names = series.targets.names
         if callbacks is None:
@@ -34,7 +33,7 @@ class BlueKeras(BlueMLModel):
             if series_val is not None:
                 monitor = "val_loss"
             early_stopping = tf.keras.callbacks.EarlyStopping(
-                monitor=monitor, patience=2, mode="min"
+                monitor=monitor, patience=early_stopping_patience, mode="min"
             )
             callbacks = [early_stopping]
 
@@ -66,7 +65,9 @@ class BlueKeras(BlueMLModel):
         ts_window = self.window.make_dataset(series.features, shuffle=False)
 
         # Predict
-        nd_pred = self.model.predict(ts_window)  # (batch size, sequence length, labels
+        nd_pred = self.model.predict(
+            ts_window
+        )  # shape of (batch size, sequence length, targets)
 
         # reshape
         nd_pred = nd_pred.reshape(-1, self.n_targets)
@@ -83,6 +84,3 @@ class BlueKeras(BlueMLModel):
             nd_pred, index=time_ax, columns=column_labels
         )
         return ts_pred
-
-
-

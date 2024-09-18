@@ -168,7 +168,7 @@ def get_index_tuples_for_training(
 class WindowGenerator:
     """This class can:
         - Handle the indexes and offsets as shown in the diagrams above.
-        - Split windows of features into (features, labels) pairs.
+        - Split windows of features into (features, targets) pairs.
         - Plot the content of the resulting windows.
         - Efficiently generate batches of these windows from the training, evaluation, and test data, using tf.data.Datasets.
 
@@ -192,8 +192,8 @@ class WindowGenerator:
         self.input_indices = np.arange(self.total_window_size)[self.input_slice]
 
         self.label_start = self.total_window_size - self.timesteps_output
-        self.labels_slice = slice(self.label_start, None)
-        self.label_indices = np.arange(self.total_window_size)[self.labels_slice]
+        self.targets_slice = slice(self.label_start, None)
+        self.label_indices = np.arange(self.total_window_size)[self.targets_slice]
 
     def __repr__(self):
         return "\n".join(
@@ -217,49 +217,45 @@ class WindowGenerator:
 
     def split_window(self, features, arg1):
 
-        """Given a list of consecutive inputs, the split_window method will convert them to a window of inputs and a window of labels."""
+        """Given a list of consecutive inputs, the split_window method will convert them to a window of inputs and a window of targets."""
         inputs = features[:, self.input_slice, : self.no_features]
-        labels = features[:, self.labels_slice, self.no_features :]
+        targets = features[:, self.targets_slice, self.no_features :]
         """if self.label_columns is not None:
-            labels = tf.stack(
-                [labels[:, :, self.label_columns_indices[name]] for name in self.label_columns_indices],
+            targets = tf.stack(
+                [targets[:, :, self.label_columns_indices[name]] for name in self.label_columns_indices],
                 axis=-1)"""
 
         # Slicing doesn't preserve static shape information, so set the shapes
         # manually. This way the `tf.data.Datasets` are easier to inspect.
         inputs.set_shape([None, self.timesteps_input, None])
-        labels.set_shape([None, self.timesteps_output, None])
+        targets.set_shape([None, self.timesteps_output, None])
 
-        return inputs, labels
+        return inputs, targets
 
     def make_dataset(
-        self, data, data_labels=None, shuffle=True, seed=None, batch_size=32
+        self, data, data_targets=None, shuffle=True, seed=None, batch_size=32
     ):
         """This  method will take a time series DataFrame and convert it
         to a tf.data.Dataset of (input_window, label_window) pairs using the
         tf.keras.utils.timeseries_dataset_from_array function
         """
-        if data_labels is None:
+        if data_targets is None:
             data = np.array(data, dtype=np.float32)
         else:
             n_features = data.shape[1]
-            data = np.concatenate([data, data_labels], axis=1, dtype=np.float32)
+            data = np.concatenate([data, data_targets], axis=1, dtype=np.float32)
 
         def split_window(features):
-            """Given a list of consecutive inputs, the split_window method will convert them to a window of inputs and a window of labels."""
+            """Given a list of consecutive inputs, the split_window method will convert them to a window of inputs and a window of targets."""
             inputs = features[:, self.input_slice, :n_features]
-            labels = features[:, self.labels_slice, n_features:]
-            """if self.label_columns is not None:
-                labels = tf.stack(
-                    [labels[:, :, self.label_columns_indices[name]] for name in self.label_columns_indices],
-                    axis=-1)"""
+            targets = features[:, self.targets_slice, n_features:]
 
             # Slicing doesn't preserve static shape information, so set the shapes
             # manually. This way the `tf.data.Datasets` are easier to inspect.
             inputs.set_shape([None, self.timesteps_input, None])
-            labels.set_shape([None, self.timesteps_output, None])
+            targets.set_shape([None, self.timesteps_output, None])
 
-            return inputs, labels
+            return inputs, targets
 
         # produce batches of timeseries inputs and targets.
         ds = tf.keras.utils.timeseries_dataset_from_array(
@@ -272,15 +268,15 @@ class WindowGenerator:
             batch_size=batch_size,
         )
 
-        if data_labels is not None:
+        if data_targets is not None:
             ds = ds.map(split_window)
 
         return ds
 
-    def __call__(self, data, data_labels=None, shuffle=True, seed=None, batch_size=32):
+    def __call__(self, data, data_targets=None, shuffle=True, seed=None, batch_size=32):
         return self.make_dataset(
             data,
-            data_labels=data_labels,
+            data_targets=data_targets,
             shuffle=shuffle,
             seed=seed,
             batch_size=batch_size,
@@ -288,7 +284,7 @@ class WindowGenerator:
 
     @property
     def example(self):
-        """Get and cache an example batch of `inputs, labels` for plotting."""
+        """Get and cache an example batch of `inputs, targets` for plotting."""
         result = getattr(self, "_example", None)
         if result is None:
             # No example batch was found, so get one from the `.train` dataset

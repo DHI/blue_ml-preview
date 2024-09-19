@@ -368,7 +368,7 @@ class Timeseries(_BaseFunctions):
         xa_ = ds.to_dataarray("component")
         # Correct order
         xa_ = xa_.expand_dims({"sample": 1}).transpose("time", "component", "sample")
-        return DartsTimeSeries(xa_)
+        return DartsTimeSeries.from_xarray(xa_)
 
     # Darts methods ==========================================
     def to_darts(self):

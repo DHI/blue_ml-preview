@@ -1,6 +1,10 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
+import plotly.graph_objects as go
+
+from typing import Literal
+
 
 class _Plotter:
     def __init__(self, ts):
@@ -194,3 +198,90 @@ class _Plotter:
 
         ax.grid(axis="x")
         ax.grid(axis="y", ls=":")
+
+    def gaps(
+        self, min_gap_size: int = 5, backend: Literal["plotly", "matplotlib"] = "plotly"
+    ):
+        color_gaps = "tomato"
+        color_background = "seagreen"
+        color_aux = "lightgrey"
+
+        ini_time, end_time = self.ts.time.min(), self.ts.time.max()
+        gaps = self.ts.gaps()
+        gaps = gaps[gaps["gap_size"] >= min_gap_size].copy()
+
+        if backend == "plotly":
+
+            # Plotly requires traces to be able to render vrect
+            two_dummy_points = [0.5, 0.5]
+
+            fig = go.Figure()
+            fig.add_trace(
+                go.Scatter(x=[ini_time, end_time], y=two_dummy_points, hoverinfo="skip")
+            )
+            fig.add_vrect(
+                x0=ini_time, x1=end_time, fillcolor=color_background, line=dict(width=0)
+            )
+
+            for i, gap in gaps.iterrows():
+                fig.add_trace(
+                    go.Scatter(
+                        x=[gap["gap_start"], gap["gap_end"]],
+                        y=two_dummy_points,
+                        name="",
+                        line=dict(color=color_gaps),
+                        marker=dict(color=color_gaps),
+                        hovertemplate="%{x}",
+                    )
+                )
+                fig.add_vrect(
+                    x0=gap["gap_start"],
+                    x1=gap["gap_end"],
+                    fillcolor=color_gaps,
+                    line_width=0,
+                )
+
+            fig.update_layout(
+                xaxis=dict(
+                    tickmode="array",
+                    range=(ini_time, end_time),
+                    showspikes=True,
+                    spikemode="across",
+                    spikesnap="cursor",
+                    showline=True,
+                ),
+                yaxis=dict(showticklabels=False, showgrid=False),
+                height=200,
+                margin=dict(l=20, r=20, t=20, b=40),
+                showlegend=False,
+                hovermode="x",
+            )
+            fig.show()
+
+        else:
+            is_ini_year = (
+                (self.ts.time.month == 1)
+                & (self.ts.time.day == 1)
+                & (self.ts.time.hour == 0)
+            )
+            ini_year = self.ts.time[is_ini_year]
+
+            fig, ax = plt.subplots(1, 1, figsize=(20, 2))
+            ax.axvspan(xmin=ini_time, xmax=end_time, facecolor=color_background)
+            for i, gap in gaps.iterrows():
+                ax.axvspan(
+                    xmin=gap["gap_start"], xmax=gap["gap_end"], facecolor=color_gaps
+                )
+
+            ax.set_xticks(ini_year)
+            ax.set_xticklabels(
+                ini_year.year, va="center", ha="right", y=0.5, color=color_aux
+            )
+            ax.tick_params(left=False, right=False, labelleft=False, rotation=90)
+
+            ax.grid(visible=False, axis="y")
+            ax.grid(which="major", axis="x", linestyle="--", color=color_aux)
+            ax.set_xlim(ini_time, end_time)
+            for pos in ["top", "bottom", "left", "right"]:
+                ax.spines[pos].set_visible(True)
+            plt.show()

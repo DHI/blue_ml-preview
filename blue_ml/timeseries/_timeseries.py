@@ -364,11 +364,24 @@ class Timeseries(_BaseFunctions):
 
     @staticmethod
     def _ds_to_darts(ds):
+
+        def find_freq(time: np.ndarray) -> str:
+            # TODO: too hacky? What to do if multiple step sizes have similar counts
+            inferred_freq = pd.infer_freq(time.values)  # returns None if no clear frequency
+            if inferred_freq is None:
+                step_sizes_in_seconds = time.to_series().diff().dropna().apply(lambda x: x.seconds)
+                most_frequent_step_size = step_sizes_in_seconds.value_counts().idxmax()
+                inferred_freq = f"{most_frequent_step_size // 3600}h"
+            
+            return inferred_freq
+
         # To xa
         xa_ = ds.to_dataarray("component")
         # Correct order
         xa_ = xa_.expand_dims({"sample": 1}).transpose("time", "component", "sample")
-        return DartsTimeSeries.from_xarray(xa_)
+        # If no frequency is found, an error is raised by darts
+        inferred_freq = find_freq(xa_["time"])
+        return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
 
     # Darts methods ==========================================
     def to_darts(self):
@@ -1011,7 +1024,6 @@ class TimeseriesReport:
         nt = len(self.ts.time)
         eq = self.is_equidistant()
         dct_ = {"Start": t0, "End": t1, "N": nt, "Equidistant": eq}
-        str_ = f"Start: {t0}, End: {t1}, N: {nt}, Equidistant: {eq}"
         return dct_
 
     @property

@@ -3,6 +3,7 @@ from copy import deepcopy
 from enum import Enum
 
 import mikeio
+import warnings
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -168,6 +169,7 @@ class Timeseries(_BaseFunctions):
         self.plot = _Plotter(self)
         self.features = TimeseriesFeatures(self)
         self.targets = TimeseriesTargets(self)
+        self.report = TimeseriesReport(self)
 
     # Validate methods ==========================================
     def compare(self, other):
@@ -371,18 +373,24 @@ class Timeseries(_BaseFunctions):
     # Darts methods ==========================================
     def to_darts(self):
         return self._ds_to_darts(self._ds)
-    
+
     @classmethod
     def from_darts(cls, ts: DartsTimeSeries, features=None, targets=None, attrs=None):
         # Convert to xarray
-        ds = ts._xa.to_dataset('component').isel({'sample':0})
-        if features is not None:
+        ds = ts._xa.to_dataset("component").isel({"sample": 0})
+        if features is not None and len(features) > 0:
             features = ds[features]
-        if targets is not None:
+        else:
+            features = None  # handling for features = []
+        if targets is not None and len(targets) > 0:
             targets = ds[targets]
+        else:
+            targets = None
         return cls(features=features, targets=targets, attrs=attrs)
-    
-    def fill_missing_values(self, fill: Union[str, float] = "auto", **interpolate_kwargs):
+
+    def fill_missing_values(
+        self, fill: Union[str, float] = "auto", **interpolate_kwargs
+    ):
         """
         Fills missing values in the provided time series
 
@@ -412,11 +420,11 @@ class Timeseries(_BaseFunctions):
         # To darts
         td = self.to_darts()
         # Apply darts function
-        td_ = func(td,**kwargs)
+        td_ = func(td, **kwargs)
         # to Timeseries
-        return Timeseries.from_darts(td_,features=self.features.names,targets=self.targets.names,attrs=attrs)
-
-
+        return Timeseries.from_darts(
+            td_, features=self.features.names, targets=self.targets.names, attrs=attrs
+        )
 
     def gaps(self, mode="all"):
         return self.to_darts().gaps(mode=mode)
@@ -499,6 +507,8 @@ class Timeseries(_BaseFunctions):
             return self._mikeiods_to_ds(data)
         if isinstance(data, mikeio.DataArray):
             return self._mikeioda_to_ds(data)
+        if isinstance(data, Timeseries):
+            return data._ds.copy()
         if isinstance(data, TimeseriesItem):
             return self._xa_to_ds(data.to_xarray(), names=names)
         raise ValueError(f"Cannot set item from data type {type(data)}")
@@ -548,6 +558,11 @@ class Timeseries(_BaseFunctions):
         ##override_join
         if self.n_time == 0:
             join = "outer"
+        else:
+            if self.n_time != len(data.time):
+                warnings.warn(
+                    f"Time length mismatch: {self.n_time} != {len(data.time)}."
+                )
         self._ds = xr.merge([self._ds, data], join=join)
 
         # Re-sort
@@ -678,8 +693,8 @@ class Timeseries(_BaseFunctions):
     def to_dataframe(self, multiindex=True):
         df_out = self._ds.to_dataframe()
         if multiindex:
-            midx = [("X", l) for l in self._feature_names] + [  # noqa: E741
-                ("Y", l)
+            midx = [("Features", l) for l in self._feature_names] + [  # noqa: E741
+                ("Targets", l)
                 for l in self._target_names  # noqa: E741
             ]
 
@@ -710,7 +725,7 @@ class Timeseries(_BaseFunctions):
     @values.setter
     def values(self, other):
         for i, key in enumerate(self.names):
-            self.ts._ds[key].values = other[:, i]
+            self._ds[key].values = other[:, i]
 
     @property
     def names(self):
@@ -784,17 +799,13 @@ class _TimeseriesData(Timeseries):
     """Hidden class for subset of timeseries data (targets or features)"""
 
     def __repr__(self):
-        return (
-            self._ds
-            .__repr__()
-            .replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
+        return self._ds.__repr__().replace(
+            "xarray.Dataset", f"Timeseries.{self._item_class_}View"
         )
 
     def _repr_html_(self):
-        return (
-            self._ds
-            ._repr_html_()
-            .replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
+        return self._ds._repr_html_().replace(
+            "xarray.Dataset", f"Timeseries.{self._item_class_}View"
         )
 
     def to_dataframe(self):
@@ -927,3 +938,92 @@ class TimeseriesItem(_BaseFunctions):
 
     def to_dataframe(self):
         return self.to_xarray().to_dataframe()
+
+
+class TimeseriesReport:
+    def __init__(self, ts):
+        self.ts = ts
+
+    def __repr__(self):
+        time = self.time
+        missing_values = self.missing_values
+        warnings = self.warnings
+
+        print_str = ""
+        print_str += "TIME\n"
+        for k, v in time.items():
+            print_str += f"    {k}: {v}\n"
+
+        print_str += "MISSING VALUES\n"
+        for k, v in missing_values.items():
+            print_str += f"    {k}:\n"
+
+            for m, n in v.items():
+                print_str += f"        - {m} = {n}\n"
+
+        print_str += "WARNINGS\n"
+        for k, v in warnings.items():
+            print_str += f"    {k}: {v}\n"
+
+        return print_str
+
+    def __call__(self) -> str:
+        print_str = self.__repr__()
+        print(print_str)
+
+    def count_na(self, axis=0):
+        return self.isna().to_dataframe().sum(axis=axis)
+
+    def is_equidistant(self):
+        if self.timestep() is None:
+            return False
+        return True
+
+    def timestep(self):
+        inferred_freq = self.ts._ds.get_index("time").inferred_freq
+        if inferred_freq is None:
+            return None
+        # value-less freqs, otherwise timedelta will fail
+        if not np.char.isdigit(inferred_freq[0]):
+            inferred_freq = "1" + inferred_freq
+        return pd.to_timedelta(inferred_freq)
+
+    def isna(self):
+        return np.isnan(self.ts)
+
+    @property
+    def warnings(self):
+        missing_values = self.missing_values
+        time = self.time
+        warnings = {}
+        if time["Equidistant"] is False:
+            warnings["time"] = "Time is not equidistant"
+        if "Features" in missing_values and len(missing_values["Features"]) > 0:
+            warnings["values_features"] = "nans in Features"
+        if "Targets" in missing_values and len(missing_values["Targets"]) > 0:
+            warnings["values_targets"] = "nans in Targets"
+        return warnings
+
+    @property
+    def time(self):
+        t0 = self.ts.time[0]
+        t1 = self.ts.time[-1]
+        nt = len(self.ts.time)
+        eq = self.is_equidistant()
+        dct_ = {"Start": t0, "End": t1, "N": nt, "Equidistant": eq}
+        str_ = f"Start: {t0}, End: {t1}, N: {nt}, Equidistant: {eq}"
+        return dct_
+
+    @property
+    def missing_values(self):
+        # Get count of missing values
+        df_missing = self.count_na()
+
+        # Get 1st level in multiindex
+        dct_missing = {}
+        features_and_targets = df_missing.index.unique(0)
+        for ft in features_and_targets:
+            df_missing_ft = df_missing.loc[ft]
+
+            dct_missing[ft] = {i: v for i, v in df_missing_ft.items() if v > 0}
+        return dct_missing

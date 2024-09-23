@@ -116,8 +116,23 @@ def copy_item_attributes(
     return x
 
 
-def compile_timeseries_from_dfs0_files(
+def read_mood_datasets(
     datapath: os.PathLike,
+    source_alias_generator: Optional[Callable] = None,
+) -> List[_MoodDataSet]:
+    dfs0_filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
+
+    mood_datasets = []
+    for filename in dfs0_filenames:
+        mdi = _MoodDataSet(filename=filename, filedir=datapath, alias_generator=source_alias_generator)
+        mdi.read()
+        mood_datasets.append(mdi)
+
+    return mood_datasets
+
+
+def compile_timeseries_from_dfs0_files(
+    mood_datasets: List[_MoodDataSet],
     target_model_filename: str,
     target_variable: str,
     source_alias_generator: Optional[Callable] = None,
@@ -128,17 +143,6 @@ def compile_timeseries_from_dfs0_files(
         variable_names = md.data.names
         item_names = [base_item_name_gen(varname, md.filename, source_alias_generator) for varname in variable_names]
         return {key: value for key, value in zip(variable_names, item_names)}
-
-    def read_datasets() -> List[_MoodDataSet]:
-        dfs0_filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
-
-        mood_datasets = []
-        for filename in dfs0_filenames:
-            mdi = _MoodDataSet(filename=filename, filedir=datapath, alias_generator=source_alias_generator)
-            mdi.read()
-            mood_datasets.append(mdi)
-
-        return mood_datasets
 
     def set_target_dataset(
         list_of_datasets: List[_MoodDataSet],
@@ -154,7 +158,6 @@ def compile_timeseries_from_dfs0_files(
 
         return target_mds, other_mds
 
-    mood_datasets = read_datasets()
     target_mds, global_mds = set_target_dataset(mood_datasets)
 
     # We select only the target variable.

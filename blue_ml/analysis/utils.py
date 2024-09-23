@@ -1,11 +1,28 @@
 import pandas as pd
 import numpy as np
 
-from typing import Union
+from typing import Union, Tuple
 
 from statsmodels.tsa.stattools import ccf
+from sklearn.metrics import mean_squared_error
+
+import statsmodels.api as sm
 
 from blue_ml.timeseries import Timeseries
+
+
+def fit_smooth_curve(
+    h: float, x_vals: np.ndarray, y_vals: np.ndarray, *, is_opt: bool = True, n: int = 100
+) -> Union[float, Tuple[np.ndarray, np.ndarray]]:
+    if is_opt:
+        qs = np.quantile(x_vals, q=(0.005, 0.995))
+        idx_qs = np.where((x_vals > qs[0]) * (x_vals < qs[1]))
+        y_loess = sm.nonparametric.lowess(y_vals[idx_qs], x_vals[idx_qs], frac=h, xvals=x_vals)
+        return mean_squared_error(y_vals, y_loess)
+    else:
+        x_loess = np.linspace(x_vals.min(), x_vals.max(), n)
+        y_loess = sm.nonparametric.lowess(y_vals, x_vals, frac=h, xvals=x_loess)
+        return x_loess, y_loess
 
 
 def crosscorrelation(x: Union[np.array, pd.Series], y: Union[np.array, pd.Series], nlags: int = 30):

@@ -290,9 +290,7 @@ class Timeseries(_BaseFunctions):
         return ds
 
     @staticmethod
-    def _init_from_values(
-        values, index, columns=None, attrs=None, feature_names=None, target_names=None
-    ):
+    def _init_from_values(values, index, columns=None, attrs=None, feature_names=None, target_names=None):
         # Empty ds
         ds = Timeseries()
 
@@ -301,9 +299,7 @@ class Timeseries(_BaseFunctions):
             columns = list(feature_names) + list(target_names)
 
         # Create data array
-        ds_ = xr.DataArray(
-            values, coords=[index, columns], dims=["time", "columns"]
-        ).to_dataset("columns")
+        ds_ = xr.DataArray(values, coords=[index, columns], dims=["time", "columns"]).to_dataset("columns")
 
         # Add to dataset
         ds._ds = ds_
@@ -366,13 +362,32 @@ class Timeseries(_BaseFunctions):
     def _ds_to_darts(ds):
 
         def find_freq(time: np.ndarray) -> str:
-            # TODO: too hacky? What to do if multiple step sizes have similar counts
             inferred_freq = pd.infer_freq(time.values)  # returns None if no clear frequency
             if inferred_freq is None:
+                n_obs = len(time)
                 step_sizes_in_seconds = time.to_series().diff().dropna().apply(lambda x: x.seconds)
-                most_frequent_step_size = step_sizes_in_seconds.value_counts().idxmax()
+                timestep_counts = step_sizes_in_seconds.value_counts()
+                most_frequent_step_size = timestep_counts.idxmax()
+                n_obs_1 = timestep_counts[most_frequent_step_size]
+                timestep_counts.pop(most_frequent_step_size)
+
                 inferred_freq = f"{most_frequent_step_size // 3600}h"
-            
+                # We want to check whether the most frequent step size and its double take more
+                # than 99% of the observations. The reason of including the double is that the interpolation
+                # will be most reliable. In case they do not take the 99%, we will raise a warning.
+                next_step_size = 2 * most_frequent_step_size
+                if next_step_size in timestep_counts.index:
+                    n_obs_2 = timestep_counts[next_step_size]
+                else:
+                    n_obs_2 = 0
+                if (n_obs_1 + n_obs_2) / n_obs < 0.99:
+                    fraction = 1 - round((n_obs_1 + n_obs_2) / n_obs, 1)
+                    warnings.warn(
+                        f"Time step is non-equidistant. {fraction}% of samples are separated by gaps "
+                        f"wider than ({most_frequent_step_size}) or ({next_step_size})",
+                        UserWarning,
+                    )
+
             return inferred_freq
 
         # To xa
@@ -401,9 +416,7 @@ class Timeseries(_BaseFunctions):
             targets = None
         return cls(features=features, targets=targets, attrs=attrs)
 
-    def fill_missing_values(
-        self, fill: Union[str, float] = "auto", **interpolate_kwargs
-    ):
+    def fill_missing_values(self, fill: Union[str, float] = "auto", **interpolate_kwargs):
         """
         Fills missing values in the provided time series
 
@@ -435,9 +448,7 @@ class Timeseries(_BaseFunctions):
         # Apply darts function
         td_ = func(td, **kwargs)
         # to Timeseries
-        return Timeseries.from_darts(
-            td_, features=self.features.names, targets=self.targets.names, attrs=attrs
-        )
+        return Timeseries.from_darts(td_, features=self.features.names, targets=self.targets.names, attrs=attrs)
 
     def gaps(self, mode="all"):
         return self.to_darts().gaps(mode=mode)
@@ -548,18 +559,14 @@ class Timeseries(_BaseFunctions):
                 names = [names]
             ## QC: Must be same length as length of data
             if len(names) != len(item_names):
-                raise ValueError(
-                    f"Length of names ({len(item_names)}) and rename ({len(names)}) must be equal"
-                )
+                raise ValueError(f"Length of names ({len(item_names)}) and rename ({len(names)}) must be equal")
             item_names = names
             ## Rename dataset Update names in data
             data = data.rename({k: v for k, v in zip(list(data.data_vars), item_names)})
         ## QC Names
         for itm in item_names:
             if itm in self._ds.data_vars:
-                raise ValueError(
-                    f"Item name '{itm}' already exists in dataset, consider using rename parameter"
-                )
+                raise ValueError(f"Item name '{itm}' already exists in dataset, consider using rename parameter")
 
         # Save names
         if feature_or_target == _ItemClass.FEATURES:
@@ -573,9 +580,7 @@ class Timeseries(_BaseFunctions):
             join = "outer"
         else:
             if self.n_time != len(data.time):
-                warnings.warn(
-                    f"Time length mismatch: {self.n_time} != {len(data.time)}."
-                )
+                warnings.warn(f"Time length mismatch: {self.n_time} != {len(data.time)}.")
         self._ds = xr.merge([self._ds, data], join=join)
 
         # Re-sort
@@ -646,9 +651,7 @@ class Timeseries(_BaseFunctions):
             drop=drop,
             **indexers_kwargs,
         )
-        return Timeseries(
-            ds, _feature_names=self._feature_names, _target_names=self._target_names
-        )
+        return Timeseries(ds, _feature_names=self._feature_names, _target_names=self._target_names)
 
     def isel(
         self,
@@ -657,12 +660,8 @@ class Timeseries(_BaseFunctions):
         missing_dims="raise",
         **indexers_kwargs,
     ):
-        ds = self._ds.isel(
-            indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
-        )
-        return Timeseries(
-            ds, _feature_names=self._feature_names, _target_names=self._target_names
-        )
+        ds = self._ds.isel(indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs)
+        return Timeseries(ds, _feature_names=self._feature_names, _target_names=self._target_names)
 
     def split(self, locations=[0.7, 0.9], incl_start=True, incl_end=True):
         """
@@ -693,9 +692,7 @@ class Timeseries(_BaseFunctions):
             splits.append(self.isel(time=slice(idx1, idx2)))
         if incl_end:
             idx = locations_i[-1]
-            splits.append(
-                self.isel(time=slice(idx, None))
-            )  # the isel is to skip 1 timestep
+            splits.append(self.isel(time=slice(idx, None)))  # the isel is to skip 1 timestep
 
         return splits
 
@@ -707,8 +704,7 @@ class Timeseries(_BaseFunctions):
         df_out = self._ds.to_dataframe()
         if multiindex:
             midx = [("Features", l) for l in self._feature_names] + [  # noqa: E741
-                ("Targets", l)
-                for l in self._target_names  # noqa: E741
+                ("Targets", l) for l in self._target_names  # noqa: E741
             ]
 
             df_out.columns = pd.MultiIndex.from_tuples(midx)
@@ -754,9 +750,7 @@ class Timeseries(_BaseFunctions):
         self._feature_names = value["X"]
         self._target_names = value["Y"]
         value_flat = list(value["X"]) + list(value["Y"])
-        self._ds = self._ds.rename_vars(
-            {n0: n1 for n0, n1 in zip(self.names, value_flat)}
-        )
+        self._ds = self._ds.rename_vars({n0: n1 for n0, n1 in zip(self.names, value_flat)})
 
         if not self._validate_names():
             raise ValueError("Error in renaming")
@@ -775,9 +769,7 @@ class Timeseries(_BaseFunctions):
         ts._feature_names = names_["X"]
         ts._target_names = names_["Y"]
         value_flat = list(names_["X"]) + list(names_["Y"])
-        ts._ds = ts._ds.rename_vars(
-            {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), value_flat)}
-        )
+        ts._ds = ts._ds.rename_vars({n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), value_flat)})
 
         return ts
 
@@ -786,9 +778,7 @@ class Timeseries(_BaseFunctions):
     def _attrs(self):
         dct_attrs = {}
         attrs_main = self._ds.attrs
-        attrs_vars = {
-            v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names
-        }
+        attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names}
         dct_attrs["Timeseries"] = attrs_main
         dct_attrs.update(attrs_vars)
         return dct_attrs
@@ -812,14 +802,10 @@ class _TimeseriesData(Timeseries):
     """Hidden class for subset of timeseries data (targets or features)"""
 
     def __repr__(self):
-        return self._ds.__repr__().replace(
-            "xarray.Dataset", f"Timeseries.{self._item_class_}View"
-        )
+        return self._ds.__repr__().replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
 
     def _repr_html_(self):
-        return self._ds._repr_html_().replace(
-            "xarray.Dataset", f"Timeseries.{self._item_class_}View"
-        )
+        return self._ds._repr_html_().replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
 
     def to_dataframe(self):
         return super().to_dataframe(multiindex=False)

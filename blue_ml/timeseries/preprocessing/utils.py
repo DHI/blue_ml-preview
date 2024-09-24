@@ -13,11 +13,14 @@ from darts.utils.missing_values import fill_missing_values
 from blue_ml.timeseries import Timeseries
 
 
-class MoodDataSet:
-    def __init__(self, filename: str, filedir: str, alias: str):
+class _MoodDataSet:
+    def __init__(self, filename: str, filedir: str, alias_generator: Optional[Callable] = None):
         self.filename = filename
         self._filepath = filedir + filename
-        self.alias = alias
+        if alias_generator is not None:
+            self.alias = alias_generator(filename)
+        else:
+            self.alias = filename
 
         self.data: mikeio.Dataset = None
         self.coords: Tuple[float, float] = None
@@ -66,13 +69,18 @@ class MoodDataSet:
 variable_source_separator = " @ "
 
 
-def base_item_name_gen(variable: str, source: str) -> str:
+def base_item_name_gen(variable: str, source: str, alias_gen: Optional[Callable] = None) -> str:
     """Generates a variable name for the Timeseries object"""
+    if alias_gen:
+        source = alias_gen(source)
     return f"{variable}{variable_source_separator}{source}"
 
 
 def update_item_name(
-    item_name: str, suffix: Optional[str] = None, preffix: Optional[str] = None, appendix_sep: str = "_"
+    item_name: str,
+    suffix: Optional[str] = None,
+    preffix: Optional[str] = None,
+    appendix_sep: str = "_",
 ) -> str:
 
     assert (
@@ -90,7 +98,10 @@ def update_item_name(
 
 
 def copy_item_attributes(
-    x: Timeseries, from_item: str, to_item: str, unchanged: Optional[Union[str, List[str]]] = ["name"]
+    x: Timeseries,
+    from_item: str,
+    to_item: str,
+    unchanged: Optional[Union[str, List[str]]] = ["name"],
 ) -> Timeseries:
 
     if "__len__" not in dir(unchanged):
@@ -107,41 +118,35 @@ def copy_item_attributes(
 
 def compile_timeseries_from_dfs0_files(
     datapath: os.PathLike,
-    reference_model: str,
-    target_name: str,
-    by: Literal["alias", "filename"] = "alias",
-    alias_generator: Optional[Callable] = None,
+    target_model_filename: str,
+    target_variable: str,
+    source_alias_generator: Optional[Callable] = None,
 ) -> Timeseries:
     # TODO: expand for multiple target variables
 
-    def renamer_dict(md: MoodDataSet) -> Dict:
-        original_names = md.data.names
-        names_with_alias = [base_item_name_gen(name, md.alias) for name in original_names]
-        return {key: value for key, value in zip(original_names, names_with_alias)}
+    def renamer_dict(md: _MoodDataSet) -> Dict:
+        variable_names = md.data.names
+        item_names = [base_item_name_gen(varname, md.filename, source_alias_generator) for varname in variable_names]
+        return {key: value for key, value in zip(variable_names, item_names)}
 
-    def read_datasets(algen) -> List[MoodDataSet]:
-        if algen is None:
-            algen = lambda x: x  # noqa: E731
-
+    def read_datasets() -> List[_MoodDataSet]:
         dfs0_filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
 
         mood_datasets = []
         for filename in dfs0_filenames:
-            mdi = MoodDataSet(filename=filename, filedir=datapath, alias=algen(filename))
+            mdi = _MoodDataSet(filename=filename, filedir=datapath, alias_generator=source_alias_generator)
             mdi.read()
             mood_datasets.append(mdi)
 
         return mood_datasets
 
     def set_target_dataset(
-        list_of_datasets: List[MoodDataSet],
-    ) -> Tuple[MoodDataSet, List[MoodDataSet]]:
-        if by == "alias":
-            is_reference = [md.alias == reference_model for md in list_of_datasets]
-        elif by == "filename":
-            is_reference = [md.filename == reference_model for md in list_of_datasets]
+        list_of_datasets: List[_MoodDataSet],
+    ) -> Tuple[_MoodDataSet, List[_MoodDataSet]]:
 
-        assert sum(is_reference) == 1, "There needs to be exactly one reference dataset"
+        is_reference = [md.filename == target_model_filename for md in list_of_datasets]
+
+        assert sum(is_reference) == 1, "There needs to be exactly one target dataset"
         idx_ref = np.where(is_reference)[0][0]
 
         target_mds = list_of_datasets[idx_ref]
@@ -149,18 +154,17 @@ def compile_timeseries_from_dfs0_files(
 
         return target_mds, other_mds
 
-    mood_datasets = read_datasets(alias_generator)
-    ref_md, global_mds = set_target_dataset(mood_datasets)
+    mood_datasets = read_datasets()
+    target_mds, global_mds = set_target_dataset(mood_datasets)
 
     # We select only the target variable.
     # Also, we rename since Timeseries class will raise issues when variables have the same name
-    ref_md.data = (
-        ref_md.data[target_name]._to_dataset().rename({target_name: base_item_name_gen(target_name, ref_md.alias)})
-    )
-
+    target_item_name = base_item_name_gen(target_variable, target_mds.filename, source_alias_generator)
+    target_mds.data = target_mds.data[target_variable]._to_dataset().rename({target_variable: target_item_name})
+    # Add global features
     ts0 = Timeseries(
         features=global_mds[0].data.rename(renamer_dict(global_mds[0])),
-        targets=ref_md.data,
+        targets=target_mds.data,
     )
     for md in global_mds[1:]:
         ts0.add_feature(md.data.rename(renamer_dict(md)))

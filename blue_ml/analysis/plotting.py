@@ -1,0 +1,54 @@
+import pandas as pd
+import seaborn as sns
+
+import matplotlib.pyplot as plt
+from scipy.optimize import minimize_scalar
+
+from blue_ml.analysis import fit_smooth_curve
+
+
+def plot_smooth_curve(results: pd.DataFrame, ref_item_label: str, print_h: bool = False):
+
+    def rescolname(m):
+        return f"residuals_{m}"
+
+    results = results.copy()
+
+    models_to_compare = [col for col in results.columns if col != ref_item_label]
+    rescolumns = []
+    for m in models_to_compare:
+        results[rescolname(m)] = results[ref_item_label].values - results[m].values
+        rescolumns.append(rescolname(m))
+
+    melted_results = results[[ref_item_label] + rescolumns].melt(id_vars=ref_item_label, value_name="residuals")
+
+    g = sns.jointplot(
+        data=melted_results,
+        x=ref_item_label,
+        y="residuals",
+        hue="variable",
+        joint_kws=dict(alpha=0.6, marker="."),
+    )
+
+    for m in models_to_compare:
+        res_label = rescolname(m)
+        x_vals = results[ref_item_label].values
+        y_vals = results[res_label].values
+        h_opt = minimize_scalar(
+            fit_smooth_curve,
+            bounds=(0.2, 0.9),
+            args=(results, x_vals, y_vals),
+        )
+        if print_h:
+            print(m, round(h_opt.x, 3))
+        x_loess, y_loess = fit_smooth_curve(h_opt.x, x_vals, y_vals, is_opt=False, n=500)
+        g.ax_joint.plot(x_loess, y_loess, lw=3)
+
+    g.ax_joint.axhline(y=0, c="lightgrey", ls="dashed", zorder=-1)
+    g.ax_joint.set_xlim(0, 5)
+
+    g.ax_joint.grid(False)
+    g.ax_marg_x.grid(False)
+    g.ax_marg_y.grid(False)
+
+    plt.show()

@@ -139,3 +139,6 @@ dmypy.json
 
 # Status notebooks
 /notebooks/status_*
+
+# Dev notebooks
+/notebooks/Dev

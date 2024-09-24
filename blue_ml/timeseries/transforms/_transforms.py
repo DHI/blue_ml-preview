@@ -15,8 +15,8 @@ from ._base_class import (
     LimitedFeatureTransformer,
     _SampleTransformer,
 )
-from blue_ml.analysis.temporal import ccf_
 from blue_ml.timeseries.preprocessing.utils import update_item_name
+from blue_ml.analysis.utils import crosscorrelation
 
 
 class AppliedFunction(GenericFeatureTransformer):
@@ -74,7 +74,7 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
 
         ccf_results = []
         for col in x.features.names:
-            ccf_as_series = ccf_(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
+            ccf_as_series = crosscorrelation(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
             if ccf_as_series.abs().max() > self.cc_threshold:
 
                 max_lag = -ccf_as_series.abs().idxmax()
@@ -104,15 +104,15 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
         return Timeseries(targets=targets_with_lags, features=features_with_lags)
 
 
-class ReplaceZerosWithOffset(GenericFeatureTransformer):
+class ReplaceZerosWithValue(GenericFeatureTransformer):
 
-    def __init__(self, offset: float = 1e-8, **kwargs):
+    def __init__(self, value: float = 1e-8, **kwargs):
         self._load_items_and_attr_equals(kwargs)
-        self.offset = offset
+        self._new_value = value
 
-    def replace_zero_with_offset(self, x: Union[pd.Series, np.array]) -> Union[pd.Series, np.array]:
+    def replace_zero_with_value(self, x: Union[pd.Series, np.array]) -> Union[pd.Series, np.array]:
         x_out = x.copy()
-        x_out[x_out == 0] = self.offset
+        x_out[x_out == 0] = self._new_value
         return x_out
 
     def transform(self, x: Timeseries, **params):
@@ -120,7 +120,7 @@ class ReplaceZerosWithOffset(GenericFeatureTransformer):
 
         items = self._get_items_to_transform(x)
         for item in items:
-            x_out._ds[item].values = self.replace_zero_with_offset(x_out._ds[item].values)
+            x_out._ds[item].values = self.replace_zero_with_value(x_out._ds[item].values)
         return x_out
 
 
@@ -237,7 +237,9 @@ class DecomposeDirections(LimitedFeatureTransformer):
 
     def __init__(self, replace: bool = True, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
         self._load_items_and_attr_equals(kwargs)
-        self.suffixes = {"x": suffix_x, "y": suffix_y}
+        # Need to have all kwargs as self.attrs, otherwise sklearn's checks will fail
+        self.suffix_x = suffix_x
+        self.suffix_y = suffix_y
         self.replace = replace
 
     def transform(self, x: Timeseries, **params):
@@ -250,8 +252,8 @@ class DecomposeDirections(LimitedFeatureTransformer):
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
-            new_item_name_x = update_item_name(item, suffix=self.suffixes["x"])
-            new_item_name_y = update_item_name(item, suffix=self.suffixes["y"])
+            new_item_name_x = update_item_name(item, suffix=self.suffix_x)
+            new_item_name_y = update_item_name(item, suffix=self.suffix_y)
 
             if x_out.is_feature(item):
                 x_out.add_feature(transform_data_x, names=[new_item_name_x])
@@ -370,5 +372,16 @@ class Resample(_SampleTransformer):
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
         x_out = x_out.resample(self.resample_freq, method=self.method)
+
+        return x_out
+
+
+class FillMissing(GenericFeatureTransformer):
+    def __init__(self, fill: str | float = "auto", **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.fill = fill
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.fill_missing_values(fill=self.fill)
 
         return x_out

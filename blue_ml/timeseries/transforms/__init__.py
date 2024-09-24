@@ -1,23 +1,25 @@
 from ._transforms import (
     AppliedFunction,
     DecomposeDirections,
-    ReplaceZerosWithOffset,
+    ReplaceZerosWithValue,
     IncludeLaggedFeatures,
     AssertNames,
     Resample,
     Rename,
     Scale,
     FFTHarmonics,
+    FillMissing,
 )
 
 __all__ = [
     "AppliedFunction",
     "DecomposeDirections",
-    "ReplaceZerosWithOffset",
+    "ReplaceZerosWithValue",
     "IncludeLaggedFeatures",
     "AssertNames",
     "Resample",
     "Rename",
     "Scale",
     "FFTHarmonics",
+    "FillMissing",
 ]

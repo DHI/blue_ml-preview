@@ -7,7 +7,7 @@ from scipy.optimize import minimize_scalar
 from blue_ml.analysis import fit_smooth_curve
 
 
-def plot_smooth_curve(results: pd.DataFrame, ref_item_label: str, print_h: bool = False):
+def plot_smooth_curve(results: pd.DataFrame, ref_item_label: str, print_h: bool = False, return_fig: bool = False):
 
     def rescolname(m):
         return f"residuals_{m}"
@@ -37,7 +37,7 @@ def plot_smooth_curve(results: pd.DataFrame, ref_item_label: str, print_h: bool 
         h_opt = minimize_scalar(
             fit_smooth_curve,
             bounds=(0.2, 0.9),
-            args=(results, x_vals, y_vals),
+            args=(x_vals, y_vals),
         )
         if print_h:
             print(m, round(h_opt.x, 3))
@@ -51,4 +51,7 @@ def plot_smooth_curve(results: pd.DataFrame, ref_item_label: str, print_h: bool 
     g.ax_marg_x.grid(False)
     g.ax_marg_y.grid(False)
 
-    plt.show()
+    if return_fig:
+        return g.figure
+    else:
+        plt.show()

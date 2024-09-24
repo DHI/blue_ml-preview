@@ -125,7 +125,7 @@ class _MoodDataSet:
         return tuple(lon_lat)
 
 
-class _MoodEnsemble:
+class MoodEnsemble:
     def __init__(self, alias_generator: Optional[Callable] = None):
         self.alias_generator = alias_generator
         self.datasets = []

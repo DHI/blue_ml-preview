@@ -10,7 +10,7 @@ from blue_ml.timeseries import Timeseries
 from blue_ml.timeseries.preprocessing.items import BlueItem
 
 
-class MoodDataSet:
+class Dfs0DataSet:
     def __init__(self, filename: str, filedir: str, alias_generator: Optional[Callable] = None):
         self.filename = filename
         self._filepath = filedir + filename
@@ -63,7 +63,7 @@ class MoodDataSet:
         return tuple(lon_lat)
 
 
-class MoodEnsemble:
+class DatasetCollection:
     def __init__(self, alias_generator: Optional[Callable] = None):
         self.alias_generator = alias_generator
         self.datasets = []
@@ -71,12 +71,12 @@ class MoodEnsemble:
     def read_from_directory(
         self,
         datapath: os.PathLike,
-    ) -> List[MoodDataSet]:
+    ) -> List[Dfs0DataSet]:
         dfs0_filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
 
         mood_datasets = []
         for filename in dfs0_filenames:
-            mdi = MoodDataSet(filename=filename, filedir=datapath, alias_generator=self.alias_generator)
+            mdi = Dfs0DataSet(filename=filename, filedir=datapath, alias_generator=self.alias_generator)
             mdi.read()
             mood_datasets.append(mdi)
 
@@ -89,14 +89,14 @@ class MoodEnsemble:
     ) -> Timeseries:
         # TODO: expand for multiple target variables
 
-        def renamer_dict(md: MoodDataSet) -> Dict:
+        def renamer_dict(md: Dfs0DataSet) -> Dict:
             variable_names = md.data.names
             item_names = [BlueItem(varname, self.alias_generator(md.filename)).name for varname in variable_names]
             return {key: value for key, value in zip(variable_names, item_names)}
 
         def set_target_dataset(
-            datasets: List[MoodDataSet],
-        ) -> Tuple[MoodDataSet, List[MoodDataSet]]:
+            datasets: List[Dfs0DataSet],
+        ) -> Tuple[Dfs0DataSet, List[Dfs0DataSet]]:
 
             is_reference = [md.filename == target_filename for md in datasets]
 

@@ -15,7 +15,7 @@ from ._base_class import (
     LimitedFeatureTransformer,
     _SampleTransformer,
 )
-from blue_ml.timeseries.preprocessing.utils import MoodItem
+from blue_ml.timeseries.preprocessing.utils import BlueItem
 from blue_ml.analysis.utils import crosscorrelation
 
 
@@ -82,7 +82,7 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
                 ccf_as_series.name = col
                 ccf_results.append(ccf_as_series)
 
-                mood_item = MoodItem.from_timeseries_item(x, col)
+                mood_item = BlueItem.from_timeseries_item(x, col)
                 if np.abs(max_lag) > 0:
                     newcol = mood_item.update_item_name(col, suffix=f"L{max_lag}", appendix_sep=".")
                     features_as_df[newcol] = features_as_df[col].shift(max_lag)
@@ -253,7 +253,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
-            mood_item = MoodItem.from_timeseries_item(x, item)
+            mood_item = BlueItem.from_timeseries_item(x, item)
             new_item_name_x = mood_item.update_item_name(item, suffix=self.suffix_x)
             new_item_name_y = mood_item.update_item_name(item, suffix=self.suffix_y)
 

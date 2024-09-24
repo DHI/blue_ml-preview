@@ -13,7 +13,7 @@ from darts.utils.missing_values import fill_missing_values
 from blue_ml.timeseries import Timeseries
 
 
-class MoodItem:
+class BlueItem:
 
     _sep_symbol: str = "@"
 
@@ -29,7 +29,6 @@ class MoodItem:
     def from_timeseries_item(cls, ts: Timeseries, item: str) -> Self:
         variable, source = tuple(item.split(cls._sep))
         attrs = ts[item].attrs
-
         return cls(variable, source, attrs)
 
     def _name_generator(self, variable: str, source: str) -> str:
@@ -53,18 +52,19 @@ class MoodItem:
 
         return self._name_generator(new_var_name, source)
 
+    # TODO: transfer to Timeseries
     def copy_attributes_from(
         self,
         x: Timeseries,
-        from_item: str,
+        other_item: Self,
         unchanged: Optional[Union[str, List[str]]] = ["name"],
     ) -> Timeseries:
 
         if "__len__" not in dir(unchanged):
             unchanged = [unchanged]
 
-        original_attributes = self.attrs
-        new_attributes = x[from_item].attrs
+        original_attributes = x[self.name].attrs
+        new_attributes = x[other_item.name].attrs
         for attr in unchanged:
             new_attributes[attr] = original_attributes[attr]
 
@@ -153,8 +153,7 @@ class MoodEnsemble:
 
         def renamer_dict(md: _MoodDataSet) -> Dict:
             variable_names = md.data.names
-            item_names = [MoodItem(varname, self.alias_generator(md.filename)).name for varname in variable_names]
-            # item_names = [base_item_name_gen(varname, md.filename, self.alias_generator) for varname in variable_names]
+            item_names = [BlueItem(varname, self.alias_generator(md.filename)).name for varname in variable_names]
             return {key: value for key, value in zip(variable_names, item_names)}
 
         def set_target_dataset(
@@ -175,8 +174,7 @@ class MoodEnsemble:
 
         # We select only the target variable.
         # Also, we rename since Timeseries class will raise issues when variables have the same name
-        target_item_name = MoodItem(target_variable, self.alias_generator(target_filename)).name
-        # target_item_name = base_item_name_gen(target_variable, target_mds.filename, self.alias_generator)
+        target_item_name = BlueItem(target_variable, self.alias_generator(target_filename)).name
         target_mds.data = target_mds.data[target_variable]._to_dataset().rename({target_variable: target_item_name})
         # Add global features
         ts0 = Timeseries(

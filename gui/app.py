@@ -283,7 +283,7 @@ def app():
             )
             if target_variable:
                 ts0 = compile_timeseries_from_dfs0_files(
-                    mood_datasets=st.session_state.mood_datasets,
+                    mood_ensemble=st.session_state.mood_datasets,
                     target_variable=target_variable,
                     target_model_filename=st.session_state.names["target"]["source"],
                 )

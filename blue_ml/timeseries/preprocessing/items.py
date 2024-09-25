@@ -5,10 +5,10 @@ from blue_ml.timeseries import Timeseries
 
 class BlueItem:
 
-    _sep_symbol: str = "@"
+    _sep: str = " @ "
 
     def __init__(self, variable: str, source: str, attrs: Optional[Dict] = None):
-        self._sep = f" {self._sep_symbol} "
+
         self.name = self._name_generator(variable, source)
         self.set_attrs(attrs)
 
@@ -34,13 +34,12 @@ class BlueItem:
 
         variable, source = self.name.split(self._sep)
 
-        new_var_name = variable
         if preffix:
-            new_var_name = f"{preffix}{appendix_sep}{new_var_name}"
+            variable = f"{preffix}{appendix_sep}{variable}"
         if suffix:
-            new_var_name = f"{new_var_name}{appendix_sep}{suffix}"
+            variable = f"{variable}{appendix_sep}{suffix}"
 
-        return self._name_generator(new_var_name, source)
+        return self._name_generator(variable, source)
 
     # TODO: transfer to Timeseries
     def copy_attributes_from(

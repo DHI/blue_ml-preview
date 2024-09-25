@@ -3,7 +3,7 @@ import numpy as np
 from typing import Optional
 from blue_ml.machinelearning.architectures import BlueMLModel
 from blue_ml.timeseries import Timeseries
-from blue_ml.timeseries.preprocessing.utils import BlueItem
+from blue_ml.timeseries.preprocessing import BlueItem
 
 
 class NumericalModelResults(BlueMLModel):

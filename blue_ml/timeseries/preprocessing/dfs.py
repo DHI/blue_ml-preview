@@ -71,7 +71,7 @@ class DatasetCollection:
     def read_from_directory(
         self,
         datapath: os.PathLike,
-    ) -> List[Dfs0DataSet]:
+    ):
         dfs0_filenames = [fn for fn in os.listdir(datapath) if fn[-4:] == "dfs0"]
 
         mood_datasets = []
@@ -82,6 +82,12 @@ class DatasetCollection:
 
         self.datasets = mood_datasets
 
+    def read_from_list(
+        self,
+        list_of_datasets: List[Dfs0DataSet],
+    ):
+        self.datasets = list_of_datasets
+
     def compile_as_timeseries(
         self,
         target_filename: str,
@@ -89,9 +95,15 @@ class DatasetCollection:
     ) -> Timeseries:
         # TODO: expand for multiple target variables
 
+        def write_alias(filename: str):
+            if self.alias_generator is None:
+                return filename
+            else:
+                return self.alias_generator(filename)
+
         def renamer_dict(md: Dfs0DataSet) -> Dict:
             variable_names = md.data.names
-            item_names = [BlueItem(varname, self.alias_generator(md.filename)).name for varname in variable_names]
+            item_names = [BlueItem(varname, write_alias(md.filename)).name for varname in variable_names]
             return {key: value for key, value in zip(variable_names, item_names)}
 
         def set_target_dataset(
@@ -112,8 +124,9 @@ class DatasetCollection:
 
         # We select only the target variable.
         # Also, we rename since Timeseries class will raise issues when variables have the same name
-        target_item_name = BlueItem(target_variable, self.alias_generator(target_filename)).name
-        target_mds.data = target_mds.data[target_variable]._to_dataset().rename({target_variable: target_item_name})
+        source_name = write_alias(target_filename)
+        target_item = BlueItem(target_variable, source_name)
+        target_mds.data = target_mds.data[target_variable]._to_dataset().rename({target_variable: target_item.name})
         # Add global features
         ts0 = Timeseries(
             features=global_mds[0].data.rename(renamer_dict(global_mds[0])),

@@ -12,20 +12,15 @@ import matplotlib.pyplot as plt
 
 from streamlit_sortables import sort_items
 
-from typing import List, Tuple
-
-from blue_ml.timeseries.preprocessing.utils import (
-    _MoodDataSet,
-    fill_gaps_with_darts,
-    compile_timeseries_from_dfs0_files,
-    copy_item_attributes,
-    base_item_name_gen,
-)
+from typing import Tuple
 
 from blue_ml.timeseries import Timeseries
 from blue_ml.timeseries.transforms import AppliedFunction, ReplaceZerosWithValue, DecomposeDirections
 from blue_ml.timeseries.pipeline import BluePipeline
+from blue_ml.timeseries.preprocessing.utils import fill_gaps_with_darts
+from blue_ml.timeseries.preprocessing import Dfs0DataSet, DatasetCollection, BlueItem
 from blue_ml.machinelearning.architectures import NumericalModelResults, BlueLinearModel, BlueRidge
+
 from blue_ml.analysis.plotting import plot_smooth_curve
 
 
@@ -61,18 +56,26 @@ def get_path_from_uploaded_file(uploaded_file) -> os.PathLike:
 
 
 # Function to load and display multiple CSV files
-def load_dfs0_files(uploaded_files) -> List[_MoodDataSet]:
-    mood_datasets = []
+def load_dfs0_files(uploaded_files):
+    datasets = []
     for uploaded_file in uploaded_files:
         try:
             path = get_path_from_uploaded_file(uploaded_file)
-            mdi = _MoodDataSet(filename=uploaded_file.name, filedir=path)
+            mdi = Dfs0DataSet(filename=uploaded_file.name, filedir=path)
             mdi.read()
-            mood_datasets.append(mdi)
+            datasets.append(mdi)
         except Exception as e:
             st.error(f"Error loading {uploaded_file.name}: {str(e)}")
 
-    return mood_datasets
+    st.session_state.datasets = datasets
+
+
+def load_variable_names():
+    model_alias = [m.alias for m in st.session_state.datasets]
+    st.session_state.names["target"]["source"] = st.radio(label="Select target data set", options=model_alias)
+    st.session_state.names["others"]["source"] = [
+        m for m in model_alias if m != st.session_state.names["target"]["source"]
+    ]
 
 
 def create_matched_results(ts: Timeseries):
@@ -178,12 +181,12 @@ def set_baseline(train, validation):
     baseline_source_name = st.radio(
         label="Select global reference model", options=st.session_state.names["others"]["source"]
     )
-    baseline_as_mikeio_ds = [m.data for m in st.session_state.mood_datasets if m.alias == baseline_source_name][0]
+    baseline_as_mikeio_ds = [m.data for m in st.session_state.datasets if m.alias == baseline_source_name][0]
     vars_in_baseline = [i.name for i in baseline_as_mikeio_ds.items]
     baseline_varname = st.selectbox(label="Select baseline variable", options=vars_in_baseline)
-    baseline_item = base_item_name_gen(baseline_varname, baseline_source_name)
+    baseline_item = BlueItem(baseline_varname, baseline_source_name)
     new_baseline_name = st.text_input(label="Set baseline name", value="baseline")
-    global_model = NumericalModelResults(item=baseline_item)
+    global_model = NumericalModelResults(item=baseline_item.name)
     global_model.fit(series=train)  # In this case, this does nothing
     st.session_state.results = create_matched_results(validation)
     st.session_state.results[new_baseline_name] = global_model.predict(series=validation)
@@ -263,29 +266,26 @@ def app():
     uploaded_files = st.sidebar.file_uploader("Choose files", accept_multiple_files=True, type=["dfs0"])
     if uploaded_files:
         st.sidebar.write(f"{len(uploaded_files)} file(s) uploaded.")
-
-        st.session_state.mood_datasets = load_dfs0_files(uploaded_files)
-        model_alias = [m.alias for m in st.session_state.mood_datasets]
+        load_dfs0_files(uploaded_files)
 
         st.header("Data selection")
-        st.session_state.names["target"]["source"] = st.radio(label="Select target data set", options=model_alias)
-        st.session_state.names["others"]["source"] = [
-            m for m in model_alias if m != st.session_state.names["target"]["source"]
-        ]
+        load_variable_names()
+
         if st.session_state.names["target"]["source"]:
             target_as_mikeio_ds = [
-                m.data for m in st.session_state.mood_datasets if m.alias == st.session_state.names["target"]["source"]
+                m.data for m in st.session_state.datasets if m.alias == st.session_state.names["target"]["source"]
             ][0]
             vars_in_target = [i.name for i in target_as_mikeio_ds.items]
             target_variable = st.selectbox(label="Select target variable", options=vars_in_target)
-            st.session_state.names["target"]["item"] = base_item_name_gen(
+            st.session_state.names["target"]["item"] = BlueItem(
                 target_variable, st.session_state.names["target"]["source"]
-            )
+            ).name
             if target_variable:
-                ts0 = compile_timeseries_from_dfs0_files(
-                    mood_ensemble=st.session_state.mood_datasets,
+                collection = DatasetCollection()
+                collection.read_from_list(st.session_state.datasets)
+                ts0 = collection.compile_as_timeseries(
                     target_variable=target_variable,
-                    target_model_filename=st.session_state.names["target"]["source"],
+                    target_filename=st.session_state.names["target"]["source"],
                 )
                 st.subheader("Gaps")
                 gaps_summary = ts0.gaps().describe(percentiles=[0.5, 0.95, 0.99])[["gap_size"]].T.round(1)
@@ -307,17 +307,19 @@ def app():
                 st.header("Data processing")
                 with st.expander("Copy item attributes to target"):
                     origin_source_name = st.radio("Select origin model", st.session_state.names["others"]["source"])
-                    origin_as_mikeio_ds = [
-                        m.data for m in st.session_state.mood_datasets if m.alias == origin_source_name
-                    ][0]
+                    origin_as_mikeio_ds = [m.data for m in st.session_state.datasets if m.alias == origin_source_name][
+                        0
+                    ]
                     vars_in_other = [i.name for i in origin_as_mikeio_ds.items]
                     baseline_varname = st.selectbox(label="Select target variable", options=vars_in_other)
                     if st.button(label="Copy"):
-                        baseline_item = base_item_name_gen(baseline_varname, origin_source_name)
-                        ts0_sliced = copy_item_attributes(
+                        target_item = BlueItem.from_timeseries_item(
+                            ts0_sliced, st.session_state.names["target"]["item"]
+                        )
+                        baseline_item = BlueItem(baseline_varname, origin_source_name)
+                        ts0_sliced = target_item.copy_attributes_from(
                             x=ts0_sliced,
-                            from_item=baseline_item,
-                            to_item=st.session_state.names["target"]["item"],
+                            other_item=baseline_item,
                         )
                         st.text("Item attributes have been copied!")
 

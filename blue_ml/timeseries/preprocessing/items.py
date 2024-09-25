@@ -9,7 +9,9 @@ class BlueItem:
 
     def __init__(self, variable: str, source: str, attrs: Optional[Dict] = None):
 
-        self.name = self._name_generator(variable, source)
+        self.source = source
+        self.variable = variable
+        self.name = self._generate_name(variable, source)
         self.set_attrs(attrs)
 
     def set_attrs(self, attrs: Dict):
@@ -21,9 +23,9 @@ class BlueItem:
         attrs = ts[item].attrs
         return cls(variable, source, attrs)
 
-    def _name_generator(self, variable: str, source: str) -> str:
+    def _generate_name(self) -> str:
         """Generates a variable name for the Timeseries object"""
-        return f"{variable}{self._sep}{source}"
+        return f"{self.variable}{self._sep}{self.source}"
 
     def update_item_name(
         self,
@@ -39,7 +41,7 @@ class BlueItem:
         if suffix:
             variable = f"{variable}{appendix_sep}{suffix}"
 
-        return self._name_generator(variable, source)
+        return self._generate_name(variable, source)
 
     # TODO: transfer to Timeseries
     def copy_attributes_from(

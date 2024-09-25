@@ -18,7 +18,7 @@ from blue_ml.timeseries import Timeseries
 from blue_ml.timeseries.transforms import AppliedFunction, ReplaceZerosWithValue, DecomposeDirections
 from blue_ml.timeseries.pipeline import BluePipeline
 from blue_ml.timeseries.preprocessing.utils import fill_gaps_with_darts
-from blue_ml.timeseries.preprocessing import Dfs0DataSet, DatasetCollection, BlueItem
+from blue_ml.timeseries.preprocessing import Dfs0Dataset, DatasetCollection, BlueItem
 from blue_ml.machinelearning.architectures import NumericalModelResults, BlueLinearModel, BlueRidge
 
 from blue_ml.analysis.plotting import plot_smooth_curve
@@ -61,7 +61,7 @@ def load_dfs0_files(uploaded_files):
     for uploaded_file in uploaded_files:
         try:
             path = get_path_from_uploaded_file(uploaded_file)
-            mdi = Dfs0DataSet(filename=uploaded_file.name, filedir=path)
+            mdi = Dfs0Dataset(filename=uploaded_file.name, filedir=path)
             mdi.read()
             datasets.append(mdi)
         except Exception as e:

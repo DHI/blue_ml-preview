@@ -10,7 +10,7 @@ from blue_ml.timeseries import Timeseries
 from blue_ml.timeseries.preprocessing.items import BlueItem
 
 
-class Dfs0DataSet:
+class Dfs0Dataset:
     def __init__(self, filename: str, filedir: str, alias_generator: Optional[Callable] = None):
         self.filename = filename
         self._filepath = filedir + filename
@@ -76,7 +76,7 @@ class DatasetCollection:
 
         mood_datasets = []
         for filename in dfs0_filenames:
-            mdi = Dfs0DataSet(filename=filename, filedir=datapath, alias_generator=self.alias_generator)
+            mdi = Dfs0Dataset(filename=filename, filedir=datapath, alias_generator=self.alias_generator)
             mdi.read()
             mood_datasets.append(mdi)
 
@@ -84,7 +84,7 @@ class DatasetCollection:
 
     def read_from_list(
         self,
-        list_of_datasets: List[Dfs0DataSet],
+        list_of_datasets: List[Dfs0Dataset],
     ):
         self.datasets = list_of_datasets
 
@@ -101,14 +101,14 @@ class DatasetCollection:
             else:
                 return self.alias_generator(filename)
 
-        def renamer_dict(md: Dfs0DataSet) -> Dict:
+        def renamer_dict(md: Dfs0Dataset) -> Dict:
             variable_names = md.data.names
             item_names = [BlueItem(varname, write_alias(md.filename)).name for varname in variable_names]
             return {key: value for key, value in zip(variable_names, item_names)}
 
         def set_target_dataset(
-            datasets: List[Dfs0DataSet],
-        ) -> Tuple[Dfs0DataSet, List[Dfs0DataSet]]:
+            datasets: List[Dfs0Dataset],
+        ) -> Tuple[Dfs0Dataset, List[Dfs0Dataset]]:
 
             is_reference = [md.filename == target_filename for md in datasets]
 

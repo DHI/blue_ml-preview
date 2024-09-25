@@ -9,8 +9,8 @@ class BlueItem:
 
     def __init__(self, variable: str, source: str, attrs: Optional[Dict] = None):
 
-        self.source = source
         self.variable = variable
+        self.source = source
         self.name = self._generate_name(variable, source)
         self.set_attrs(attrs)
 
@@ -23,9 +23,9 @@ class BlueItem:
         attrs = ts[item].attrs
         return cls(variable, source, attrs)
 
-    def _generate_name(self) -> str:
+    def _generate_name(self, variable: str, source: str) -> str:
         """Generates a variable name for the Timeseries object"""
-        return f"{self.variable}{self._sep}{self.source}"
+        return f"{variable}{self._sep}{source}"
 
     def update_item_name(
         self,

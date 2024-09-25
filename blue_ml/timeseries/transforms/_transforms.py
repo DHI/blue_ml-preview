@@ -50,7 +50,7 @@ class AppliedFunction(GenericFeatureTransformer):
         return x_out
 
 
-class AddDifference(GenericFeatureTransformer):
+class IncludeTemporalDifference(GenericFeatureTransformer):
     def __init__(self, order: int = 1, **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.order = order

@@ -16,7 +16,7 @@ from ._base_class import (
     _SampleTransformer,
 )
 from blue_ml.timeseries.preprocessing.utils import update_item_name
-from blue_ml.analysis.temporal import crosscorrelation
+from blue_ml.analysis.utils import crosscorrelation
 
 
 class AppliedFunction(GenericFeatureTransformer):
@@ -375,6 +375,7 @@ class Resample(_SampleTransformer):
 
         return x_out
 
+
 class FillMissing(GenericFeatureTransformer):
     def __init__(self, fill: str | float = "auto", **kwargs):
         self._load_items_and_attr_equals(kwargs)
@@ -384,4 +385,3 @@ class FillMissing(GenericFeatureTransformer):
         x_out = x.fill_missing_values(fill=self.fill)
 
         return x_out
-

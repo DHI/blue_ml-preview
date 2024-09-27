@@ -627,12 +627,24 @@ class Timeseries(_BaseFunctions):
         )
 
     def drop(self, value):
+        # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data
         ts = self.copy()
         ts._ds = ts._ds.drop_vars(value)
-        if ts.is_feature(value):
-            ts._feature_names.remove(value)
-        if ts.is_target(value):
-            ts._target_names.remove(value)
+
+        # Can't iterate and remove at the same time
+        _feature_names = ts._feature_names.copy()
+        for v in ts._feature_names:
+            if v not in ts._ds.data_vars:
+                _feature_names.remove(v)
+
+        _target_names = ts._target_names.copy()
+        for v in ts._target_names:
+            if v not in ts._ds.data_vars:
+                ts._target_names.remove(v)
+
+        ts._feature_names = _feature_names
+        ts._target_names = _target_names
+        
         return ts
 
     # Indexers =================================================

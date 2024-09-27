@@ -117,6 +117,8 @@ class Timeseries(_BaseFunctions):
 
     """
 
+    plotter = _Plotter
+
     def __init__(
         self,
         data: "Timeseries" = None,
@@ -166,10 +168,13 @@ class Timeseries(_BaseFunctions):
             self._target_names = kwargs["_target_names"]
 
         # Init sub classes
-        self.plot = _Plotter(self)
         self.features = TimeseriesFeatures(self)
         self.targets = TimeseriesTargets(self)
         self.report = TimeseriesReport(self)
+
+        self.plot = Timeseries.plotter(self)
+        """Plotter class for Timeseries
+        """
 
     # Validate methods ==========================================
     def compare(self, other):
@@ -644,7 +649,7 @@ class Timeseries(_BaseFunctions):
 
         ts._feature_names = _feature_names
         ts._target_names = _target_names
-        
+
         return ts
 
     # Indexers =================================================
@@ -930,6 +935,10 @@ class TimeseriesItem(_BaseFunctions):
     @property
     def values(self):
         return self.ts._ds[self.key].values
+
+    @property
+    def time(self):
+        return self.ts.time
 
     @values.setter
     def values(self, other):

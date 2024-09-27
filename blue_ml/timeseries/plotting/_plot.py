@@ -1,20 +1,26 @@
+from __future__ import annotations
 import matplotlib.pyplot as plt
 import numpy as np
 
 import plotly.graph_objects as go
+from typing import Literal, TYPE_CHECKING
 
-from typing import Literal
+if TYPE_CHECKING:
+    from .._timeseries import Timeseries
 
 
 class _Plotter:
-    def __init__(self, ts):
+    """Plotter class for Timeseries"""
+
+    def __init__(self, ts: Timeseries):
         self.ts = ts
 
     def __call__(self, group_by_attr=None, figsize=None):
         self.plot(group_by_attr=group_by_attr, figsize=figsize)
 
     # Plotting
-    def plot(self, group_by_attr=None, figsize=None):
+    def plot(self, group_by_attr=None, figsize=None, include_empties=True):
+        """Plotting all items as timeseries"""
 
         ts = self.ts
 
@@ -27,57 +33,56 @@ class _Plotter:
             n_targets = ts.n_targets
             n_items = n_features + n_targets
 
-            for k, v in ts._data_vars_features.items():
-                x = v.time
-                y = v.values[:, 0]
-                ax.plot(x, y, target=k)
+            for tsi in ts.features:
+                ax.plot(tsi.index, tsi.values, label=tsi.name)
 
-            for k, v in ts._data_vars_targets.items():
-                x = v.time
-                y = v.values[:, 0]
-                ax.plot(x, y, target=k)
+            for tsi in ts.targets:
+                ax.plot(tsi.index, tsi.values, label=tsi.name)
 
             ax.legend()
 
+            return ax
+
         else:
-            unique_groups = ts.attrs_unique(group_by_attr)
-            valid_groups_features = [
-                ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups
-            ]
-            valid_group_targets = [
-                ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups
-            ]
-            n_features = np.sum(valid_groups_features)
-            n_targets = np.sum(valid_group_targets)
-            n_items = n_features + n_targets
+            unique_attrs_split = {}
+            for label in ["features", "targets"]:
+                # For each item, check if attr is in item
+                # If it is, add to dict with key as attr value
+                unique_attrs = {}
+                ts_subset = getattr(ts, label)
+                for v in ts_subset.names:
+                    if group_by_attr in ts._attrs[v].keys():
+                        k = ts_subset._attrs[v][group_by_attr]
+                        if k not in unique_attrs.keys():
+                            unique_attrs[k] = [v]
+                        else:
+                            unique_attrs[k].append(v)
+                    else:
+                        if include_empties:
+                            if "other" not in unique_attrs.keys():
+                                unique_attrs["other"] = [v]
+                            else:
+                                unique_attrs["other"].append(v)
+                unique_attrs_split[label] = unique_attrs
 
-            # Init plot
-            if figsize is None:
-                figsize = (8, 3 * n_items)
-            fig, axs = plt.subplots(nrows=n_items, figsize=figsize, sharex=True)
+            n_plot_features = len(unique_attrs_split["features"].keys())
+            n_plot_targets = len(unique_attrs_split["targets"].keys())
+            n_plot_items = n_plot_features + n_plot_targets
 
-            c = 0
-            for i, (g, cond) in enumerate(zip(unique_groups, valid_groups_features)):
-                if cond:
-                    ts_subset = ts.features.sel_attr({group_by_attr: g})
-                    for k, v in ts_subset._data_vars_features.items():
-                        x = v.time
-                        y = v.values[:, 0]
-                        axs[c].plot(x, y, target=k)
-                    axs[c].legend()
-                    axs[c].set_title("Features: " + str(g))
-                    c += 1
+            fig, axs = plt.subplots(n_plot_items, 1, figsize=(10, 10), sharex=True)
 
-            for i, (g, cond) in enumerate(zip(unique_groups, valid_group_targets)):
-                if cond:
-                    ts_subset = ts.targets.sel_attr({group_by_attr: g})
-                    for k, v in ts_subset._data_vars_targets.items():
-                        x = v.time
-                        y = v.values[:, 0]
-                        axs[c].plot(x, y, target=k)
-                    axs[c].legend()
-                    axs[c].set_title("targets: " + str(g))
-                    c += 1
+            for i, (attr, items) in enumerate(unique_attrs_split["features"].items()):
+                axs[i].set_title("Features | " + str(attr))
+                for itm in items:
+                    axs[i].plot(ts[itm].time, ts[itm].values, label=itm)
+                axs[i].legend()
+
+            for i, (attr, items) in enumerate(unique_attrs_split["targets"].items()):
+                j = i + n_plot_features
+                axs[j].set_title("Targets | " + str(attr))
+                for itm in items:
+                    axs[j].plot(ts[itm].time, ts[itm].values, label=itm)
+                axs[j].legend()
 
     def time(self, ax=None, group_by_attr=None):
         ts = self.ts
@@ -106,12 +111,8 @@ class _Plotter:
 
         else:
             unique_groups = ts.attrs_unique(group_by_attr)
-            valid_groups_features = [
-                ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups
-            ]
-            valid_group_targets = [
-                ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups
-            ]
+            valid_groups_features = [ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups]
+            valid_group_targets = [ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups]
             n_features = np.sum(valid_groups_features)
             n_targets = np.sum(valid_group_targets)
             n_items = n_features + n_targets
@@ -199,9 +200,7 @@ class _Plotter:
         ax.grid(axis="x")
         ax.grid(axis="y", ls=":")
 
-    def gaps(
-        self, min_gap_size: int = 5, backend: Literal["plotly", "matplotlib"] = "plotly"
-    ):
+    def gaps(self, min_gap_size: int = 5, backend: Literal["plotly", "matplotlib"] = "plotly"):
         color_gaps = "tomato"
         color_background = "seagreen"
         color_aux = "lightgrey"
@@ -211,17 +210,12 @@ class _Plotter:
         gaps = gaps[gaps["gap_size"] >= min_gap_size].copy()
 
         if backend == "plotly":
-
             # Plotly requires traces to be able to render vrect
             two_dummy_points = [0.5, 0.5]
 
             fig = go.Figure()
-            fig.add_trace(
-                go.Scatter(x=[ini_time, end_time], y=two_dummy_points, hoverinfo="skip")
-            )
-            fig.add_vrect(
-                x0=ini_time, x1=end_time, fillcolor=color_background, line=dict(width=0)
-            )
+            fig.add_trace(go.Scatter(x=[ini_time, end_time], y=two_dummy_points, hoverinfo="skip"))
+            fig.add_vrect(x0=ini_time, x1=end_time, fillcolor=color_background, line=dict(width=0))
 
             for i, gap in gaps.iterrows():
                 fig.add_trace(
@@ -259,24 +253,16 @@ class _Plotter:
             fig.show()
 
         else:
-            is_ini_year = (
-                (self.ts.time.month == 1)
-                & (self.ts.time.day == 1)
-                & (self.ts.time.hour == 0)
-            )
+            is_ini_year = (self.ts.time.month == 1) & (self.ts.time.day == 1) & (self.ts.time.hour == 0)
             ini_year = self.ts.time[is_ini_year]
 
             fig, ax = plt.subplots(1, 1, figsize=(20, 2))
             ax.axvspan(xmin=ini_time, xmax=end_time, facecolor=color_background)
             for i, gap in gaps.iterrows():
-                ax.axvspan(
-                    xmin=gap["gap_start"], xmax=gap["gap_end"], facecolor=color_gaps
-                )
+                ax.axvspan(xmin=gap["gap_start"], xmax=gap["gap_end"], facecolor=color_gaps)
 
             ax.set_xticks(ini_year)
-            ax.set_xticklabels(
-                ini_year.year, va="center", ha="right", y=0.5, color=color_aux
-            )
+            ax.set_xticklabels(ini_year.year, va="center", ha="right", y=0.5, color=color_aux)
             ax.tick_params(left=False, right=False, labelleft=False, rotation=90)
 
             ax.grid(visible=False, axis="y")

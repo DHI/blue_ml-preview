@@ -1,5 +1,4 @@
-from typing import Any
-from IPython.display import display, Markdown, Latex
+from IPython.display import display, Markdown
 import pandas as pd
 from ..timeseries._timeseries import Timeseries
 from ._plots import timeseries, scatter
@@ -66,7 +65,7 @@ class AutoReport:
         def print_sts(sts, heading=""):
             if not hasattr(sts, "__len__"):
                 sts = [sts]
-            sts_str = "\n  ".join(["- ```" + str(l) + "```" for l in sts])
+            sts_str = "\n  ".join(["- ```" + str(l) + "```" for l in sts])  # noqa: E741
             return f"### model.{heading} : \n  {sts_str} "
 
         str_title = f"# Model : `**{self.model.name}**'"

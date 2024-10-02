@@ -12,10 +12,13 @@ dependencies = [
     "xarray",
     "modelskill>=1.0.0",
     "tensorflow==2.17.0",
+    "mikeio>=1.6",
+    "darts>=0.30",
 ]
 
 authors = [
   { name="Stephan Kistner",email="stki@dhigroup.com"},
+  { name="Jaume Palmer Real",email="japr@dhigroup.com"},
 ]
 
 description="Time series prediction, simplified"
@@ -34,6 +37,9 @@ classifiers = [
 
 [project.optional-dependencies]
 dev = ["pytest", "black"]
+
+[tool.setuptools.packages.find]
+exclude = ['nvidia*']
 
 test =  [
         "pytest",

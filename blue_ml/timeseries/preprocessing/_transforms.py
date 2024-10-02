@@ -84,7 +84,9 @@ class ToComponents(Transformer):
 
     def _transform(self, x):
 
-        return np.array([1 * np.cos(self.conv * x[:, 0]), 1 * np.sin(self.conv * x[:, 0])]).T
+        return np.array(
+            [1 * np.cos(self.conv * x[:, 0]), 1 * np.sin(self.conv * x[:, 0])]
+        ).T
 
     def inverse_transform(self, x):
         """"""

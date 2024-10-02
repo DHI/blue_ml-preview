@@ -93,7 +93,12 @@ def create_boxed_item(title, content, n=0):
 
     title_format = rf"<strong>{title}</strong> (n={n})"
 
-    return (rf'<div class="boxeditem">', rf'<div class="boxheader">{title_format}</div>', *content, rf"</div>")
+    return (
+        rf'<div class="boxeditem">',  # noqa: F541
+        rf'<div class="boxheader">{title_format}</div>',
+        *content,
+        rf"</div>",  # noqa: F541
+    )  # noqa: F541
 
 
 def dict_to_collapsble_list(dct):
@@ -109,14 +114,13 @@ def dict_to_collapsble_list(dct):
         n_attrs = len(attrs)
 
         title_text = f"[{i}] {n} time:{n_time}  attrs: {n_attrs}"
-        str_time = f"<p>{tsi.time[0]} - {tsi.time[-1]}<p>"
 
         # Create item
         collapsable = (
             rf'<button class="collapsible">{title_text}</button>',
             r'<div class="content">',
             *attr_str,
-            rf"</div>",
+            rf"</div>",  # noqa: F541
         )
         collapsable_lst = collapsable_lst + collapsable
 
@@ -129,7 +133,9 @@ def repr_time(ts):
         time = textlist_box([time0])
     else:
         time0 = rf'<font color="black"> {ts.time[0]} - {ts.time[-1]} (joint)</font>'
-        time1 = rf'<font color="grey"> {ts._time_all[0]} - {ts._time_all[-1]} (all) </font>'
+        time1 = (
+            rf'<font color="grey"> {ts._time_all[0]} - {ts._time_all[-1]} (all) </font>'
+        )
         time = textlist_box([time0, time1])
     time_html = create_boxed_item("Time", time, n=len(ts._time_all))
     return time_html
@@ -138,7 +144,9 @@ def repr_time(ts):
 def repr_features(ts):
     if len(ts._data_vars_features) > 0:
         features_html = create_boxed_item(
-            "Features", dict_to_collapsble_list(ts._data_vars_features), n=len(ts._data_vars_features)
+            "Features",
+            dict_to_collapsble_list(ts._data_vars_features),
+            n=len(ts._data_vars_features),
         )
         return features_html
     else:
@@ -148,7 +156,9 @@ def repr_features(ts):
 def repr_labels(ts):
     if len(ts._data_vars_labels) > 0:
         labels_html = create_boxed_item(
-            "Labels", dict_to_collapsble_list(ts._data_vars_labels), n=len(ts._data_vars_labels)
+            "Labels",
+            dict_to_collapsble_list(ts._data_vars_labels),
+            n=len(ts._data_vars_labels),
         )
         return labels_html
     else:

@@ -1,77 +1,406 @@
-from .._timeseries_item import QuantityType as _quantity_type
+from typing import Callable, Dict, Literal, Union, Tuple
+
 import numpy as np
+import xarray as xr
+import pandas as pd
 
-__all__ = [
-    'ToComponents',
-    ]
+from pandas import Timedelta
+from pandas.tseries.offsets import DateOffset
+from scipy.fft import fft, fftfreq
+from scipy.signal import find_peaks
 
-class ToComponents:
+from .._timeseries import Timeseries
+from ._base_class import (
+    GenericFeatureTransformer,
+    LimitedFeatureTransformer,
+    _SampleTransformer,
+)
+from blue_ml.timeseries.preprocessing.utils import update_item_name
+from blue_ml.analysis.utils import crosscorrelation
 
-    def __init__(self,unit='deg', suffix='_x', item_mag=None, item_dir=None):
-        self.unit = unit
-        self.suffix = suffix
-        self._quantity_out=(_quantity_type.VectorComponent, _quantity_type.VectorComponent)
 
-        if unit == 'deg':
-            self.conv = 1*np.pi/180
-            self.conv_inv = 180/np.pi
-        else:
-            self.conv = 1
-            self.conv_inv = 1
+class AppliedFunction(GenericFeatureTransformer):
+    """Apply a function to each data variable in this dataset
 
-        self.item_mag = item_mag
-        self.item_dir = item_dir
-    
-    def fit(self, x):
-        self.shp = x.shape[1]
-        if self.shp == 1:
-            # Only direction specified
-            item_mag = None
-            item_dir = 0
-        elif self.shp == 2:
-            # Both magnitude and direction specified
-            item_mag = 0
-            item_dir = 1
+    Parameters
+    ----------
+    func : Callable
+        Function to apply to the data
+    items : str | Iterable[str], optional
+        Item or items on which to apply the function, by default None. If None, the function is applied to all items
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+    """
 
-        # if items NOT specified by user, apply 'auto' items
-        if self.item_mag is None:
-            self.item_mag = item_mag
-        if self.item_dir is None:
-            self.item_dir = item_dir
-            
-    # Do nothing
-    def transform_time(self, time):
-        return time
+    def __init__(
+        self,
+        func: Callable,
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+        self.func = func
 
-    def transform_quantity(self , qty):
-        # Qty is a placeholder
-        return self._quantity_out
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
 
-    def transform_name(self, names):
-        names_out = ['','']
-        if self.shp == 1:
-            names_out[0] = names[self.item_dir] + '_X'
-            names_out[1] = names[self.item_dir] + '_Y'
-        elif self.shp == 2:
-            names_out[0] = names[self.item_mag] + '_X'
-            names_out[1] = names[self.item_mag] + '_Y'
-        return names_out
-        
-    def transform(self, x):
-        if self.shp == 1:
-            return np.array([
-                1 * np.cos(self.conv *x[:,self.item_dir]),
-                1 * np.sin(self.conv *x[:,self.item_dir])]).T
-        elif self.shp == 2:
-            return np.array([
-                x[:,self.item_mag] * np.cos(self.conv *x[:,self.item_dir]),
-                x[:,self.item_mag] * np.sin(self.conv *x[:,self.item_dir])]).T
-        return np.cos(np.deg2rad(x))
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out._ds[item].values = self.func(x_out._ds[item].values)
+        return x_out
 
-    def inverse_transform(self, x):
-        return np.rad2deg(np.arccos(x))
 
-    def fit_transform(self, x):
-        self.fit(x)
-        return self.transform(x)
+class IncludeTemporalDifference(GenericFeatureTransformer):
+    def __init__(self, order: int = 1, **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.order = order
 
+    def transform(self, x: Timeseries, **params) -> Timeseries:
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out._ds[item].values = x_out._ds[item].to_dataframe().diff(self.order).values.ravel()
+
+        x_out._ds = x_out._ds.dropna(dim="time", how="any")
+        renamer_dict = {item: update_item_name(item, preffix="d") for item in items}
+        x_out = x_out.rename(renamer_dict)
+
+        return x_out
+
+
+class IncludeLaggedFeatures(GenericFeatureTransformer):
+
+    def __init__(
+        self,
+        cc_threshold: float = 0.5,
+        max_n_lags: int = 48,
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+        self.cc_threshold = cc_threshold
+        self.max_n_lags = max_n_lags
+
+    def transform(self, x: Timeseries, **params):
+
+        datavars = x.names
+        attributes = {var: x._ds[var].attrs for var in datavars}
+
+        features_as_df = x.features.to_dataframe().copy()
+        targets_as_df = x.targets.to_dataframe()
+        # TODO: Improve, this only works if there is only one target
+        y = targets_as_df.iloc[:, 0].values
+
+        ccf_results = []
+        for col in x.features.names:
+            ccf_as_series = crosscorrelation(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
+            if ccf_as_series.abs().max() > self.cc_threshold:
+
+                max_lag = -ccf_as_series.abs().idxmax()
+
+                ccf_as_series.name = col
+                ccf_results.append(ccf_as_series)
+
+                if np.abs(max_lag) > 0:
+                    newcol = update_item_name(col, suffix=f"L{max_lag}", appendix_sep=".")
+                    features_as_df[newcol] = features_as_df[col].shift(max_lag)
+                    features_as_df.drop(columns=[col], inplace=True)
+
+                    attributes[newcol] = attributes[col]
+                    del attributes[col]
+
+        features_as_df = features_as_df.dropna()
+        targets_as_df = targets_as_df.loc[features_as_df.index].copy()
+
+        features_with_lags = xr.Dataset.from_dataframe(features_as_df)
+        targets_with_lags = xr.Dataset.from_dataframe(targets_as_df)
+        for var in attributes.keys():
+            try:
+                features_with_lags[var].attrs = attributes[var]
+            except KeyError:
+                targets_with_lags[var].attrs = attributes[var]
+
+        return Timeseries(targets=targets_with_lags, features=features_with_lags)
+
+
+class ReplaceZerosWithValue(GenericFeatureTransformer):
+
+    def __init__(self, value: float = 1e-8, **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self._new_value = value
+
+    def replace_zero_with_value(self, x: Union[pd.Series, np.array]) -> Union[pd.Series, np.array]:
+        x_out = x.copy()
+        x_out[x_out == 0] = self._new_value
+        return x_out
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out._ds[item].values = self.replace_zero_with_value(x_out._ds[item].values)
+        return x_out
+
+
+class FFTHarmonics(LimitedFeatureTransformer):
+    """Extract peak oscilating signals from signal
+
+    Parameters
+    ----------
+    item : str
+        Item from which to extract the harmonics
+    period : int, optional
+        Sample spacing of time series in seconds (inverse of the sampling rate), by default 3600
+    peak_prominence : float, optional
+        Required prominence of peaks, by default 0.01
+        `scipy.signal.find_peaks` kwarg
+    peak_distance : int, optional
+        Required minimal horizontal distance (>= 1) in samples between neighbouring peaks, by default 200
+        `scipy.signal.find_peaks` kwarg
+
+    See also
+    --------
+    :class:`scipy.signal.find_peaks`
+
+    :class:`scipy.fft`
+    """
+
+    def __init__(
+        self,
+        period: float = 3600,
+        peak_prominence: float = 0.01,
+        peak_distance: int = 200,
+        **kwargs,
+    ):
+
+        self._load_items_and_attr_equals(kwargs)
+        self.period = period  # in seconds
+        self.peak_distance = peak_distance
+        self.peak_prominence = peak_prominence
+
+    def transform(self, x: Timeseries, **params):
+
+        def get_frequency_arrays(signal: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+
+            n = len(signal)
+
+            yf = fft(signal)[0 : n // 2]
+            xf = fftfreq(n, self.period)[: n // 2]
+
+            return xf, yf
+
+        x_out = x.copy()
+        t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
+
+        items = self._get_items_to_transform(x_out)
+        assert all([isinstance(item, str) for item in items]), "For this transformer, items should be strings"
+
+        for item in items:
+            signal = x_out._ds[item].values
+            xf, yf = get_frequency_arrays(signal)
+            yf_n = 2.0 / len(signal) * np.abs(yf)
+
+            # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
+            # we might need a better version to ensure that we capture the peaks
+            peak_indexes, peak_details = find_peaks(yf_n, prominence=self.peak_prominence, distance=self.peak_distance)
+            for i in peak_indexes:
+                freq_i = xf[i]
+                amp_i = np.abs(yf[i])
+                t_i = (1 / freq_i) / self.period  # period in hours
+                new_names = [f"{item}_s{int(t_i)}", f"{item}_c{int(t_i)}"]
+                new_values = amp_i * np.array(
+                    [
+                        np.sin((freq_i * self.period) * 2 * np.pi * t),
+                        np.cos((freq_i * self.period) * 2 * np.pi * t),
+                    ]
+                )
+                for name, val in zip(new_names, new_values):
+                    new_data = xr.DataArray(
+                        data=val,
+                        dims=["time"],
+                        coords=dict(time=x_out.time),
+                        name=name,
+                    )
+                    x_out.add_feature(
+                        data=new_data,
+                        names=[name],
+                    )
+
+        return x_out
+
+
+class DecomposeDirections(LimitedFeatureTransformer):
+    """Transformer to convert a direction to vector components (x and y vectors)
+
+    Parameters
+    ----------
+    items : str or list of str
+        Directional component to convert
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+    replace : bool, optional
+        Replace or drop the original item, by default True
+    suffix_x : str, optional
+        New x item name is `original_name` + `suffix_x`, by default "_X"
+    suffix_y : str, optional
+        New y item name is `original_name` + `suffix_x`, by default "_Y"
+
+    Raises
+    ------
+    ValueError
+        If `items` or `attr_equals` is not provided
+        If `items` and `attr_equals` are provided at the same time
+    """
+
+    def __init__(self, replace: bool = True, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        # Need to have all kwargs as self.attrs, otherwise sklearn's checks will fail
+        self.suffix_x = suffix_x
+        self.suffix_y = suffix_y
+        self.replace = replace
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        for item in items:
+            transform_data = x_out._ds[item]
+
+            transform_data_x = np.cos(transform_data)
+            transform_data_y = np.sin(transform_data)
+
+            new_item_name_x = update_item_name(item, suffix=self.suffix_x)
+            new_item_name_y = update_item_name(item, suffix=self.suffix_y)
+
+            if x_out.is_feature(item):
+                x_out.add_feature(transform_data_x, names=[new_item_name_x])
+                x_out.add_feature(transform_data_y, names=[new_item_name_y])
+            if x_out.is_target(item):
+                x_out.add_target(transform_data_x, names=[new_item_name_x])
+                x_out.add_target(transform_data_y, names=[new_item_name_y])
+
+            if self.replace:
+                x_out = x_out.drop(item)
+
+        return x_out
+
+
+class Scale(GenericFeatureTransformer):
+    """Transformer to scale data
+
+    Parameters
+    ----------
+    method : str, optional
+        Currently only supports "minmax"
+
+    See also
+    --------
+    :class:`sklearn.preprocessing.MinMaxScaler`
+    """
+
+    def __init__(self, method: Literal["minmax"] = "minmax", **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.method = method
+
+    def transform(self, x: Timeseries, **params):
+
+        def scale_value(x: float, x_min: float, x_max: float) -> float:
+            return (x - x_min) / (x_max - x_min)
+
+        if isinstance(x, Timeseries):
+            x = x.to_dataframe()
+
+        x_out = x.copy()
+        for column in x.columns:
+            x_min, x_max = x_out[column].min(), x_out[column].max()
+            x_out[column] = x_out[column].apply(scale_value, args=(x_min, x_max))
+
+        return x_out
+
+
+class Rename(GenericFeatureTransformer):
+    """Transformer to rename items in the data
+
+    Parameters
+    ----------
+    rename_dict : dict of str:str
+        Mapping of input:output names
+    """
+
+    def __init__(self, rename_dict: Dict[str, str], **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.rename_dict = rename_dict
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.rename(self.rename_dict)
+
+        return x_out
+
+
+class AssertNames(GenericFeatureTransformer):
+    """Component to assert that the input and output names are the same
+
+    Parameters
+    ----------
+    items : list of str
+        List of input and output names
+    """
+
+    def __init__(self, *, feature_names=None, target_names=None, **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.feature_names = feature_names
+        self.target_names = target_names
+
+    def transform(self, x, **params):
+        # Check features
+        if self.feature_names is not None:
+            for item_in, item_out in zip(self.feature_names, x._feature_names):
+                if item_in != item_out:
+                    raise ValueError(f"Item assertion fail on feature:{item_in}")
+        # Check targets
+        if self.target_names is not None:
+            for item_in, item_out in zip(self.target_names, x._target_names):
+                if item_in != item_out:
+                    raise ValueError(f"Item assertion fail on target:{item_in}")
+
+        return x
+
+
+class Resample(_SampleTransformer):
+    """Transformer to resample the time axis of the data
+
+    Parameters
+    ----------
+    resample_freq : `DateOffset`, `Timedelta` or str
+        The offset string or object representing target conversion.
+    method : str, optional
+        Method to use for resampling, by default "mean"
+        Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
+
+    See also
+    --------
+    :class:`pandas.DataFrame.resample`
+    """
+
+    def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method="mean"):
+        self.resample_freq = resample_freq
+        self.method = method
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
+        x_out = x_out.resample(self.resample_freq, method=self.method)
+
+        return x_out
+
+
+class FillMissing(GenericFeatureTransformer):
+    def __init__(self, fill: str | float = "auto", **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.fill = fill
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.fill_missing_values(fill=self.fill)
+
+        return x_out

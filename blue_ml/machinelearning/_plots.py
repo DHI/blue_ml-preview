@@ -5,7 +5,15 @@ import matplotlib.dates as mdates
 import modelskill as ms
 
 
-def timeseries(df_test, df_predict, ts_window="28days", x_date_format="%Y-%m-%d", no_plots=3, dist="even", axlim=None):
+def timeseries(
+    df_test,
+    df_predict,
+    ts_window="28days",
+    x_date_format="%Y-%m-%d",
+    no_plots=3,
+    dist="even",
+    axlim=None,
+):
     y_min, y_max = None, None
     if axlim is not None:
         y_min, y_max = axlim

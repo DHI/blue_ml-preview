@@ -320,7 +320,7 @@ class Timeseries(_BaseFunctions):
         else:
             ds._target_names = [columns[-1]]
 
-        # Attrs
+        # Force - Attrs, follows a strict format as per _attrs property
         if attrs is not None:
             ds._attrs = attrs
 
@@ -560,7 +560,7 @@ class Timeseries(_BaseFunctions):
         item_names = list(data.data_vars)
         ## Rename
         if names is not None:
-            if not hasattr(names, "__len__"):
+            if not hasattr(names, "__len__") and not isinstance(names, str):
                 names = [names]
             ## QC: Must be same length as length of data
             if len(names) != len(item_names):
@@ -590,6 +590,13 @@ class Timeseries(_BaseFunctions):
 
         # Re-sort
         self._ds = self._ds[self._feature_names + self._target_names]
+
+        # Set attrs
+        if attrs is not None:
+            for k, v in attrs.items():
+                if k not in self._ds.data_vars:
+                    raise ValueError(f"Item '{k}' not found in dataset. Attributes must be mapped to items.")
+                self._ds[k].attrs = v
 
         # Validate
         if not self._validate_names():

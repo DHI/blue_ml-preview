@@ -117,6 +117,8 @@ class Timeseries(_BaseFunctions):
 
     """
 
+    plotter = _Plotter
+
     def __init__(
         self,
         data: "Timeseries" = None,
@@ -166,10 +168,13 @@ class Timeseries(_BaseFunctions):
             self._target_names = kwargs["_target_names"]
 
         # Init sub classes
-        self.plot = _Plotter(self)
         self.features = TimeseriesFeatures(self)
         self.targets = TimeseriesTargets(self)
         self.report = TimeseriesReport(self)
+
+        self.plot = Timeseries.plotter(self)
+        """Plotter class for Timeseries
+        """
 
     # Validate methods ==========================================
     def compare(self, other):
@@ -315,7 +320,7 @@ class Timeseries(_BaseFunctions):
         else:
             ds._target_names = [columns[-1]]
 
-        # Attrs
+        # Force - Attrs, follows a strict format as per _attrs property
         if attrs is not None:
             ds._attrs = attrs
 
@@ -555,7 +560,7 @@ class Timeseries(_BaseFunctions):
         item_names = list(data.data_vars)
         ## Rename
         if names is not None:
-            if not hasattr(names, "__len__"):
+            if not hasattr(names, "__len__") and not isinstance(names, str):
                 names = [names]
             ## QC: Must be same length as length of data
             if len(names) != len(item_names):
@@ -585,6 +590,13 @@ class Timeseries(_BaseFunctions):
 
         # Re-sort
         self._ds = self._ds[self._feature_names + self._target_names]
+
+        # Set attrs
+        if attrs is not None:
+            for k, v in attrs.items():
+                if k not in self._ds.data_vars:
+                    raise ValueError(f"Item '{k}' not found in dataset. Attributes must be mapped to items.")
+                self._ds[k].attrs = v
 
         # Validate
         if not self._validate_names():
@@ -627,12 +639,24 @@ class Timeseries(_BaseFunctions):
         )
 
     def drop(self, value):
+        # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data
         ts = self.copy()
         ts._ds = ts._ds.drop_vars(value)
-        if ts.is_feature(value):
-            ts._feature_names.remove(value)
-        if ts.is_target(value):
-            ts._target_names.remove(value)
+
+        # Can't iterate and remove at the same time
+        _feature_names = ts._feature_names.copy()
+        for v in ts._feature_names:
+            if v not in ts._ds.data_vars:
+                _feature_names.remove(v)
+
+        _target_names = ts._target_names.copy()
+        for v in ts._target_names:
+            if v not in ts._ds.data_vars:
+                ts._target_names.remove(v)
+
+        ts._feature_names = _feature_names
+        ts._target_names = _target_names
+
         return ts
 
     # Indexers =================================================
@@ -918,6 +942,10 @@ class TimeseriesItem(_BaseFunctions):
     @property
     def values(self):
         return self.ts._ds[self.key].values
+
+    @property
+    def time(self):
+        return self.ts.time
 
     @values.setter
     def values(self, other):

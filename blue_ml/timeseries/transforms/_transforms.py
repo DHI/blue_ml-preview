@@ -460,3 +460,11 @@ class TimeAsFeature(GenericFeatureTransformer):
         )
 
         return ts_out
+
+
+class DropNaN(GenericFeatureTransformer):
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.dropna()
+
+        return x_out

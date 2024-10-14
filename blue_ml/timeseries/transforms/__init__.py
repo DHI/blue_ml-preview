@@ -11,6 +11,7 @@ from ._transforms import (
     FFTHarmonics,
     FillMissing,
     TimeAsFeature,
+    DropNaN,
 )
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "FFTHarmonics",
     "FillMissing",
     "TimeAsFeature",
+    "DropNaN",
 ]

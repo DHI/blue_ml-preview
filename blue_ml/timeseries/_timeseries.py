@@ -13,10 +13,7 @@ from darts.utils.missing_values import fill_missing_values
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-from typing import Union, TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from .transforms import _transforms
+from typing import Union, Literal
 
 
 class _ItemClass(Enum):
@@ -462,6 +459,28 @@ class Timeseries(_BaseFunctions):
 
     def gaps(self, mode="all"):
         return self.to_darts().gaps(mode=mode)
+
+    def dropna(self, how: Literal["any", "all"] = "any", thresh: "int | None" = None):
+        """
+        Drop missing values
+
+        Parameters
+        ----------
+        how : {'any', 'all'}, optional
+            If 'any', drop the row if any of the values is missing.
+            If 'all', drop the row if all of the values are missing.
+            Default is 'any'.
+        thresh : int, optional
+            Require that many non-NA values, by default None
+
+        Returns
+        -------
+        Timeseries
+            A new Timeseries with missing values dropped.
+        """
+        x = self.copy()
+        x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
+        return x
 
     # Quality Assurance ==========================================
     def _validate_names(self):

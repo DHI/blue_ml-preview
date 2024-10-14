@@ -176,6 +176,8 @@ class Timeseries(_BaseFunctions):
         """Plotter class for Timeseries
         """
 
+        self.transform = InplaceTransform(self)
+
     # Validate methods ==========================================
     def compare(self, other):
         # Compare data
@@ -1053,3 +1055,7 @@ class TimeseriesReport:
 
             dct_missing[ft] = {i: v for i, v in df_missing_ft.items() if v > 0}
         return dct_missing
+
+class InplaceTransform:
+
+    def 

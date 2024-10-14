@@ -1,20 +1,26 @@
+from __future__ import annotations
 import matplotlib.pyplot as plt
 import numpy as np
 
 import plotly.graph_objects as go
+from typing import Literal, Union, TYPE_CHECKING
 
-from typing import Literal, Union
+if TYPE_CHECKING:
+    from .._timeseries import Timeseries
 
 
 class _Plotter:
-    def __init__(self, ts):
+    """Plotter class for Timeseries"""
+
+    def __init__(self, ts: Timeseries):
         self.ts = ts
 
     def __call__(self, group_by_attr=None, figsize=None):
         self.plot(group_by_attr=group_by_attr, figsize=figsize)
 
     # Plotting
-    def plot(self, group_by_attr=None, figsize=None):
+    def plot(self, group_by_attr=None, figsize=None, include_empties=True):
+        """Plotting all items as timeseries"""
 
         ts = self.ts
 
@@ -27,19 +33,56 @@ class _Plotter:
             n_targets = ts.n_targets
             n_items = n_features + n_targets
 
-            for k, v in ts._data_vars_features.items():
-                x = v.time
-                y = v.values[:, 0]
-                ax.plot(x, y, target=k)
+            for tsi in ts.features:
+                ax.plot(tsi.index, tsi.values, label=tsi.name)
 
-            for k, v in ts._data_vars_targets.items():
-                x = v.time
-                y = v.values[:, 0]
-                ax.plot(x, y, target=k)
+            for tsi in ts.targets:
+                ax.plot(tsi.index, tsi.values, label=tsi.name)
 
             ax.legend()
 
+            return ax
+
         else:
+            unique_attrs_split = {}
+            for label in ["features", "targets"]:
+                # For each item, check if attr is in item
+                # If it is, add to dict with key as attr value
+                unique_attrs = {}
+                ts_subset = getattr(ts, label)
+                for v in ts_subset.names:
+                    if group_by_attr in ts._attrs[v].keys():
+                        k = ts_subset._attrs[v][group_by_attr]
+                        if k not in unique_attrs.keys():
+                            unique_attrs[k] = [v]
+                        else:
+                            unique_attrs[k].append(v)
+                    else:
+                        if include_empties:
+                            if "other" not in unique_attrs.keys():
+                                unique_attrs["other"] = [v]
+                            else:
+                                unique_attrs["other"].append(v)
+                unique_attrs_split[label] = unique_attrs
+
+            n_plot_features = len(unique_attrs_split["features"].keys())
+            n_plot_targets = len(unique_attrs_split["targets"].keys())
+            n_plot_items = n_plot_features + n_plot_targets
+
+            fig, axs = plt.subplots(n_plot_items, 1, figsize=(10, 10), sharex=True)
+
+            for i, (attr, items) in enumerate(unique_attrs_split["features"].items()):
+                axs[i].set_title("Features | " + str(attr))
+                for itm in items:
+                    axs[i].plot(ts[itm].time, ts[itm].values, label=itm)
+                axs[i].legend()
+
+            for i, (attr, items) in enumerate(unique_attrs_split["targets"].items()):
+                j = i + n_plot_features
+                axs[j].set_title("Targets | " + str(attr))
+                for itm in items:
+                    axs[j].plot(ts[itm].time, ts[itm].values, label=itm)
+                axs[j].legend()
             unique_groups = ts.attrs_unique(group_by_attr)
             valid_groups_features = [ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups]
             valid_group_targets = [ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups]

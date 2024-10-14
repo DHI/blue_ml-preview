@@ -13,9 +13,7 @@ from blue_ml.machinelearning.architectures.regression.base_class import (
 
 
 class BlueLinearModel(BlueRegressionModel):
-    def _initialize_model(
-        self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}
-    ):
+    def _initialize_model(self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
         if use_rfecv:
             self.model = RFECV(LinearRegression(**lm_params), **rfecv_params)
         else:
@@ -24,9 +22,7 @@ class BlueLinearModel(BlueRegressionModel):
 
 class BlueRidge(BlueRegressionModel):
 
-    def _initialize_model(
-        self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}
-    ):
+    def _initialize_model(self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
         if use_rfecv:
             self.model = RFECV(Ridge(**lm_params), **rfecv_params)
         else:
@@ -43,7 +39,7 @@ class BlueRidge(BlueRegressionModel):
             )
 
             X_ = series.features.values
-            y_ = series.features.values
+            y_ = series.targets.values
 
             ridge_regressor.fit(X=X_, y=y_)
             y_val_hat = ridge_regressor.predict(X_)

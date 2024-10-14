@@ -50,6 +50,25 @@ class AppliedFunction(GenericFeatureTransformer):
         return x_out
 
 
+class IncludeTemporalDifference(GenericFeatureTransformer):
+    def __init__(self, order: int = 1, **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+        self.order = order
+
+    def transform(self, x: Timeseries, **params) -> Timeseries:
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out._ds[item].values = x_out._ds[item].to_dataframe().diff(self.order).values.ravel()
+
+        x_out._ds = x_out._ds.dropna(dim="time", how="any")
+        renamer_dict = {item: update_item_name(item, preffix="d") for item in items}
+        x_out = x_out.rename(renamer_dict)
+
+        return x_out
+
+
 class IncludeLaggedFeatures(GenericFeatureTransformer):
 
     def __init__(

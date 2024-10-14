@@ -14,7 +14,7 @@ from darts.utils.missing_values import fill_missing_values
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-from typing import Union, Literal
+from typing import Union, Literal, Dict, List, Any
 
 
 class _ItemClass(Enum):
@@ -601,7 +601,8 @@ class Timeseries(_BaseFunctions):
             ## Rename dataset Update names in data
             data = data.rename({k: v for k, v in zip(list(data.data_vars), item_names)})
         ## QC Names
-        for itm in item_names.copy():
+        item_names_original = item_names.copy()  # retain a copy for later
+        for itm in item_names_original:
             if itm in self._ds.data_vars:
                 if not override:
                     raise ValueError(f"Item name '{itm}' already exists in dataset, consider using rename parameter")
@@ -634,12 +635,14 @@ class Timeseries(_BaseFunctions):
                     # Match items
                     items_match = [item for item in list(self._ds.data_vars) if fnmatch(item, k)]
                     for item in items_match:
-                        self._ds[item].attrs.update(v)
+                        if item in item_names_original:
+                            self._ds[item].attrs.update(v)
                 # Explicit item spec
                 else:
                     if k not in self._ds.data_vars:
                         raise ValueError(f"Item '{k}' not found in dataset. Attributes must be mapped to items.")
-                    self._ds[k].attrs.update(v)
+                    if k in item_names_original:
+                        self._ds[k].attrs.update(v)
 
         # Validate
         if not self._validate_names():
@@ -875,6 +878,43 @@ class Timeseries(_BaseFunctions):
     @attrs.setter
     def attrs(self, value):
         self._ds.attrs = dict(value) if value else None
+
+    def names_from_attrs(self, **attr_equals):
+        """For a given Timeseries object, select the items that have the specified attributes
+
+        Parameters
+        ----------
+        x : Timeseries
+            Timeseries instance
+        attr_equals : dict of str:str or str:list of str
+            All items with attribute attr_equals.key == attr_equals.value will be converted.
+            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+
+        Returns
+        -------
+        items : list of str
+            List of matching items
+        """
+        data_vars = self.names
+        items = []
+        # Loop through the variables in Timeseries
+        for i in data_vars:
+            # Loop through the attribute keys to compare
+            for k, v in attr_equals.items():
+                # Make sure we have a list
+                if not isinstance(v, list):
+                    v = [v]
+                # Loop through the list
+                for vi in v:
+                    # Compare teh attribute of the variable to the value(s) specified
+                    if k in self._ds[i].attrs and vi == self._ds[i].attrs[k]:
+                        # If found, save to list
+                        items.append(i)
+        return items
+
+    def sel_from_attrs(self, **attr_equals):
+        name_list = self.names_from_attrs(**attr_equals)
+        return self[name_list]
 
     def copy(self):
         return deepcopy(self)

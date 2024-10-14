@@ -865,6 +865,17 @@ class Timeseries(_BaseFunctions):
                 if v in self._ds and v in attrs_vars:
                     self._ds[v].attrs = attrs_vars[v]
 
+    @property
+    def attrs(self):
+        """Dictionary of global attributes on this dataset"""
+        if self._ds.attrs is None:
+            self._ds.attrs = {}
+        return self._ds.attrs
+
+    @attrs.setter
+    def attrs(self, value):
+        self._ds.attrs = dict(value) if value else None
+
     def copy(self):
         return deepcopy(self)
 

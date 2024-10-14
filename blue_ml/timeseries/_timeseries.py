@@ -702,7 +702,7 @@ class Timeseries(_BaseFunctions):
         _target_names = ts._target_names.copy()
         for v in ts._target_names:
             if v not in ts._ds.data_vars:
-                ts._target_names.remove(v)
+                _target_names.remove(v)
 
         ts._feature_names = _feature_names
         ts._target_names = _target_names

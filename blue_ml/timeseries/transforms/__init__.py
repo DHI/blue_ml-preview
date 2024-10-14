@@ -10,6 +10,7 @@ from ._transforms import (
     Scale,
     FFTHarmonics,
     FillMissing,
+    TimeAsFeature,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "Scale",
     "FFTHarmonics",
     "FillMissing",
+    "TimeAsFeature",
 ]

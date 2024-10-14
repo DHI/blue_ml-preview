@@ -404,3 +404,56 @@ class FillMissing(GenericFeatureTransformer):
         x_out = x.fill_missing_values(fill=self.fill)
 
         return x_out
+
+
+class TimeAsFeature(GenericFeatureTransformer):
+    """Creates sin/cos features based on the time of the day
+
+    Parameters
+    ----------
+    GenericFeatureTransformer : _type_
+        _description_
+    """
+
+    def __init__(
+        self,
+        *,
+        period="1h",
+        time_epoch="1970-1-1 00:00:00",
+        item_name_cos="time_cos_%t",
+        item_name_sin="time_sin_%t",
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+        self.time_epoch = time_epoch
+        self.period = period
+        self.item_name_cos = item_name_cos.replace("%t", str(period))
+        self.item_name_sin = item_name_sin.replace("%t", str(period))
+
+    def transform(self, x: Timeseries, **params):
+        ts_out = x.copy()
+
+        # Calculate time delta
+        tdelta = x.time - pd.to_datetime(self.time_epoch)
+
+        # Calculate sin and cos of time
+        time_cos = np.cos((tdelta / pd.to_timedelta(self.period)) * (2 * np.pi))
+        time_sin = np.sin((tdelta / pd.to_timedelta(self.period)) * (2 * np.pi))
+
+        # Format as pandas (to include datetime index)
+        ds_time_cos = pd.Series(time_cos, index=x.time, name=self.item_name_cos)
+        ds_time_sin = pd.Series(time_sin, index=x.time, name=self.item_name_sin)
+
+        # Finally, add to the dataset
+        ts_out.add_feature(
+            ds_time_cos,
+            names=[self.item_name_cos],
+            attrs={self.item_name_cos: {"period": self.period, "time_epoch": self.time_epoch}},
+        )
+        ts_out.add_feature(
+            ds_time_sin,
+            names=[self.item_name_sin],
+            attrs={self.item_name_sin: {"period": self.period, "time_epoch": self.time_epoch}},
+        )
+
+        return ts_out

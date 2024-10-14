@@ -1,3 +1,4 @@
+from __future__ import annotations
 from collections.abc import Iterable
 from copy import deepcopy
 from enum import Enum
@@ -12,7 +13,10 @@ from darts.utils.missing_values import fill_missing_values
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-from typing import Union
+from typing import Union, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .transforms import _transforms
 
 
 class _ItemClass(Enum):
@@ -118,6 +122,7 @@ class Timeseries(_BaseFunctions):
     """
 
     plotter = _Plotter
+    transform = None
 
     def __init__(
         self,
@@ -175,8 +180,6 @@ class Timeseries(_BaseFunctions):
         self.plot = Timeseries.plotter(self)
         """Plotter class for Timeseries
         """
-
-        self.transform = InplaceTransform(self)
 
     # Validate methods ==========================================
     def compare(self, other):
@@ -1055,7 +1058,3 @@ class TimeseriesReport:
 
             dct_missing[ft] = {i: v for i, v in df_missing_ft.items() if v > 0}
         return dct_missing
-
-class InplaceTransform:
-
-    def 

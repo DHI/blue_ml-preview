@@ -11,6 +11,7 @@ from darts import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
 from blue_ml.timeseries import Timeseries
+from blue_ml.config import CONFIG
 
 
 class _MoodDataSet:
@@ -66,14 +67,11 @@ class _MoodDataSet:
         return tuple(lon_lat)
 
 
-variable_source_separator = " @ "
-
-
 def base_item_name_gen(variable: str, source: str, alias_gen: Optional[Callable] = None) -> str:
     """Generates a variable name for the Timeseries object"""
     if alias_gen:
         source = alias_gen(source)
-    return f"{variable}{variable_source_separator}{source}"
+    return f"{variable}{CONFIG.variable_source_separator}{source}"
 
 
 def update_item_name(
@@ -83,10 +81,15 @@ def update_item_name(
     appendix_sep: str = "_",
 ) -> str:
 
-    assert (
-        variable_source_separator in item_name
-    ), f"The item name provided does not follow the structure: variable{variable_source_separator}source"
-    variable, source = item_name.split(variable_source_separator)
+    if CONFIG.strict_source_seperator:
+        assert (
+            CONFIG.variable_source_separator in item_name
+        ), f"The item name provided does not follow the structure: variable{CONFIG.variable_source_separator}source"
+        variable, source = item_name.split(CONFIG.variable_source_separator)
+        sep = CONFIG.variable_source_separator
+    else:
+        variable = item_name
+        sep, source = "", ""
 
     new_var_name = variable
     if preffix:
@@ -94,7 +97,7 @@ def update_item_name(
     if suffix:
         new_var_name = f"{new_var_name}{appendix_sep}{suffix}"
 
-    return new_var_name + variable_source_separator + source
+    return new_var_name + sep + source
 
 
 def copy_item_attributes(

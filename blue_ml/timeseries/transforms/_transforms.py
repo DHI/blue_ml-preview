@@ -264,7 +264,10 @@ class DecomposeDirections(LimitedFeatureTransformer):
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
 
-        items = self._get_items_to_transform(x)
+        if self.items is None:
+            items = self._get_items_to_transform(x)
+        else:
+            items = self.items
         for item in items:
             transform_data = x_out._ds[item]
 

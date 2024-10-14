@@ -128,6 +128,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
     def __init__(
         self,
         lags: Union[int, List[int]] = -6,
+        grouped_order:bool = False,
         **kwargs,
     ):
         self._load_items_and_attr_equals(kwargs)
@@ -136,25 +137,36 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
         if isinstance(lags, int):
             lags = [lags]
         self.lags = lags
+        self.grouped_order = grouped_order
 
     def transform(self, x: Timeseries, **params):
 
         x_out = x.copy()
 
         items = self._get_items_to_transform(x)
-
+        items_ordered = x.names
+        items_ordered_2d  = [[i] for i in items_ordered]
         for item in items:
+            idx = items_ordered.index(item)
             for lag in self.lags:
                 ds_lagged = x[item].to_series().shift(-lag)
                 name_lagged = f"{item}_T{lag}"
-                dct_add_item = dict(data=ds_lagged, names=[name_lagged], join='outer', attrs={name_lagged: {'lag': lag}})
+                # Load and udpate attrs per item
+                attrs = x[item].attrs
+                attrs.update({"lag": lag})
+                # Add item to dataset
+                dct_add_item = dict(data=ds_lagged, names=[name_lagged], join="outer", attrs={name_lagged: attrs})
                 if x.is_feature(item):
                     x_out.add_feature(**dct_add_item)
                 elif x.is_target(item):
                     x_out._add_target(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
+                items_ordered_2d[idx].append(name_lagged)
+        
 
+        if self.grouped_order:
+            x_out = x_out[np.hstack(items_ordered_2d)]
         return x_out
 
 

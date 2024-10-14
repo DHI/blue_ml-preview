@@ -12,6 +12,7 @@ from ._transforms import (
     FillMissing,
     TimeAsFeature,
     DropNaN,
+    DropVars,
 )
 
 __all__ = [
@@ -28,4 +29,5 @@ __all__ = [
     "FillMissing",
     "TimeAsFeature",
     "DropNaN",
+    "DropVars",
 ]

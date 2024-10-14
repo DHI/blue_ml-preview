@@ -159,7 +159,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                 if x.is_feature(item):
                     x_out.add_feature(**dct_add_item)
                 elif x.is_target(item):
-                    x_out._add_target(**dct_add_item)
+                    x_out.add_target(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
                 items_ordered_2d[idx].append(name_lagged)
@@ -513,3 +513,20 @@ class DropNaN(GenericFeatureTransformer):
         x_out = x.dropna()
 
         return x_out
+
+
+class DropVars(LimitedFeatureTransformer):
+    def __init__(self, **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+
+        for item in items:
+
+            x_out = x_out.drop(item)
+
+        return x_out
+

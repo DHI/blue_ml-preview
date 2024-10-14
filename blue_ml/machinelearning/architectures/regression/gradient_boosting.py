@@ -2,6 +2,7 @@ import optuna
 import numpy as np
 
 from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.multioutput import MultiOutputRegressor
 from sklearn.feature_selection import RFECV
 
 from blue_ml.timeseries import Timeseries
@@ -14,13 +15,17 @@ from blue_ml.machinelearning.architectures.regression.base_class import (
 class BlueGBoost(BlueRegressionModel):
 
     def _initialize_model(
-        self, gb_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}
+        self, gb_params: dict = {}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
     ):
 
+        estimator = GradientBoostingRegressor(**gb_params)
+        if multi_output:
+            estimator = MultiOutputRegressor(estimator)
+
         if use_rfecv:
-            self.model = RFECV(GradientBoostingRegressor(**gb_params), **rfecv_params)
+            self.model = RFECV(estimator, **rfecv_params, importance_getter="estimator_.feature_importances_")
         else:
-            self.model = GradientBoostingRegressor(**gb_params)
+            self.model = estimator
 
     def finetune(
         self,

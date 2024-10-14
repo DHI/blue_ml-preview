@@ -3,7 +3,7 @@ import optuna
 import numpy as np
 
 from sklearn.linear_model import LinearRegression, Ridge
-
+from sklearn.multioutput import MultiOutputRegressor
 from sklearn.feature_selection import RFECV
 
 from blue_ml.timeseries import Timeseries
@@ -13,20 +13,33 @@ from blue_ml.machinelearning.architectures.regression.base_class import (
 
 
 class BlueLinearModel(BlueRegressionModel):
-    def _initialize_model(self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
+    def _initialize_model(
+        self, lm_params: dict = {}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
+    ):
+
+        estimator = LinearRegression(**lm_params)
+        if multi_output:
+            estimator = MultiOutputRegressor(estimator)
+
         if use_rfecv:
-            self.model = RFECV(LinearRegression(**lm_params), **rfecv_params)
+            self.model = RFECV(estimator, **rfecv_params)
         else:
-            self.model = LinearRegression(**lm_params)
+            self.model = estimator
 
 
 class BlueRidge(BlueRegressionModel):
 
-    def _initialize_model(self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
+    def _initialize_model(
+        self, lm_params: dict = {}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
+    ):
+        estimator = Ridge()
+        if multi_output:
+            estimator = MultiOutputRegressor(estimator)
+
         if use_rfecv:
-            self.model = RFECV(Ridge(**lm_params), **rfecv_params)
+            self.model = RFECV(estimator, **rfecv_params)
         else:
-            self.model = Ridge(**lm_params)
+            self.model = estimator
 
     def finetune(self, series: Timeseries, n_iters: int = 100):
 

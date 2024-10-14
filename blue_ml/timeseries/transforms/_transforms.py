@@ -139,44 +139,23 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
 
     def transform(self, x: Timeseries, **params):
 
-        datavars = x.names
-        attributes = {var: x._ds[var].attrs for var in datavars}
+        x_out = x.copy()
 
-        features_as_df = x.features.to_dataframe().copy()
-        targets_as_df = x.targets.to_dataframe()
-        # TODO: Improve, this only works if there is only one target
-        y = targets_as_df.iloc[:, 0].values
+        items = self._get_items_to_transform(x)
 
-        ccf_results = []
-        for col in x.features.names:
-            ccf_as_series = crosscorrelation(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
-            if ccf_as_series.abs().max() > self.cc_threshold:
+        for item in items:
+            for lag in self.lags:
+                ds_lagged = x[item].to_series().shift(-lag)
+                name_lagged = f"{item}_T{lag}"
+                dct_add_item = dict(data=ds_lagged, names=[name_lagged], join='outer', attrs={name_lagged: {'lag': lag}})
+                if x.is_feature(item):
+                    x_out.add_feature(**dct_add_item)
+                elif x.is_target(item):
+                    x_out._add_target(**dct_add_item)
+                else:
+                    raise ValueError("Item is neither feature nor target")
 
-                max_lag = -ccf_as_series.abs().idxmax()
-
-                ccf_as_series.name = col
-                ccf_results.append(ccf_as_series)
-
-                if np.abs(max_lag) > 0:
-                    newcol = update_item_name(col, suffix=f"L{max_lag}", appendix_sep=".")
-                    features_as_df[newcol] = features_as_df[col].shift(max_lag)
-                    features_as_df.drop(columns=[col], inplace=True)
-
-                    attributes[newcol] = attributes[col]
-                    del attributes[col]
-
-        features_as_df = features_as_df.dropna()
-        targets_as_df = targets_as_df.loc[features_as_df.index].copy()
-
-        features_with_lags = xr.Dataset.from_dataframe(features_as_df)
-        targets_with_lags = xr.Dataset.from_dataframe(targets_as_df)
-        for var in attributes.keys():
-            try:
-                features_with_lags[var].attrs = attributes[var]
-            except KeyError:
-                targets_with_lags[var].attrs = attributes[var]
-
-        return Timeseries(targets=targets_with_lags, features=features_with_lags)
+        return x_out
 
 
 class ReplaceZerosWithValue(GenericFeatureTransformer):
@@ -319,7 +298,6 @@ class DecomposeDirections(LimitedFeatureTransformer):
 
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
-
 
         items = self._get_items_to_transform(x)
 

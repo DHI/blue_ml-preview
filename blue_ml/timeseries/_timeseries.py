@@ -8,6 +8,7 @@ import warnings
 import numpy as np
 import pandas as pd
 import xarray as xr
+from fnmatch import fnmatch
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
@@ -206,7 +207,13 @@ class Timeseries(_BaseFunctions):
     # Subscriptable =================================================
     # Acess items
     def __getitem__(self, key):
-        return TimeseriesItem(self, key)
+        if isinstance(key, str):
+            return TimeseriesItem(self, key)
+        elif isinstance(key, Iterable):
+            feature_names = [i for i in key for k in self._feature_names if i == k]
+            target_names = [i for i in key for k in self._target_names if i == k]
+            ds_sel = self._ds[feature_names + target_names]
+            return Timeseries(ds_sel, _feature_names=feature_names, _target_names=target_names)
 
     def __setitem__(self, key, value):
         if key in self.names:
@@ -573,6 +580,7 @@ class Timeseries(_BaseFunctions):
         attrs=None,
         names=None,
         time=None,
+        override=False,
         join="inner",
     ):
         """Non-public method to add features or targets to the dataset"""
@@ -593,9 +601,12 @@ class Timeseries(_BaseFunctions):
             ## Rename dataset Update names in data
             data = data.rename({k: v for k, v in zip(list(data.data_vars), item_names)})
         ## QC Names
-        for itm in item_names:
+        for itm in item_names.copy():
             if itm in self._ds.data_vars:
-                raise ValueError(f"Item name '{itm}' already exists in dataset, consider using rename parameter")
+                if not override:
+                    raise ValueError(f"Item name '{itm}' already exists in dataset, consider using rename parameter")
+                self._ds[itm] = data[itm]
+                item_names.remove(itm)
 
         # Save names
         if feature_or_target == _ItemClass.FEATURES:
@@ -618,9 +629,17 @@ class Timeseries(_BaseFunctions):
         # Set attrs
         if attrs is not None:
             for k, v in attrs.items():
-                if k not in self._ds.data_vars:
-                    raise ValueError(f"Item '{k}' not found in dataset. Attributes must be mapped to items.")
-                self._ds[k].attrs = v
+                # Wildcard spec
+                if "*" in k:
+                    # Match items
+                    items_match = [item for item in list(self._ds.data_vars) if fnmatch(item, k)]
+                    for item in items_match:
+                        self._ds[item].attrs.update(v)
+                # Explicit item spec
+                else:
+                    if k not in self._ds.data_vars:
+                        raise ValueError(f"Item '{k}' not found in dataset. Attributes must be mapped to items.")
+                    self._ds[k].attrs.update(v)
 
         # Validate
         if not self._validate_names():
@@ -632,6 +651,7 @@ class Timeseries(_BaseFunctions):
         names=None,
         time=None,
         attrs=None,
+        override=False,
         join="inner",
     ):
         # Covnert to XArray
@@ -641,6 +661,7 @@ class Timeseries(_BaseFunctions):
             time=time,
             feature_or_target=_ItemClass.FEATURES,
             attrs=attrs,
+            override=override,
             join=join,
         )
 
@@ -650,6 +671,7 @@ class Timeseries(_BaseFunctions):
         names=None,
         time=None,
         attrs=None,
+        override=False,
         join="inner",
     ):
         # Covnert to XArray
@@ -659,6 +681,7 @@ class Timeseries(_BaseFunctions):
             time=time,
             feature_or_target=_ItemClass.TARGETS,
             attrs=attrs,
+            override=override,
             join=join,
         )
 
@@ -989,6 +1012,9 @@ class TimeseriesItem(_BaseFunctions):
 
     def to_dataframe(self):
         return self.to_xarray().to_dataframe()
+
+    def to_series(self):
+        return self.to_xarray().to_series()
 
 
 class TimeseriesReport:

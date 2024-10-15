@@ -1,16 +1,14 @@
 import tensorflow as tf
 
 from blue_ml.machinelearning.architectures import BlueMLModel
-from blue_ml.machinelearning.utils import WindowGenerator
+from blue_ml.machinelearning.windowgenerator import WindowGenerator
 from blue_ml.timeseries import Timeseries
 
 
 class BlueKeras(BlueMLModel):
     def __init__(self, seq_model, timesteps_width=1):
         self.model = seq_model
-        self.window = WindowGenerator(
-            timesteps_input=timesteps_width, timesteps_output=1, shift=0
-        )
+        self.window = WindowGenerator(timesteps_input=timesteps_width, timesteps_output=1, shift=0)
         loss = tf.losses.MeanSquaredError()
         optimizer = tf.optimizers.Adam()
         metrics = [tf.metrics.MeanAbsoluteError()]
@@ -65,9 +63,7 @@ class BlueKeras(BlueMLModel):
         ts_window = self.window.make_dataset(series.features, shuffle=False)
 
         # Predict
-        nd_pred = self.model.predict(
-            ts_window
-        )  # shape of (batch size, sequence length, targets)
+        nd_pred = self.model.predict(ts_window)  # shape of (batch size, sequence length, targets)
 
         # reshape
         nd_pred = nd_pred.reshape(-1, self.n_targets)
@@ -76,11 +72,7 @@ class BlueKeras(BlueMLModel):
         column_labels = list(self.targets_names)
         ## Time ax window adjustment
         time_ax = series.time
-        time_ax = time_ax[
-            self.window.total_window_size - 1 :
-        ]  # TODO: This may not work if there is a shift
+        time_ax = time_ax[self.window.total_window_size - 1 :]  # TODO: This may not work if there is a shift
         ## Df
-        ts_pred = Timeseries._init_from_values(
-            nd_pred, index=time_ax, columns=column_labels
-        )
+        ts_pred = Timeseries._init_from_values(nd_pred, index=time_ax, columns=column_labels)
         return ts_pred

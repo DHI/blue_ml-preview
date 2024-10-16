@@ -58,13 +58,15 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
     def transform(self, x: Timeseries, **params) -> Timeseries:
         x_out = x.copy()
 
-        items = self._get_items_to_transform(x)
-        for item in items:
+        item_names = self._get_items_to_transform(x)
+        for item in item_names:
             x_out._ds[item].values = x_out._ds[item].to_dataframe().diff(self.order).values.ravel()
 
         x_out._ds = x_out._ds.dropna(dim="time", how="any")
 
-        renamer_dict = {item: BlueItem.from_timeseries_item(x_out, item).update_name(preffix="d") for item in items}
+        renamer_dict = {
+            name: BlueItem.from_name_and_attrs(name, x_out[name].attrs).update_name(preffix="d") for name in item_names
+        }
         x_out = x_out.rename(renamer_dict)
 
         return x_out
@@ -102,7 +104,7 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
                 ccf_as_series.name = col
                 ccf_results.append(ccf_as_series)
 
-                mood_item = BlueItem.from_timeseries_item(x, col)
+                mood_item = BlueItem.from_name_and_attrs(x, col)
                 if np.abs(max_lag) > 0:
                     newcol = mood_item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
                     features_as_df[newcol] = features_as_df[col].shift(max_lag)
@@ -273,7 +275,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
-            mood_item = BlueItem.from_timeseries_item(x, item)
+            mood_item = BlueItem.from_name_and_attrs(x, item)
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 

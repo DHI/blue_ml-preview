@@ -115,24 +115,22 @@ class DatasetCollection:
             assert sum(is_reference) == 1, "There needs to be exactly one target dataset"
             idx_ref = np.where(is_reference)[0][0]
 
-            target_mds = datasets[idx_ref]
-            other_mds = np.delete(datasets, idx_ref)
+            target_ds = datasets[idx_ref]
+            other_ds = np.delete(datasets, idx_ref)
+            target_ds.data = target_ds.data[target_variable].rename(renamer_dict(target_ds))
 
-            return target_mds, other_mds
+            return target_ds, other_ds
 
-        target_mds, global_mds = set_target_dataset(self.datasets)
+        def assemble_timeseries(target_ds: Dfs0Dataset, global_ds: List[Dfs0Dataset]) -> Timeseries:
+            ts0 = Timeseries(
+                features=global_ds[0].data.rename(renamer_dict(global_ds[0])),
+                targets=target_ds.data,
+            )
+            for md in global_ds[1:]:
+                ts0.add_feature(md.data.rename(renamer_dict(md)))
+            return ts0
 
-        # We select only the target variable.
-        # Also, we rename since Timeseries class will raise issues when variables have the same name
-        source_name = write_alias(target_filename)
-        target_item = BlueItem(target_variable, source_name)
-        target_mds.data = target_mds.data[target_variable]._to_dataset().rename({target_variable: target_item.name})
-        # Add global features
-        ts0 = Timeseries(
-            features=global_mds[0].data.rename(renamer_dict(global_mds[0])),
-            targets=target_mds.data,
-        )
-        for md in global_mds[1:]:
-            ts0.add_feature(md.data.rename(renamer_dict(md)))
+        target_ds, other_ds = set_target_dataset(self.datasets)
+        ts0 = assemble_timeseries(target_ds, other_ds)
 
         return ts0

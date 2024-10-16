@@ -12,9 +12,9 @@ from darts.utils.missing_values import fill_missing_values
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-from typing import Union, Optional, List
+from typing import Union, Optional, List, Self, Tuple, Dict
 
-from blue_ml.timeseries.preprocessing import BlueItem
+from blue_ml.timeseries.preprocessing import BlueItem, Dfs0Dataset, DatasetCollection
 
 
 class _ItemClass(Enum):
@@ -839,6 +839,56 @@ class Timeseries(_BaseFunctions):
             new_attributes[attr] = original_attributes[attr]
 
         self.set_attrs({to_item.name: new_attributes})
+
+    @classmethod
+    def from_dataset_collection(
+        cls,
+        collection: DatasetCollection,
+        target_filename: str,
+        target_variable: str,
+    ) -> Self:
+        # TODO: expand for multiple target variables
+        def write_alias(filename: str):
+            if collection.alias_generator is None:
+                return filename
+            else:
+                return collection.alias_generator(filename)
+
+        def renamer_dict(md: Dfs0Dataset) -> Dict:
+            variable_names = md.data.names
+            item_names = [BlueItem(varname, write_alias(md.filename)).name for varname in variable_names]
+            return {key: value for key, value in zip(variable_names, item_names)}
+
+        def set_target_dataset(
+            datasets: List[Dfs0Dataset],
+        ) -> Tuple[Dfs0Dataset, List[Dfs0Dataset]]:
+
+            is_reference = [md.filename == target_filename for md in datasets]
+
+            assert sum(is_reference) == 1, "There needs to be exactly one target dataset"
+            idx_ref = np.where(is_reference)[0][0]
+
+            target_ds = datasets[idx_ref]
+            other_ds = np.delete(datasets, idx_ref)
+
+            target_ds.data = target_ds.data[[target_variable]]
+            target_ds.data = target_ds.data.rename(renamer_dict(target_ds))
+
+            return target_ds, other_ds
+
+        def assemble_timeseries(target_ds: Dfs0Dataset, global_ds: List[Dfs0Dataset]) -> Timeseries:
+            ts = cls(
+                features=global_ds[0].data.rename(renamer_dict(global_ds[0])),
+                targets=target_ds.data,
+            )
+            for md in global_ds[1:]:
+                ts.add_feature(md.data.rename(renamer_dict(md)))
+            return ts
+
+        target_ds, other_ds = set_target_dataset(collection.datasets)
+        ts = assemble_timeseries(target_ds, other_ds)
+
+        return ts
 
 
 class _TimeseriesData(Timeseries):

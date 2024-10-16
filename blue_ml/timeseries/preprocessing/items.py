@@ -1,7 +1,5 @@
 from typing import Dict, Optional, Self
 
-from blue_ml.timeseries import Timeseries
-
 
 class BlueItem:
 
@@ -18,9 +16,8 @@ class BlueItem:
         self.attrs = attrs
 
     @classmethod
-    def from_timeseries_item(cls, ts: Timeseries, item: str) -> Self:
-        variable, source = tuple(item.split(cls._SEP))
-        attrs = ts[item].attrs
+    def from_name_and_attrs(cls, name: str, attrs: Optional[Dict] = None) -> Self:
+        variable, source = tuple(name.split(cls._SEP))
         return cls(variable, source, attrs)
 
     def _generate_name(self, variable: str, source: str) -> str:

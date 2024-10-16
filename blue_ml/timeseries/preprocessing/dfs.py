@@ -2,12 +2,7 @@ import os
 import re
 import mikeio
 
-import numpy as np
-
-from typing import List, Dict, Optional, Callable, Tuple
-
-from blue_ml.timeseries import Timeseries
-from blue_ml.timeseries.preprocessing.items import BlueItem
+from typing import List, Optional, Callable, Tuple
 
 
 class Dfs0Dataset:
@@ -87,52 +82,3 @@ class DatasetCollection:
         list_of_datasets: List[Dfs0Dataset],
     ):
         self.datasets = list_of_datasets
-
-    def compile_as_timeseries(
-        self,
-        target_filename: str,
-        target_variable: str,
-    ) -> Timeseries:
-        # TODO: expand for multiple target variables
-
-        def write_alias(filename: str):
-            if self.alias_generator is None:
-                return filename
-            else:
-                return self.alias_generator(filename)
-
-        def renamer_dict(md: Dfs0Dataset) -> Dict:
-            variable_names = md.data.names
-            item_names = [BlueItem(varname, write_alias(md.filename)).name for varname in variable_names]
-            return {key: value for key, value in zip(variable_names, item_names)}
-
-        def set_target_dataset(
-            datasets: List[Dfs0Dataset],
-        ) -> Tuple[Dfs0Dataset, List[Dfs0Dataset]]:
-
-            is_reference = [md.filename == target_filename for md in datasets]
-
-            assert sum(is_reference) == 1, "There needs to be exactly one target dataset"
-            idx_ref = np.where(is_reference)[0][0]
-
-            target_mds = datasets[idx_ref]
-            other_mds = np.delete(datasets, idx_ref)
-
-            return target_mds, other_mds
-
-        target_mds, global_mds = set_target_dataset(self.datasets)
-
-        # We select only the target variable.
-        # Also, we rename since Timeseries class will raise issues when variables have the same name
-        source_name = write_alias(target_filename)
-        target_item = BlueItem(target_variable, source_name)
-        target_mds.data = target_mds.data[target_variable]._to_dataset().rename({target_variable: target_item.name})
-        # Add global features
-        ts0 = Timeseries(
-            features=global_mds[0].data.rename(renamer_dict(global_mds[0])),
-            targets=target_mds.data,
-        )
-        for md in global_mds[1:]:
-            ts0.add_feature(md.data.rename(renamer_dict(md)))
-
-        return ts0

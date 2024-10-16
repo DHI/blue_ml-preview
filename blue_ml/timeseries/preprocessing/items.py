@@ -5,7 +5,7 @@ from blue_ml.timeseries import Timeseries
 
 class BlueItem:
 
-    _sep: str = " @ "
+    _SEP: str = " @ "
 
     def __init__(self, variable: str, source: str, attrs: Optional[Dict] = None):
 
@@ -19,22 +19,22 @@ class BlueItem:
 
     @classmethod
     def from_timeseries_item(cls, ts: Timeseries, item: str) -> Self:
-        variable, source = tuple(item.split(cls._sep))
+        variable, source = tuple(item.split(cls._SEP))
         attrs = ts[item].attrs
         return cls(variable, source, attrs)
 
     def _generate_name(self, variable: str, source: str) -> str:
         """Generates a variable name for the Timeseries object"""
-        return f"{variable}{self._sep}{source}"
+        return f"{variable}{self._SEP}{source}"
 
-    def update_item_name(
+    def update_name(
         self,
         suffix: Optional[str] = None,
         preffix: Optional[str] = None,
         appendix_sep: str = "_",
     ) -> str:
 
-        variable, source = self.name.split(self._sep)
+        variable, source = self.name.split(self._SEP)
 
         if preffix:
             variable = f"{preffix}{appendix_sep}{variable}"

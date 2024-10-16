@@ -63,7 +63,10 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
             x_out._ds[item].values = x_out._ds[item].to_dataframe().diff(self.order).values.ravel()
 
         x_out._ds = x_out._ds.dropna(dim="time", how="any")
-        renamer_dict = {item: update_item_name(item, preffix="d") for item in items}
+
+        renamer_dict = {
+            item: BlueItem.from_timeseries_item(x_out, item).update_item_name(preffix="d") for item in items
+        }
         x_out = x_out.rename(renamer_dict)
 
         return x_out

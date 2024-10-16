@@ -107,6 +107,7 @@ class BlueKerasFunctional(BlueMLModel):
     ):
         self.n_targets = series.n_targets
         self.targets_names = series.targets.names
+        # TODO: Implement callbacks
         # if callbacks is None:
         #     monitor = "loss"
         #     if series_val is not None:
@@ -117,7 +118,6 @@ class BlueKerasFunctional(BlueMLModel):
         #     callbacks = [early_stopping]
 
         x_train = [series.features.values] * self.n_targets
-        # y_train = series.targets.values
 
         y_train = {self.output_names[i]: series.targets.values[:, i] for i in range(self.n_outputs)}
 

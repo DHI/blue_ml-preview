@@ -22,11 +22,11 @@ class BlueLinearModel(BlueRegressionModel):
 
 class BlueRidge(BlueRegressionModel):
 
-    def _initialize_model(self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
+    def _initialize_model(self, *, use_rfecv: bool = False, rfecv_params: dict = {}):
         if use_rfecv:
-            self.model = RFECV(Ridge(**lm_params), **rfecv_params)
+            self.model = RFECV(Ridge(), **rfecv_params)
         else:
-            self.model = Ridge(**lm_params)
+            self.model = Ridge()
 
     def finetune(self, series: Timeseries, n_iters: int = 100):
 

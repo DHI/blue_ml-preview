@@ -104,7 +104,7 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
                 ccf_as_series.name = col
                 ccf_results.append(ccf_as_series)
 
-                mood_item = BlueItem.from_name_and_attrs(x, col)
+                mood_item = BlueItem.from_name_and_attrs(col, x[col].attrs)
                 if np.abs(max_lag) > 0:
                     newcol = mood_item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
                     features_as_df[newcol] = features_as_df[col].shift(max_lag)
@@ -268,26 +268,26 @@ class DecomposeDirections(LimitedFeatureTransformer):
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
 
-        items = self._get_items_to_transform(x)
-        for item in items:
-            transform_data = x_out._ds[item]
+        item_names = self._get_items_to_transform(x)
+        for name in item_names:
+            transform_data = x_out._ds[name]
 
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
-            mood_item = BlueItem.from_name_and_attrs(x, item)
+            mood_item = BlueItem.from_name_and_attrs(name, attrs=x_out[name].attrs)
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
-            if x_out.is_feature(item):
+            if x_out.is_feature(name):
                 x_out.add_feature(transform_data_x, names=[new_item_name_x])
                 x_out.add_feature(transform_data_y, names=[new_item_name_y])
-            if x_out.is_target(item):
+            if x_out.is_target(name):
                 x_out.add_target(transform_data_x, names=[new_item_name_x])
                 x_out.add_target(transform_data_y, names=[new_item_name_y])
 
             if self.replace:
-                x_out = x_out.drop(item)
+                x_out = x_out.drop(name)
 
         return x_out
 

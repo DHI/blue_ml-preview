@@ -15,7 +15,7 @@ from ._base_class import (
     LimitedFeatureTransformer,
     _SampleTransformer,
 )
-from blue_ml.timeseries.preprocessing.utils import update_item_name
+from blue_ml.timeseries.preprocessing import BlueItem
 from blue_ml.analysis.utils import crosscorrelation
 
 
@@ -63,7 +63,8 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
             x_out._ds[item].values = x_out._ds[item].to_dataframe().diff(self.order).values.ravel()
 
         x_out._ds = x_out._ds.dropna(dim="time", how="any")
-        renamer_dict = {item: update_item_name(item, preffix="d") for item in items}
+
+        renamer_dict = {item: BlueItem.from_timeseries_item(x_out, item).update_name(preffix="d") for item in items}
         x_out = x_out.rename(renamer_dict)
 
         return x_out
@@ -101,8 +102,9 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
                 ccf_as_series.name = col
                 ccf_results.append(ccf_as_series)
 
+                mood_item = BlueItem.from_timeseries_item(x, col)
                 if np.abs(max_lag) > 0:
-                    newcol = update_item_name(col, suffix=f"L{max_lag}", appendix_sep=".")
+                    newcol = mood_item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
                     features_as_df[newcol] = features_as_df[col].shift(max_lag)
                     features_as_df.drop(columns=[col], inplace=True)
 
@@ -271,8 +273,9 @@ class DecomposeDirections(LimitedFeatureTransformer):
             transform_data_x = np.cos(transform_data)
             transform_data_y = np.sin(transform_data)
 
-            new_item_name_x = update_item_name(item, suffix=self.suffix_x)
-            new_item_name_y = update_item_name(item, suffix=self.suffix_y)
+            mood_item = BlueItem.from_timeseries_item(x, item)
+            new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
+            new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
             if x_out.is_feature(item):
                 x_out.add_feature(transform_data_x, names=[new_item_name_x])

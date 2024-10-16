@@ -1,7 +1,7 @@
 from .base_class import BlueKerasSequential, BlueKerasFunctional
-import tensorflow as tf
-from tensorflow.keras.layers import Concatenate
-from tensorflow.keras import Model, Input
+from typing import Dict, List
+from tensorflow.keras.layers import Concatenate, Layer, Dense, LSTM
+from tensorflow.keras import Model, Input, Sequential
 from blue_ml.timeseries import Timeseries
 
 
@@ -45,7 +45,7 @@ def _process_kwargs(units, **kwargs):
     return kwargs_out
 
 
-def _sequence_model(layer_type, list_of_kwargs, add_final_dense=True):
+def _sequence_model(layer_type:Layer, list_of_kwargs: List[Dict], add_final_dense:bool=True) -> Sequential:
     """Create a sequence of keras layers of a given type
 
     Parameters
@@ -63,13 +63,13 @@ def _sequence_model(layer_type, list_of_kwargs, add_final_dense=True):
     List of `layer_type` layers
         List of layers to be used in a keras model
     """
-    seq_model = tf.keras.Sequential([layer_type(**kw) for kw in list_of_kwargs])
+    seq_model = Sequential([layer_type(**kw) for kw in list_of_kwargs])
     if add_final_dense:
-        seq_model.add(tf.keras.layers.Dense(1))
+        seq_model.add(Dense(1))
     return seq_model
 
 
-def _functional_model(kwargs, n_targets, n_features):
+def _functional_model(kwargs: List[Dict], n_targets: int, n_features: int) -> Model:
     # Let's start with inputs. There are two paths
     # This will determine if the same layer or independent layers are used for each target
     # one (1) to many (N); all targets start with the same set of features
@@ -106,28 +106,28 @@ def _functional_model(kwargs, n_targets, n_features):
             for i in range(n_inputs):
                 # many (N) to many (N)
                 if len(x0) > 1:
-                    x.append(tf.keras.layers.Dense(**layer_args)(x0[i]))
+                    x.append(Dense(**layer_args)(x0[i]))
                 # one (1) to many (N)
                 else:
-                    x.append(tf.keras.layers.Dense(**layer_args)(x0[0]))
+                    x.append(Dense(**layer_args)(x0[0]))
         # .....to one (1)
         elif tree == "1":
             # many (N) to one (1)
             if len(x0) > 1:
                 x = Concatenate(axis=1)([x0[j] for j in range(n_inputs)])
-                x = [tf.keras.layers.Dense(**layer_args)(x)]
+                x = [Dense(**layer_args)(x)]
             # one (1) to one (1)
             else:
-                x = [tf.keras.layers.Dense(**layer_args)(x0[0])]
+                x = [Dense(**layer_args)(x0[0])]
         x0 = x
 
     # Final output
     x = []
     for i in range(n_targets):
         if len(x0) > 1:
-            x.append(tf.keras.layers.Dense(1, name="ouput_{0}".format(i))(x0[i]))
+            x.append(Dense(1, name="ouput_{0}".format(i))(x0[i]))
         else:
-            x.append(tf.keras.layers.Dense(1, name="ouput_{0}".format(i))(x0[0]))
+            x.append(Dense(1, name="ouput_{0}".format(i))(x0[0]))
 
     return Model(inputs=inputs, outputs=x)
 
@@ -160,7 +160,7 @@ class BlueLSTM(BlueKerasSequential):
         # Override return_sequences for the last layer (e.g. True, True, False)
         seq_model_kwargs[-1]["return_sequences"] = False
 
-        seq_model = _sequence_model(tf.keras.layers.LSTM, add_final_dense=True, list_of_kwargs=seq_model_kwargs)
+        seq_model = _sequence_model(LSTM, add_final_dense=True, list_of_kwargs=seq_model_kwargs)
 
         super().__init__(seq_model, timesteps_width=timesteps_width)
 
@@ -188,7 +188,7 @@ class _BlueDenseOld(BlueKerasSequential):
             **kwargs,
         )
 
-        seq_model = _sequence_model(tf.keras.layers.Dense, add_final_dense=True, list_of_kwargs=seq_model_kwargs)
+        seq_model = _sequence_model(Dense, add_final_dense=True, list_of_kwargs=seq_model_kwargs)
 
         super().__init__(seq_model, timesteps_width=1)
 

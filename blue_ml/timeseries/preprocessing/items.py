@@ -1,4 +1,4 @@
-from typing import List, Dict, Union, Optional, Self
+from typing import Dict, Optional, Self
 
 from blue_ml.timeseries import Timeseries
 
@@ -42,22 +42,3 @@ class BlueItem:
             variable = f"{variable}{appendix_sep}{suffix}"
 
         return self._generate_name(variable, source)
-
-    # TODO: transfer to Timeseries
-    def copy_attributes_from(
-        self,
-        x: Timeseries,
-        other_item: Self,
-        unchanged: Optional[Union[str, List[str]]] = ["name"],
-    ) -> Timeseries:
-
-        if "__len__" not in dir(unchanged):
-            unchanged = [unchanged]
-
-        original_attributes = x[self.name].attrs
-        new_attributes = x[other_item.name].attrs
-        for attr in unchanged:
-            new_attributes[attr] = original_attributes[attr]
-
-        x.set_attrs({self.name: new_attributes})
-        return x

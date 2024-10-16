@@ -12,7 +12,9 @@ from darts.utils.missing_values import fill_missing_values
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-from typing import Union
+from typing import Union, Optional, List
+
+from blue_ml.timeseries.preprocessing import BlueItem
 
 
 class _ItemClass(Enum):
@@ -820,6 +822,23 @@ class Timeseries(_BaseFunctions):
 
     def copy(self):
         return deepcopy(self)
+
+    def copy_item_attributes(
+        self,
+        from_item: BlueItem,
+        to_item: BlueItem,
+        unchanged: Optional[Union[str, List[str]]] = ["name"],
+    ):
+
+        if "__len__" not in dir(unchanged):
+            unchanged = [unchanged]
+
+        original_attributes = self[to_item.name].attrs
+        new_attributes = self[from_item.name].attrs
+        for attr in unchanged:
+            new_attributes[attr] = original_attributes[attr]
+
+        self.set_attrs({to_item.name: new_attributes})
 
 
 class _TimeseriesData(Timeseries):

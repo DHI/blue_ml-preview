@@ -69,7 +69,7 @@ def _sequence_model(layer_type:Layer, list_of_kwargs: List[Dict], add_final_dens
     return seq_model
 
 
-def _functional_model(kwargs: List[Dict], tree_branches = List[str], n_targets: int, n_features: int) -> Model:
+def _functional_model(kwargs: List[Dict], tree_branches: List[str], n_targets: int, n_features: int) -> Model:
     '''
     Simplified setup of functional model.
 

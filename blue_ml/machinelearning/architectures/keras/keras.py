@@ -69,7 +69,7 @@ def _sequence_model(layer_type:Layer, list_of_kwargs: List[Dict], add_final_dens
     return seq_model
 
 
-def _functional_model(kwargs: List[Dict], n_targets: int, n_features: int) -> Model:
+def _functional_model(kwargs: List[Dict], tree_branches = List[str], n_targets: int, n_features: int) -> Model:
     '''
     Simplified setup of functional model.
 
@@ -150,19 +150,18 @@ def _functional_model(kwargs: List[Dict], n_targets: int, n_features: int) -> Mo
             else:
                 tree_final.append(Dense(1, name=name)(tree[0]))
         return tree_final
-    
+
     
     # 1. Inputs is not an actual Layer but a list of inputs
     kwarg0 = kwargs[0]
-    tree0 = kwarg0["tree"]
-    tree_inputs = initial_step(tree0, n_targets, n_features)
+    tree_branch0 = tree_branches[0]
+    tree_inputs = initial_step(tree_branch0, n_targets, n_features)
 
     # 2. Here we define the layers
     tree_outputs = tree_inputs
-    for step_no, kwarg in enumerate(kwargs[1:]):
+    for step_no, layer_args in enumerate(kwargs[1:]):
         # Get settings for Dense layer
-        tree_branch = kwarg["tree"]
-        layer_args = {k: v for k, v in kwarg.items() if k != "tree"}
+        tree_branch = tree_branches[step_no+1]
         # Define branch connection from previous step to current step
         tree_outputs = intermediate_step(tree_outputs, tree_branch, n_targets, layer_args, step_no)
 
@@ -244,6 +243,12 @@ class BlueDense(BlueKerasFunctional):
         Number of units per layer, by default [64, 64]
         If a single value is passed, a single layer is created
         Excludes the final Dense layer of 1 unit
+    tree  : list(str), optional
+        Tree structure of the model, by default ["N", "N", "N"]
+        First branch is the input layer, thus have one element more than units_per_layer
+        Each element in the list is either "N" or "1"
+        "N" indicates that the branch will have one input per target
+        "1" indicates that the branch will have a single input shared by all targets
     activation : str or list(str), optional
         Activation function for each layer, by default "relu"
         If a single value is passed, the same activation is used for all layers
@@ -251,13 +256,15 @@ class BlueDense(BlueKerasFunctional):
         Additional keyword arguments to be passed to the Dense layers
     """
 
-    def __init__(self, units_per_layer=[64, 64], tree=["N", "N"], activation="relu", **kwargs):
+    def __init__(self, units_per_layer=[64, 64], tree=["N", "N", "N"], activation="relu", **kwargs):
         self.seq_model_kwargs = _process_kwargs(
             units=units_per_layer,
-            tree=tree,
             activation=activation,
             **kwargs,
         )
+
+        if len(tree) != len(self.seq_model_kwargs)-1:
+            raise ValueError(f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({len(self.seq_model_kwargs)})")
 
     def compile(self, series: Timeseries) -> None:
         self.n_targets = series.n_targets

@@ -879,7 +879,7 @@ class Timeseries(_BaseFunctions):
     def attrs(self, value):
         self._ds.attrs = dict(value) if value else None
 
-    def names_from_attrs(self, **attr_equals):
+    def get_item_names_from_attrs(self, **attr_equals):
         """For a given Timeseries object, select the items that have the specified attributes
 
         Parameters
@@ -913,7 +913,7 @@ class Timeseries(_BaseFunctions):
         return items
 
     def sel_from_attrs(self, **attr_equals):
-        name_list = self.names_from_attrs(**attr_equals)
+        name_list = self.get_item_names_from_attrs(**attr_equals)
         return self[name_list]
 
     def copy(self):

@@ -86,7 +86,7 @@ class BlueKerasFunctional(BlueMLModel):
     def __init__(self):
         pass
 
-    def compile(self, func_model, timesteps_width=1):
+    def compile(self, func_model):
         self.model = func_model
         self.n_outputs = len(self.model.outputs)
         self.output_names = self.model.output_names
@@ -161,4 +161,4 @@ class BlueKerasFunctional(BlueMLModel):
 
     def plot_model(self):
 
-        tf.keras.utils.plot_model(self.model, show_shapes=True, show_layer_names=True, rankdir="TB")
+        return tf.keras.utils.plot_model(self.model, show_shapes=True, show_layer_names=True, rankdir="TB")

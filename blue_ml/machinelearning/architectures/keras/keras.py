@@ -70,66 +70,108 @@ def _sequence_model(layer_type:Layer, list_of_kwargs: List[Dict], add_final_dens
 
 
 def _functional_model(kwargs: List[Dict], n_targets: int, n_features: int) -> Model:
-    # Let's start with inputs. There are two paths
-    # This will determine if the same layer or independent layers are used for each target
-    # one (1) to many (N); all targets start with the same set of features
-    # many (N) to many (N)
-    kwarg0 = kwargs[0]
-    tree0 = kwarg0["tree"]
-    inputs = []
+    '''
+    Simplified setup of functional model.
 
-    # many (N) to many (N)
-    if tree0 == "N":
-        n_inputs = n_targets
-        for i in range(n_targets):
-            inputs.append(Input(shape=(n_features,), name="input_{0}".format(i)))
+    INPUT (N | 1) -> OUTPUT [LAYER_0 (N | 1), LAYER_1 (N | 1), ... LAYER_final (N)]
+    
+    Note only the inputs, and intermediate steps are defined. The final step is always a Dense layer with 1 unit.
+    
+    For example
+    N,N,N
+    =======
+    4 steps, completely independant 
 
-    # one (1) to many (N)
-    elif tree0 == "1":
-        n_inputs = 1
-        inputs = [Input(shape=(n_features,), name="input")]
+    1,N,1 
+    -<=>-<=
+    4 steps, start from same input, diverge to independant branches, converge to single output before diverging to final outputs
+    
+    '''
+    
 
-    # Intermediate outputs. There are four paths
-    # (ia) one (1) to many (N)
-    # (ib) one (1) to one (1)
-    # (iia) many (N) to many (N)
-    # (iib) many (N) to one (1)
-    x0 = inputs
-    for k, kwarg in enumerate(kwargs):
-
-        tree = kwarg["tree"]
-        layer_args = {k: v for k, v in kwarg.items() if k != "tree"}
-        x = []
-
-        # .to many (N)
-        if tree == "N":
-            for i in range(n_inputs):
-                # many (N) to many (N)
-                if len(x0) > 1:
-                    x.append(Dense(**layer_args)(x0[i]))
-                # one (1) to many (N)
+    def initial_step(branch, n_targets, n_features) -> List[Input]:
+        '''
+        Create inputs with shape of (None, n_features).
+        Number of inputs can be 1 shared by all targets (dependant input layer, tree = "1") or
+            one for every target (independant input layers, tree = "N")
+        '''
+        # one (1) to many (N)
+        if branch == "1":
+            return [Input(shape=(n_features,), name="input")]
+        # many (N) to many (N)
+        elif branch == "N":
+            return [Input(shape=(n_features,), name="input_{0}".format(i)) for i in range(n_targets)]
+        else:
+            raise ValueError("Invalid branch type")
+    
+    def intermediate_step(tree_previous, tree_branch, n_targets, layer_args, step_no) -> List[Layer]:
+        '''
+        Intermediate layers - there are four paths ([previous step] to [current step])
+        - one (1) to many (N) --<==
+        - one (1) to one (1) -----
+        - many (N) to many (N) =====
+        - many (N) to one (1)  ==>--
+        '''
+        tree_next = []
+        basename = f"step{step_no}_layer"
+        # _ to many (N)
+        if tree_branch == "N":
+            for i in range(n_targets):
+                name=f"{basename}{i}"
+                # many (N) to many (N).
+                if len(tree_previous) > 1:
+                    tree_next.append(Dense(name=name,**layer_args)(tree_previous[i]))
+                # one (1) to many (N).
                 else:
-                    x.append(Dense(**layer_args)(x0[0]))
-        # .....to one (1)
-        elif tree == "1":
+                    tree_next.append(Dense(name=name,**layer_args)(tree_previous[0]))
+        # _ to one (1)
+        elif tree_branch == "1":
             # many (N) to one (1)
-            if len(x0) > 1:
-                x = Concatenate(axis=1)([x0[j] for j in range(n_inputs)])
-                x = [Dense(**layer_args)(x)]
+            if len(tree_previous) > 1:
+                tree_next = Concatenate(axis=1,name=f'step{step_no}_concat')([tree_previous[j] for j in range(n_targets)])
+                tree_next = [Dense(name=basename,**layer_args)(tree_next)]
             # one (1) to one (1)
             else:
-                x = [Dense(**layer_args)(x0[0])]
-        x0 = x
-
-    # Final output
-    x = []
-    for i in range(n_targets):
-        if len(x0) > 1:
-            x.append(Dense(1, name="ouput_{0}".format(i))(x0[i]))
+                tree_next = [Dense(name=basename,**layer_args)(tree_previous[0])]
         else:
-            x.append(Dense(1, name="ouput_{0}".format(i))(x0[0]))
+            raise ValueError("Invalid branch type")
+        return tree_next
 
-    return Model(inputs=inputs, outputs=x)
+    def final_step(tree, n_targets) -> List[Layer]:
+        '''
+        Final step; will always have N outputs of shape (None, 1)
+        '''
+        # Final output
+        tree_final = []
+        for i in range(n_targets):
+            name=f"ouput_{i}"
+            if len(tree) > 1:
+                tree_final.append(Dense(1, name=name)(tree[i]))
+            else:
+                tree_final.append(Dense(1, name=name)(tree[0]))
+        return tree_final
+    
+    
+    # 1. Inputs is not an actual Layer but a list of inputs
+    kwarg0 = kwargs[0]
+    tree0 = kwarg0["tree"]
+    tree_inputs = initial_step(tree0, n_targets, n_features)
+
+    # 2. Here we define the layers
+    tree_outputs = tree_inputs
+    for step_no, kwarg in enumerate(kwargs[1:]):
+        # Get settings for Dense layer
+        tree_branch = kwarg["tree"]
+        layer_args = {k: v for k, v in kwarg.items() if k != "tree"}
+        # Define branch connection from previous step to current step
+        tree_outputs = intermediate_step(tree_outputs, tree_branch, n_targets, layer_args, step_no)
+
+    # 3. Create the final set of layers
+    tree_outputs = final_step(tree_outputs, n_targets)
+
+    # Create the Functional Model
+    return Model(inputs=tree_inputs, outputs=tree_outputs)
+
 
 
 class BlueLSTM(BlueKerasSequential):
@@ -217,6 +259,14 @@ class BlueDense(BlueKerasFunctional):
             **kwargs,
         )
 
+    def compile(self, series: Timeseries) -> None:
+        self.n_targets = series.n_targets
+        self.n_features = series.n_features
+
+        func_model = _functional_model(self.seq_model_kwargs, self.n_targets, self.n_features)
+
+        super().compile(func_model)
+
     def fit(
         self,
         series: Timeseries,
@@ -226,11 +276,8 @@ class BlueDense(BlueKerasFunctional):
         callbacks=None,
         early_stopping_patience=2,
     ):
-        self.n_targets = series.n_targets
-        self.n_features = series.n_features
-
-        func_model = _functional_model(self.seq_model_kwargs, self.n_targets, self.n_features)
-        self.compile(func_model)
+        
+        self.compile(series)
 
         super().fit(
             series=series,

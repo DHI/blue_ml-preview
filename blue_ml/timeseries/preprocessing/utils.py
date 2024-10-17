@@ -4,6 +4,7 @@ from darts import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
 from blue_ml.timeseries import Timeseries
+from blue_ml.config import CONFIG
 
 
 def fill_gaps_with_darts(ts: Timeseries, freq: str) -> Timeseries:

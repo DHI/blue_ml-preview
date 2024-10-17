@@ -29,10 +29,6 @@ class _Plotter:
                 figsize = (8, 4)
             fig, ax = plt.subplots()
 
-            n_features = ts.n_features
-            n_targets = ts.n_targets
-            n_items = n_features + n_targets
-
             for tsi in ts.features:
                 ax.plot(tsi.index, tsi.values, label=tsi.name)
 

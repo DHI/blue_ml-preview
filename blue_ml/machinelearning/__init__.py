@@ -1,4 +1,3 @@
-from ._windowgenerator import WindowGenerator
-from ._model import ModelSetup, ModelPresets
+from .windowgenerator import WindowGenerator
 
-__all__ = ["WindowGenerator", "ModelSetup", "ModelPresets"]
+__all__ = ["WindowGenerator"]

@@ -1,15 +1,115 @@
 import optuna
 import numpy as np
 
+from itertools import combinations
+from typing import List, Tuple
+
+from darts import TimeSeries as DartsTimeSeries
+from darts.utils.model_selection import train_test_split
+
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.multioutput import MultiOutputRegressor
 from sklearn.feature_selection import RFECV
 
 from blue_ml.timeseries import Timeseries
-from blue_ml.machinelearning.utils import get_index_tuples_for_training
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,
 )
+
+
+def get_index_tuples_for_training(
+    series: DartsTimeSeries, n_folds: int = 5, val_size: float = 0.2
+) -> List[Tuple[DartsTimeSeries]]:
+    """Given a series, it returns a list of n_folds tuples. Each tuple contains two consecutive
+    datetimeindex series, which are extracted from the time index of the input series.
+
+
+    Parameters
+    ----------
+    series : TimeSeries
+        Series to be used to train a model.
+    n_folds : int, optional
+        Number of splits for training, by default 5
+    val_size : float, optional
+        Proportion of validation size in each fold, by default 0.2
+
+    Returns
+    -------
+    List[Tuple[TimeSeries]]
+        _description_
+    """
+
+    def get_all_combinations(lst: List[int]) -> List[Tuple[int]]:
+
+        def values_are_consecutive(iterator_):
+            return all([b - a == 1 for a, b in zip(iterator_[:-1], iterator_[1:])])
+
+        lst.sort()
+
+        all_combinations = []
+        for r in range(1, len(lst) + 1):
+            # Generate combinations of length r and add them to the all_combinations list
+            all_combinations.extend(combinations(lst, r))
+
+        consecutive_combinations = [c for c in all_combinations if values_are_consecutive(c)]
+        return consecutive_combinations
+
+    def filter_combinations(all_combinations: List[Tuple[int]]) -> List[Tuple[int]]:
+        """Returns a list of tuples with the combinations of elements where each element appears the same number of times.
+
+        Parameters
+        ----------
+        all_combinations : List[Tuple]
+            _description_
+
+        Returns
+        -------
+        List[Tuple]
+            _description_
+        """
+
+        lengths = sorted({len(tup) for tup in all_combinations})
+
+        filtered_combinations = []
+        for length in lengths:
+            combinations_of_length = [comb for comb in all_combinations if len(comb) == length]
+            unique_elements = {num for comb in combinations_of_length for num in comb}
+            element_count = {num: 0 for num in unique_elements}
+
+            filtered_combinations_of_length = []
+            for comb in combinations_of_length:
+                # Check if all elements in the combination are not used and if the element is in the combination
+                if all(element_count[element] == 0 for element in comb):
+                    filtered_combinations_of_length.append(comb)
+                    # Increment the count for each element in the combination
+                    for element in comb:
+                        element_count[element] += 1
+            filtered_combinations.extend(filtered_combinations_of_length)
+
+        # Remove duplicates and sort the final list of filtered combinations
+        filtered_combinations = sorted(set(filtered_combinations), key=lambda x: (len(x), x))
+
+        return filtered_combinations
+
+    all_combinations = get_all_combinations(list(range(n_folds)))
+    filtered_combinations = filter_combinations(all_combinations)
+
+    time_index = series.time_index
+
+    len_series = len(time_index)
+    chunk_size = len_series // n_folds
+
+    train_test_tuples = []
+    for fold in filtered_combinations:
+        i = fold[0]
+        if len(fold) > 1:
+            j = fold[-1]
+        else:
+            j = i + 1
+        slice_i = slice(i * chunk_size, j * chunk_size)
+        train_test_tuples.append(train_test_split(time_index[slice_i], val_size))
+
+    return train_test_tuples
 
 
 class BlueGBoost(BlueRegressionModel):

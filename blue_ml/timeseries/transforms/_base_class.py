@@ -9,7 +9,40 @@ from sklearn.base import (
 )
 
 from .._timeseries import Timeseries, _TimeseriesData
-from ..utils import select_items_from_attrs
+
+
+def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
+    """For a given Timeseries object, select the items that have the specified attributes
+
+    Parameters
+    ----------
+    x : Timeseries
+        Timeseries instance
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+
+    Returns
+    -------
+    items : list of str
+        List of matching items
+    """
+    data_vars = x.names
+    items = []
+    # Loop through the variables in Timeseries
+    for i in data_vars:
+        # Loop through the attribute keys to compare
+        for k, v in attr_equals.items():
+            # Make sure we have a list
+            if not isinstance(v, list):
+                v = [v]
+            # Loop through the list
+            for vi in v:
+                # Compare teh attribute of the variable to the value(s) specified
+                if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
+                    # If found, save to list
+                    items.append(i)
+    return items
 
 
 class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
@@ -36,9 +69,7 @@ class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerM
         elif isinstance(x, Timeseries) | isinstance(x, _TimeseriesData):
             self.feature_names_in_ = x.names
         else:
-            raise ValueError(
-                "Invalid data format: only pd.Dataframe or blue_ml.Timeseries is accepted"
-            )
+            raise ValueError("Invalid data format: only pd.Dataframe or blue_ml.Timeseries is accepted")
 
         self.feature_names_out_ = self.feature_names_in_
 
@@ -54,9 +85,7 @@ class GenericFeatureTransformer(_FeatureTransformer):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
 
-        assert not (
-            items_in_args and attr_equals_in_args
-        ), "Define none or only one of {items, attr_equals}. Not both."
+        assert not (items_in_args and attr_equals_in_args), "Define none or only one of {items, attr_equals}. Not both."
 
         if items_in_args:
             self.items = args["items"]
@@ -88,9 +117,7 @@ class GenericFeatureTransformer(_FeatureTransformer):
                 if isinstance(self.items, str):
                     items = [self.items]
                 else:
-                    assert isinstance(
-                        self.items, list
-                    ), "items must be a string or a list of strings"
+                    assert isinstance(self.items, list), "items must be a string or a list of strings"
                     items = self.items
         else:
             items = x.names
@@ -104,9 +131,7 @@ class LimitedFeatureTransformer(_FeatureTransformer):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
 
-        assert (
-            items_in_args != attr_equals_in_args
-        ), "Either items or attr_equals need to be passed, but not both."
+        assert items_in_args != attr_equals_in_args, "Either items or attr_equals need to be passed, but not both."
 
         if items_in_args:
             self.items = args["items"]
@@ -125,9 +150,7 @@ class LimitedFeatureTransformer(_FeatureTransformer):
         if (not items_is_none) and isinstance(self.items, list):
             items_is_none = len(self.items) == 0
         attr_equals_is_none = self.attr_equals is None
-        assert (
-            items_is_none != attr_equals_is_none
-        ), "Either items or attr_equals need to be defined, but not both."
+        assert items_is_none != attr_equals_is_none, "Either items or attr_equals need to be defined, but not both."
 
         if items_is_none:
             items = select_items_from_attrs(x, self.attr_equals)
@@ -135,8 +158,6 @@ class LimitedFeatureTransformer(_FeatureTransformer):
             if isinstance(self.items, str):
                 items = [self.items]
             else:
-                assert isinstance(
-                    self.items, list
-                ), "items must be a string or a list of strings"
+                assert isinstance(self.items, list), "items must be a string or a list of strings"
 
         return list(items)

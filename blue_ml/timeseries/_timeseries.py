@@ -14,7 +14,7 @@ from darts.utils.missing_values import fill_missing_values
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-from typing import Union, Optional, List, Self, Tuple, Dict
+from typing import Union, Optional, List, Self, Tuple, Dict, Literal
 
 from blue_ml.timeseries.preprocessing import BlueItem, Dfs0Dataset, DatasetCollection
 

@@ -4,10 +4,9 @@ if sys.version_info < (3, 11):  # Self is not available in typing module before 
     from typing_extensions import Self
 else:
     from typing import Self
-from typing import Dict, List, Optional, Union
+from typing import Dict, Optional
 
 from blue_ml.config import CONFIG
-from blue_ml.timeseries import Timeseries
 
 
 class BlueItem:
@@ -31,18 +30,6 @@ class BlueItem:
         """Generates a variable name for the Timeseries object"""
         return f"{variable}{CONFIG.variable_source_separator}{source}"
 
-    def __str__(self):
-        return self._generate_name(self.variable, self.source)
-
-    def __repr__(self):
-        return "'" + self.__str__() + "'"
-
-    def __eq__(self, other):
-        return self.__str__() == other
-
-    def __hash__(self):
-        return hash(self.__str__())
-
     def update_name(
         self,
         suffix: Optional[str] = None,
@@ -58,3 +45,15 @@ class BlueItem:
             variable = f"{variable}{appendix_sep}{suffix}"
 
         return self._generate_name(variable, source)
+
+    def __str__(self):
+        return self._generate_name(self.variable, self.source)
+
+    def __repr__(self):
+        return "'" + self.__str__() + "'"
+
+    def __eq__(self, other):
+        return self.__str__() == other
+
+    def __hash__(self):
+        return hash(self.__str__())

@@ -29,8 +29,10 @@ class BlueLinearModel(BlueRegressionModel):
 
 class BlueRidge(BlueRegressionModel):
 
-    def _initialize_model(self, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}):
-        estimator = Ridge()
+    def _initialize_model(
+        self, ridge_params={}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
+    ):
+        estimator = Ridge(**ridge_params)
         if multi_output:
             estimator = MultiOutputRegressor(estimator)
 

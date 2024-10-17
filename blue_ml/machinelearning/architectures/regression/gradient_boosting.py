@@ -123,7 +123,7 @@ class BlueGBoost(BlueRegressionModel):
             estimator = MultiOutputRegressor(estimator)
 
         if use_rfecv:
-            self.model = RFECV(estimator, **rfecv_params, importance_getter="estimator_.feature_importances_")
+            self.model = RFECV(estimator, **rfecv_params)
         else:
             self.model = estimator
 

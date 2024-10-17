@@ -1,3 +1,4 @@
+from __future__ import annotations
 from collections.abc import Iterable
 from copy import deepcopy
 from enum import Enum
@@ -7,12 +8,13 @@ import warnings
 import numpy as np
 import pandas as pd
 import xarray as xr
+from fnmatch import fnmatch
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-from typing import Union
+from typing import Union, Literal, Dict, List, Any
 
 
 class _ItemClass(Enum):
@@ -118,6 +120,7 @@ class Timeseries(_BaseFunctions):
     """
 
     plotter = _Plotter
+    transform = None
 
     def __init__(
         self,
@@ -204,7 +207,13 @@ class Timeseries(_BaseFunctions):
     # Subscriptable =================================================
     # Acess items
     def __getitem__(self, key):
-        return TimeseriesItem(self, key)
+        if isinstance(key, str):
+            return TimeseriesItem(self, key)
+        elif isinstance(key, Iterable):
+            feature_names = [i for i in key for k in self._feature_names if i == k]
+            target_names = [i for i in key for k in self._target_names if i == k]
+            ds_sel = self._ds[feature_names + target_names]
+            return Timeseries(ds_sel, _feature_names=feature_names, _target_names=target_names)
 
     def __setitem__(self, key, value):
         if key in self.names:
@@ -458,6 +467,28 @@ class Timeseries(_BaseFunctions):
     def gaps(self, mode="all"):
         return self.to_darts().gaps(mode=mode)
 
+    def dropna(self, how: Literal["any", "all"] = "any", thresh: "int | None" = None):
+        """
+        Drop missing values
+
+        Parameters
+        ----------
+        how : {'any', 'all'}, optional
+            If 'any', drop the row if any of the values is missing.
+            If 'all', drop the row if all of the values are missing.
+            Default is 'any'.
+        thresh : int, optional
+            Require that many non-NA values, by default None
+
+        Returns
+        -------
+        Timeseries
+            A new Timeseries with missing values dropped.
+        """
+        x = self.copy()
+        x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
+        return x
+
     # Quality Assurance ==========================================
     def _validate_names(self):
         return list(self._ds.data_vars) == self.names
@@ -549,6 +580,7 @@ class Timeseries(_BaseFunctions):
         attrs=None,
         names=None,
         time=None,
+        override=False,
         join="inner",
     ):
         """Non-public method to add features or targets to the dataset"""
@@ -569,9 +601,13 @@ class Timeseries(_BaseFunctions):
             ## Rename dataset Update names in data
             data = data.rename({k: v for k, v in zip(list(data.data_vars), item_names)})
         ## QC Names
-        for itm in item_names:
+        item_names_original = item_names.copy()  # retain a copy for later
+        for itm in item_names_original:
             if itm in self._ds.data_vars:
-                raise ValueError(f"Item name '{itm}' already exists in dataset, consider using rename parameter")
+                if not override:
+                    raise ValueError(f"Item name '{itm}' already exists in dataset, consider using rename parameter")
+                self._ds[itm] = data[itm]
+                item_names.remove(itm)
 
         # Save names
         if feature_or_target == _ItemClass.FEATURES:
@@ -594,9 +630,19 @@ class Timeseries(_BaseFunctions):
         # Set attrs
         if attrs is not None:
             for k, v in attrs.items():
-                if k not in self._ds.data_vars:
-                    raise ValueError(f"Item '{k}' not found in dataset. Attributes must be mapped to items.")
-                self._ds[k].attrs = v
+                # Wildcard spec
+                if "*" in k:
+                    # Match items
+                    items_match = [item for item in list(self._ds.data_vars) if fnmatch(item, k)]
+                    for item in items_match:
+                        if item in item_names_original:
+                            self._ds[item].attrs.update(v)
+                # Explicit item spec
+                else:
+                    if k not in self._ds.data_vars:
+                        raise ValueError(f"Item '{k}' not found in dataset. Attributes must be mapped to items.")
+                    if k in item_names_original:
+                        self._ds[k].attrs.update(v)
 
         # Validate
         if not self._validate_names():
@@ -608,6 +654,7 @@ class Timeseries(_BaseFunctions):
         names=None,
         time=None,
         attrs=None,
+        override=False,
         join="inner",
     ):
         # Covnert to XArray
@@ -617,6 +664,7 @@ class Timeseries(_BaseFunctions):
             time=time,
             feature_or_target=_ItemClass.FEATURES,
             attrs=attrs,
+            override=override,
             join=join,
         )
 
@@ -626,6 +674,7 @@ class Timeseries(_BaseFunctions):
         names=None,
         time=None,
         attrs=None,
+        override=False,
         join="inner",
     ):
         # Covnert to XArray
@@ -635,6 +684,7 @@ class Timeseries(_BaseFunctions):
             time=time,
             feature_or_target=_ItemClass.TARGETS,
             attrs=attrs,
+            override=override,
             join=join,
         )
 
@@ -652,7 +702,7 @@ class Timeseries(_BaseFunctions):
         _target_names = ts._target_names.copy()
         for v in ts._target_names:
             if v not in ts._ds.data_vars:
-                ts._target_names.remove(v)
+                _target_names.remove(v)
 
         ts._feature_names = _feature_names
         ts._target_names = _target_names
@@ -818,6 +868,54 @@ class Timeseries(_BaseFunctions):
                 if v in self._ds and v in attrs_vars:
                     self._ds[v].attrs = attrs_vars[v]
 
+    @property
+    def attrs(self):
+        """Dictionary of global attributes on this dataset"""
+        if self._ds.attrs is None:
+            self._ds.attrs = {}
+        return self._ds.attrs
+
+    @attrs.setter
+    def attrs(self, value):
+        self._ds.attrs = dict(value) if value else None
+
+    def get_item_names_from_attrs(self, **attr_equals):
+        """For a given Timeseries object, select the items that have the specified attributes
+
+        Parameters
+        ----------
+        x : Timeseries
+            Timeseries instance
+        attr_equals : dict of str:str or str:list of str
+            All items with attribute attr_equals.key == attr_equals.value will be converted.
+            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+
+        Returns
+        -------
+        items : list of str
+            List of matching items
+        """
+        data_vars = self.names
+        items = []
+        # Loop through the variables in Timeseries
+        for i in data_vars:
+            # Loop through the attribute keys to compare
+            for k, v in attr_equals.items():
+                # Make sure we have a list
+                if not isinstance(v, list):
+                    v = [v]
+                # Loop through the list
+                for vi in v:
+                    # Compare teh attribute of the variable to the value(s) specified
+                    if k in self._ds[i].attrs and vi == self._ds[i].attrs[k]:
+                        # If found, save to list
+                        items.append(i)
+        return items
+
+    def sel_from_attrs(self, **attr_equals):
+        name_list = self.get_item_names_from_attrs(**attr_equals)
+        return self[name_list]
+
     def copy(self):
         return deepcopy(self)
 
@@ -965,6 +1063,9 @@ class TimeseriesItem(_BaseFunctions):
 
     def to_dataframe(self):
         return self.to_xarray().to_dataframe()
+
+    def to_series(self):
+        return self.to_xarray().to_series()
 
 
 class TimeseriesReport:

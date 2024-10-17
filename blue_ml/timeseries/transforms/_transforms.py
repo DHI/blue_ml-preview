@@ -1,4 +1,4 @@
-from typing import Callable, Dict, Literal, Union, Tuple
+from typing import Callable, Dict, Literal, Union, Tuple, List
 
 import numpy as np
 import xarray as xr
@@ -69,7 +69,7 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
         return x_out
 
 
-class IncludeLaggedFeatures(GenericFeatureTransformer):
+class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
 
     def __init__(
         self,
@@ -122,6 +122,53 @@ class IncludeLaggedFeatures(GenericFeatureTransformer):
                 targets_with_lags[var].attrs = attributes[var]
 
         return Timeseries(targets=targets_with_lags, features=features_with_lags)
+
+
+class IncludeLaggedFeatures(LimitedFeatureTransformer):
+
+    def __init__(
+        self,
+        lags: Union[int, List[int]] = -6,
+        grouped_order:bool = False,
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+
+        # Parse kw
+        if isinstance(lags, int):
+            lags = [lags]
+        self.lags = lags
+        self.grouped_order = grouped_order
+
+    def transform(self, x: Timeseries, **params):
+
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        items_ordered = x.names
+        items_ordered_2d  = [[i] for i in items_ordered]
+        for item in items:
+            idx = items_ordered.index(item)
+            for lag in self.lags:
+                ds_lagged = x[item].to_series().shift(-lag)
+                name_lagged = f"{item}_T{lag}"
+                # Load and udpate attrs per item
+                attrs = x[item].attrs
+                attrs.update({"lag": lag})
+                # Add item to dataset
+                dct_add_item = dict(data=ds_lagged, names=[name_lagged], join="outer", attrs={name_lagged: attrs})
+                if x.is_feature(item):
+                    x_out.add_feature(**dct_add_item)
+                elif x.is_target(item):
+                    x_out.add_target(**dct_add_item)
+                else:
+                    raise ValueError("Item is neither feature nor target")
+                items_ordered_2d[idx].append(name_lagged)
+        
+
+        if self.grouped_order:
+            x_out = x_out[np.hstack(items_ordered_2d)]
+        return x_out
 
 
 class ReplaceZerosWithValue(GenericFeatureTransformer):
@@ -266,6 +313,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
         x_out = x.copy()
 
         items = self._get_items_to_transform(x)
+
         for item in items:
             transform_data = x_out._ds[item]
 
@@ -406,3 +454,81 @@ class FillMissing(GenericFeatureTransformer):
         x_out = x.fill_missing_values(fill=self.fill)
 
         return x_out
+
+
+class TimeAsFeature(GenericFeatureTransformer):
+    """Creates sin/cos features based on the time of the day
+
+    Parameters
+    ----------
+    GenericFeatureTransformer : _type_
+        _description_
+    """
+
+    def __init__(
+        self,
+        *,
+        period="1h",
+        time_epoch="1970-1-1 00:00:00",
+        item_name_cos="time_cos_%t",
+        item_name_sin="time_sin_%t",
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+        self.time_epoch = time_epoch
+        self.period = period
+        self.item_name_cos = item_name_cos.replace("%t", str(period))
+        self.item_name_sin = item_name_sin.replace("%t", str(period))
+
+    def transform(self, x: Timeseries, **params):
+        ts_out = x.copy()
+
+        # Calculate time delta
+        tdelta = x.time - pd.to_datetime(self.time_epoch)
+
+        # Calculate sin and cos of time
+        time_cos = np.cos((tdelta / pd.to_timedelta(self.period)) * (2 * np.pi))
+        time_sin = np.sin((tdelta / pd.to_timedelta(self.period)) * (2 * np.pi))
+
+        # Format as pandas (to include datetime index)
+        ds_time_cos = pd.Series(time_cos, index=x.time, name=self.item_name_cos)
+        ds_time_sin = pd.Series(time_sin, index=x.time, name=self.item_name_sin)
+
+        # Finally, add to the dataset
+        ts_out.add_feature(
+            ds_time_cos,
+            names=[self.item_name_cos],
+            attrs={self.item_name_cos: {"period": self.period, "time_epoch": self.time_epoch}},
+        )
+        ts_out.add_feature(
+            ds_time_sin,
+            names=[self.item_name_sin],
+            attrs={self.item_name_sin: {"period": self.period, "time_epoch": self.time_epoch}},
+        )
+
+        return ts_out
+
+
+class DropNaN(GenericFeatureTransformer):
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.dropna()
+
+        return x_out
+
+
+class DropVars(LimitedFeatureTransformer):
+    def __init__(self, **kwargs):
+        self._load_items_and_attr_equals(kwargs)
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+
+        for item in items:
+
+            x_out = x_out.drop(item)
+
+        return x_out
+

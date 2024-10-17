@@ -3,6 +3,7 @@ from typing import Dict, Union, List
 from blue_ml.timeseries import Timeseries
 
 
+# Can be replaced by Timeseries.get_item_names_from_attrs across the codebase
 def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
     """For a given Timeseries object, select the items that have the specified attributes
 
@@ -19,19 +20,4 @@ def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, Lis
     items : list of str
         List of matching items
     """
-    data_vars = x.names
-    items = []
-    # Loop through the variables in Timeseries
-    for i in data_vars:
-        # Loop through the attribute keys to compare
-        for k, v in attr_equals.items():
-            # Make sure we have a list
-            if not isinstance(v, list):
-                v = [v]
-            # Loop through the list
-            for vi in v:
-                # Compare teh attribute of the variable to the value(s) specified
-                if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
-                    # If found, save to list
-                    items.append(i)
-    return items
+    return x.get_item_names_from_attrs(**attr_equals)

@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import plotly.graph_objects as go
-from typing import Literal, TYPE_CHECKING
+from typing import Literal, Union, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .._timeseries import Timeseries
@@ -79,6 +79,40 @@ class _Plotter:
                 for itm in items:
                     axs[j].plot(ts[itm].time, ts[itm].values, label=itm)
                 axs[j].legend()
+            unique_groups = ts.attrs_unique(group_by_attr)
+            valid_groups_features = [ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups]
+            valid_group_targets = [ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups]
+            n_features = np.sum(valid_groups_features)
+            n_targets = np.sum(valid_group_targets)
+            n_items = n_features + n_targets
+
+            # Init plot
+            if figsize is None:
+                figsize = (8, 3 * n_items)
+            fig, axs = plt.subplots(nrows=n_items, figsize=figsize, sharex=True)
+
+            c = 0
+            for i, (g, cond) in enumerate(zip(unique_groups, valid_groups_features)):
+                if cond:
+                    ts_subset = ts.features.sel_attr({group_by_attr: g})
+                    for k, v in ts_subset._data_vars_features.items():
+                        x = v.time
+                        y = v.values[:, 0]
+                        axs[c].plot(x, y, target=k)
+                    axs[c].legend()
+                    axs[c].set_title("Features: " + str(g))
+                    c += 1
+
+            for i, (g, cond) in enumerate(zip(unique_groups, valid_group_targets)):
+                if cond:
+                    ts_subset = ts.targets.sel_attr({group_by_attr: g})
+                    for k, v in ts_subset._data_vars_targets.items():
+                        x = v.time
+                        y = v.values[:, 0]
+                        axs[c].plot(x, y, target=k)
+                    axs[c].legend()
+                    axs[c].set_title("targets: " + str(g))
+                    c += 1
 
     def time(self, ax=None, group_by_attr=None):
         ts = self.ts
@@ -196,7 +230,9 @@ class _Plotter:
         ax.grid(axis="x")
         ax.grid(axis="y", ls=":")
 
-    def gaps(self, min_gap_size: int = 5, backend: Literal["plotly", "matplotlib"] = "plotly"):
+    def gaps(
+        self, min_gap_size: int = 5, backend: Literal["plotly", "matplotlib"] = "plotly"
+    ) -> Union[go.Figure, plt.figure]:
         color_gaps = "tomato"
         color_background = "seagreen"
         color_aux = "lightgrey"
@@ -206,6 +242,7 @@ class _Plotter:
         gaps = gaps[gaps["gap_size"] >= min_gap_size].copy()
 
         if backend == "plotly":
+
             # Plotly requires traces to be able to render vrect
             two_dummy_points = [0.5, 0.5]
 
@@ -241,12 +278,11 @@ class _Plotter:
                     showline=True,
                 ),
                 yaxis=dict(showticklabels=False, showgrid=False),
-                height=200,
+                height=150,
                 margin=dict(l=20, r=20, t=20, b=40),
                 showlegend=False,
                 hovermode="x",
             )
-            fig.show()
 
         else:
             is_ini_year = (self.ts.time.month == 1) & (self.ts.time.day == 1) & (self.ts.time.hour == 0)
@@ -266,4 +302,5 @@ class _Plotter:
             ax.set_xlim(ini_time, end_time)
             for pos in ["top", "bottom", "left", "right"]:
                 ax.spines[pos].set_visible(True)
-            plt.show()
+
+        return fig

@@ -927,6 +927,17 @@ class Timeseries(_BaseFunctions):
         to_item: BlueItem,
         unchanged: Optional[Union[str, List[str]]] = ["name"],
     ):
+        """Copy the attributes from an item in the timeseries to a different item.
+
+        Parameters
+        ----------
+        from_item : BlueItem
+            Item to copy the attributes from
+        to_item : BlueItem
+            Target item to copy the attributes to
+        unchanged : Optional[Union[str, List[str]]], optional
+            attributes that should not be changed in the target item, by default ["name"]
+        """
 
         if "__len__" not in dir(unchanged):
             unchanged = [unchanged]
@@ -945,6 +956,27 @@ class Timeseries(_BaseFunctions):
         target_filename: str,
         target_variable: str,
     ) -> Self:
+        """Initializes a Timeseries object from a collection of dfs0 files.
+
+        The files should be compiled in a DatasetCollection object. Also, it is
+        necessary to define which file from the collection contains the target
+        variable and which is the target variable. All global variables are treated as features.
+
+        Parameters
+        ----------
+        collection : DatasetCollection
+            Collection of dfs0 files
+        target_filename : str
+            Name of the dfs0 file containing the target variable
+        target_variable : str
+            Name of the target variable
+
+        Returns
+        -------
+        Self
+            Timeseries object with defined target
+        """
+
         # TODO: expand for multiple target variables
         def write_alias(filename: str):
             if collection.alias_generator is None:

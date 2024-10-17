@@ -1,9 +1,8 @@
 import numpy as np
 import tensorflow as tf
-from tensorflow.keras import Model
 
 from blue_ml.machinelearning.architectures import BlueMLModel
-from blue_ml.machinelearning.utils import WindowGenerator
+from blue_ml.machinelearning.windowgenerator import WindowGenerator
 from blue_ml.timeseries import Timeseries
 
 
@@ -11,8 +10,6 @@ class BlueKerasSequential(BlueMLModel):
     def __init__(self, seq_model, timesteps_width=1):
         self.model = seq_model
         self.window = WindowGenerator(timesteps_input=timesteps_width, timesteps_output=1, shift=0)
-        n_outputs = len(self.model.outputs)
-        output_names = [m.name for m in self.model.outputs]
         loss = [tf.losses.MeanSquaredError()]
         optimizer = tf.optimizers.Adam()
         metrics = [tf.metrics.MeanAbsoluteError()]

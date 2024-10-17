@@ -69,7 +69,7 @@ def _sequence_model(layer_type:Layer, list_of_kwargs: List[Dict], add_final_dens
     return seq_model
 
 
-def _functional_model(kwargs: List[Dict], tree_branches: List[str], n_targets: int, n_features: int) -> Model:
+def _functional_model(list_of_kwargs: List[Dict], tree_branches: List[str], n_targets: int, n_features: int) -> Model:
     '''
     Simplified setup of functional model.
 
@@ -153,13 +153,11 @@ def _functional_model(kwargs: List[Dict], tree_branches: List[str], n_targets: i
 
     
     # 1. Inputs is not an actual Layer but a list of inputs
-    kwarg0 = kwargs[0]
-    tree_branch0 = tree_branches[0]
-    tree_inputs = initial_step(tree_branch0, n_targets, n_features)
+    tree_inputs = initial_step(tree_branches[0], n_targets, n_features)
 
     # 2. Here we define the layers
     tree_outputs = tree_inputs
-    for step_no, layer_args in enumerate(kwargs[1:]):
+    for step_no, layer_args in enumerate(list_of_kwargs):
         # Get settings for Dense layer
         tree_branch = tree_branches[step_no+1]
         # Define branch connection from previous step to current step

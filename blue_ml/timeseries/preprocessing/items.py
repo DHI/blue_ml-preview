@@ -23,12 +23,19 @@ class BlueItem:
 
     @classmethod
     def from_name_and_attrs(cls, name: str, attrs: Optional[Dict] = None) -> Self:
-        variable, source = tuple(name.split(CONFIG.variable_source_separator))
+        if CONFIG.strict_source_seperator:
+            variable, source = tuple(name.split(CONFIG.variable_source_separator))
+        else:
+            variable = name
+            source = None
         return cls(variable, source, attrs)
 
     def _generate_name(self, variable: str, source: str) -> str:
         """Generates a variable name for the Timeseries object"""
-        return f"{variable}{CONFIG.variable_source_separator}{source}"
+        if CONFIG.strict_source_seperator:
+            return f"{variable}{CONFIG.variable_source_separator}{source}"
+        else:
+            return variable
 
     def update_name(
         self,
@@ -36,8 +43,10 @@ class BlueItem:
         preffix: Optional[str] = None,
         appendix_sep: str = "_",
     ) -> str:
-
-        variable, source = self.name.split(CONFIG.variable_source_separator)
+        if CONFIG.strict_source_seperator:
+            variable, source = self.name.split(CONFIG.variable_source_separator)
+        else:
+            variable, source = self.name, ""
 
         if preffix:
             variable = f"{preffix}{appendix_sep}{variable}"

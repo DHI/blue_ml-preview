@@ -14,7 +14,12 @@ from darts.utils.missing_values import fill_missing_values
 
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-from typing import Union, Optional, List, Self, Tuple, Dict, Literal
+import sys
+if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
+    from typing_extensions import Self
+else:
+    from typing import Self
+from typing import Union, Optional, List,  Tuple, Dict, Literal
 
 from blue_ml.timeseries.preprocessing import BlueItem, Dfs0Dataset, DatasetCollection
 

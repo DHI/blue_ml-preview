@@ -263,12 +263,18 @@ class BlueDense(BlueKerasFunctional):
 
         if len(tree) != len(self.seq_model_kwargs)+1:
             raise ValueError(f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({len(self.seq_model_kwargs)})")
+        
+        self.tree = tree
 
     def compile(self, series: Timeseries) -> None:
         self.n_targets = series.n_targets
         self.n_features = series.n_features
 
-        func_model = _functional_model(self.seq_model_kwargs, self.n_targets, self.n_features)
+        func_model = _functional_model(
+            list_of_kwargs=self.seq_model_kwargs,
+            tree_branches=self.tree,
+            n_targets = self.n_targets, 
+            n_features=self.n_features)
 
         super().compile(func_model)
 

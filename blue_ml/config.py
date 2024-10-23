@@ -19,7 +19,6 @@ class _CONFIG:
         return getattr(self,name)
 
     def __setitem__(self, name: str, value: Any):
-        print('SETTING ', name, value)
         if name in self.__setters:
             super().__setattr__(name, value)
         else:

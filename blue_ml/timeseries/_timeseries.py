@@ -245,6 +245,27 @@ class Timeseries(_BaseFunctions):
     def shape(self):
         return self.values.shape
 
+    # I/O
+    @staticmethod
+    def read(filename):
+        ds = xr.open_dataset(filename)
+        return Timeseries._init_from_ds(ds)
+    
+    def write(self, filename):
+        features, targets = self._feature_names, self._target_names
+        ds = self._ds.copy()
+
+        for name in features:
+            ds[name].attrs.update({'_target_feature':'feature'})
+        for name in targets:
+            ds[name].attrs.update({'_target_feature':'target'})
+
+        ds.to_netcdf(filename)
+
+        if ".nc" not in filename:
+            filename = filename + ".nc"
+        ds.to_netcdf(filename)
+
     # Pandas methods ==========================================
     # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
     def resample(self, rule, method="mean"):
@@ -343,10 +364,32 @@ class Timeseries(_BaseFunctions):
         return ds
 
     @staticmethod
-    def _init_from_ds(ds):
+    def _init_from_ds(ds, force_unspecified=None):
+
+        features = []
+        targets = []
+        for name in ds.data_vars:
+            if ds[name].attrs.get('_target_feature') == 'feature':
+                ds[name].attrs.pop('_target_feature')
+                features.append(name)
+            elif ds[name].attrs.get('_target_feature') == 'target':
+                ds[name].attrs.pop('_target_feature')
+                targets.append(name)
+            else:
+                if force_unspecified is not None:
+                    if force_unspecified == 'feature':
+                        features.append(name)
+                    elif force_unspecified == 'target':
+                        targets.append(name)
+                else:
+                    raise ValueError(f"'_target_feature' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'")
+
         # Empty ds
-        ds = Timeseries._ds_to_ds(ds)
-        return ds
+        ts = Timeseries()
+        ts._ds = ts._ds_to_ds(ds)
+        ts._feature_names = features
+        ts._target_names = targets
+        return ts
 
     def _init_attrs(self, attrs):
         if attrs is not None:
@@ -522,7 +565,7 @@ class Timeseries(_BaseFunctions):
             raise ValueError("Only 1D data is supported")
 
         if "time" not in ds.dims:
-            raise ValueError("Time dimension is missing")
+            raise ValueError(f"'time' dimension is missing in {ds.dims}")
         return ds
 
     def _mikeiods_to_ds(self, ds):

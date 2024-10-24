@@ -1,27 +1,31 @@
 from __future__ import annotations
+
+import sys
+import warnings
 from collections.abc import Iterable
 from copy import deepcopy
 from enum import Enum
+from fnmatch import fnmatch
 
 import mikeio
-import warnings
 import numpy as np
 import pandas as pd
 import xarray as xr
-from fnmatch import fnmatch
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
+
+from ._report import TimeseriesReport
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
 from .plotting._plot import _Plotter
-import sys
+
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
 else:
     from typing import Self
-from typing import Union, Optional, List,  Tuple, Dict, Literal
+from typing import Dict, List, Literal, Optional, Tuple, Union
 
-from blue_ml.timeseries.preprocessing import BlueItem, Dfs0Dataset, DatasetCollection
+from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
 
 
 class _ItemClass(Enum):
@@ -211,6 +215,22 @@ class Timeseries(_BaseFunctions):
             return False
         return True
 
+    def is_valid(self) -> bool:
+        """Check if the dataset is valid for ML use
+        
+        see `self.report` for details
+
+        Returns
+        -------
+        bool
+            True if valid, False otherwise
+        """
+        warnings = self.report.warnings()
+        if len(warnings) ==1 and 'no_warnings' in warnings:
+            return True
+        return False
+
+
     # Subscriptable =================================================
     # Acess items
     def __getitem__(self, key):
@@ -247,11 +267,46 @@ class Timeseries(_BaseFunctions):
 
     # I/O
     @staticmethod
-    def read(filename):
-        ds = xr.open_dataset(filename)
-        return Timeseries._init_from_ds(ds)
+    def read(filename:str,force_unspecified:Union[None, str]=None,**kwargs) -> Timeseries:
+        """Open and decode a Timeseries from a netcdf file or file-like object.
+
+        Will infer target/feature from tags as a _target_feature attribute.
+
+        Parameters
+        ----------
+        filename : str
+            Filepath to read from
+        force_unspecified : None | str
+            If 'feature' or 'target', will force all unspecified variables to be of that type
+        **kwargs : key-value pairs
+            Additional keyword arguments to be passed to the reader
+            See `xarray.open_dataset`
+
+        Returns
+        -------
+        Timeseries
+            Timeseries object
+        """        
+        ds = xr.open_dataset(filename, **kwargs)
+        return Timeseries._init_from_ds(ds, force_unspecified=force_unspecified)
     
-    def write(self, filename):
+    def write(self, filename:str, **kwargs) -> None:
+        """Write Timeseries contents to a netCDF file.
+
+        Will save target/feature tags as a _target_feature attribute for reading later.
+
+        Parameters
+        ----------
+        filename : str
+            Path to which to save this dataset
+        **kwargs : key-value pairs
+            Additional keyword arguments to be passed to the writer
+            See `xarray.Dataset.to_netcdf`
+        """       
+
+        # We need to add the _target_feature attribute to the data variables
+        # in order for the .read() function to work properly 
+        # We save  target/feature tags as a _target_feature attribute
         features, targets = self._feature_names, self._target_names
         ds = self._ds.copy()
 
@@ -264,6 +319,8 @@ class Timeseries(_BaseFunctions):
 
         if ".nc" not in filename:
             filename = filename + ".nc"
+
+        # Write
         ds.to_netcdf(filename)
 
     # Pandas methods ==========================================
@@ -364,16 +421,40 @@ class Timeseries(_BaseFunctions):
         return ds
 
     @staticmethod
-    def _init_from_ds(ds, force_unspecified=None):
+    def _init_from_ds(ds, force_unspecified=None, drop_tags=True):
+        """Convert xarray.Dataset to Timeseries
 
+        Will infer target/feature from tags as a _target_feature attribute.
+
+        Parameters
+        ----------
+        ds : xr.Dataset
+            Dataset to convert
+        force_unspecified : None | str
+            If 'feature' or 'target', will force all unspecified variables to be of that type
+        drop_tags : bool
+            If True, will remove the _target_feature attribute from the data variables
+
+        Returns
+        -------
+        Timeseries
+            Timeseries object
+        """ 
+        # Drop tag, optional
+        def drop_tag(name):
+            if drop_tags:
+                ds[name].attrs.pop('_target_feature')
+
+        # Read feature/target tags
+        # Remove tags from data
         features = []
         targets = []
         for name in ds.data_vars:
             if ds[name].attrs.get('_target_feature') == 'feature':
-                ds[name].attrs.pop('_target_feature')
+                drop_tag(name)
                 features.append(name)
             elif ds[name].attrs.get('_target_feature') == 'target':
-                ds[name].attrs.pop('_target_feature')
+                drop_tag(name)
                 targets.append(name)
             else:
                 if force_unspecified is not None:
@@ -1217,89 +1298,4 @@ class TimeseriesItem(_BaseFunctions):
         return self.to_xarray().to_series()
 
 
-class TimeseriesReport:
-    def __init__(self, ts):
-        self.ts = ts
 
-    def __repr__(self):
-        time = self.time
-        missing_values = self.missing_values
-        warnings = self.warnings
-
-        print_str = ""
-        print_str += "TIME\n"
-        for k, v in time.items():
-            print_str += f"    {k}: {v}\n"
-
-        print_str += "MISSING VALUES\n"
-        for k, v in missing_values.items():
-            print_str += f"    {k}:\n"
-
-            for m, n in v.items():
-                print_str += f"        - {m} = {n}\n"
-
-        print_str += "WARNINGS\n"
-        for k, v in warnings.items():
-            print_str += f"    {k}: {v}\n"
-
-        return print_str
-
-    def __call__(self) -> str:
-        print_str = self.__repr__()
-        print(print_str)
-
-    def count_na(self, axis=0):
-        return self.isna().to_dataframe().sum(axis=axis)
-
-    def is_equidistant(self):
-        if self.timestep() is None:
-            return False
-        return True
-
-    def timestep(self):
-        inferred_freq = self.ts._ds.get_index("time").inferred_freq
-        if inferred_freq is None:
-            return None
-        # value-less freqs, otherwise timedelta will fail
-        if not np.char.isdigit(inferred_freq[0]):
-            inferred_freq = "1" + inferred_freq
-        return pd.to_timedelta(inferred_freq)
-
-    def isna(self):
-        return np.isnan(self.ts)
-
-    @property
-    def warnings(self):
-        missing_values = self.missing_values
-        time = self.time
-        warnings = {}
-        if time["Equidistant"] is False:
-            warnings["time"] = "Time is not equidistant"
-        if "Features" in missing_values and len(missing_values["Features"]) > 0:
-            warnings["values_features"] = "nans in Features"
-        if "Targets" in missing_values and len(missing_values["Targets"]) > 0:
-            warnings["values_targets"] = "nans in Targets"
-        return warnings
-
-    @property
-    def time(self):
-        t0 = self.ts.time[0]
-        t1 = self.ts.time[-1]
-        nt = len(self.ts.time)
-        eq = self.is_equidistant()
-        dct_ = {"Start": t0, "End": t1, "N": nt, "Equidistant": eq}
-        return dct_
-
-    @property
-    def missing_values(self):
-        # Get count of missing values
-        df_missing = self.count_na()
-
-        # Get 1st level in multiindex
-        dct_missing = {}
-        features_and_targets = df_missing.index.unique(0)
-        for ft in features_and_targets:
-            df_missing_ft = df_missing.loc[ft]
-
-            dct_missing[ft] = {i: v for i, v in df_missing_ft.items() if v > 0}
-        return dct_missing

@@ -12,7 +12,6 @@ class _CONFIG:
 
     def __init__(self):
         for key in self.__conf.keys():
-            print(key)
             setattr(self,key, self.__conf[key])
 
     def __getitem__(self, name: str):

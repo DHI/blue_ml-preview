@@ -1,9 +1,11 @@
 from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal, Union
+
 import matplotlib.pyplot as plt
 import numpy as np
-
+import pandas as pd
 import plotly.graph_objects as go
-from typing import Literal, Union, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .._timeseries import Timeseries

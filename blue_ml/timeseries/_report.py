@@ -268,7 +268,7 @@ class TimeseriesWarningsReport(_PrettyReport):
 
     def __init__(self, time, missing_values):
         self.TimeseriesTimeReport = time
-        self._Missing_values = missing_values
+        self.TimeseriesMissingValuesReport = missing_values
         super().__init__("Timeseries.report.warnings")
 
     def __call__(self) -> dict:
@@ -278,13 +278,13 @@ class TimeseriesWarningsReport(_PrettyReport):
         if self.TimeseriesTimeReport.is_sorted is False:
             warnings["time.is_sorted"] = "!Time is not sorted!"
         if (
-            "Features" in self._Missing_values.missing_values
-            and len(self._Missing_values.missing_values["Features"]) > 0
+            "Features" in self.TimeseriesMissingValuesReport()
+            and len(self.TimeseriesMissingValuesReport()["Features"]) > 0
         ):
             warnings["missing_values.features"] = "!nans in Features!"
         if (
-            "Targets" in self._Missing_values.missing_values
-            and len(self._Missing_values.missing_values["Targets"]) > 0
+            "Targets" in self.TimeseriesMissingValuesReport()
+            and len(self.TimeseriesMissingValuesReport()["Targets"]) > 0
         ):
             warnings["missing_values.targets"] = "!nans in Targets!"
         if len(warnings) == 0:

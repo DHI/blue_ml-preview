@@ -6,6 +6,7 @@ class _CONFIG:
     __conf = {
         "variable_source_separator": " @ ",
         "strict_source_seperator": True,
+        "allow_invalid_timeseries": True,
     }
     # Only these can be set
     __setters = ["variable_source_separator", "strict_source_seperator"]

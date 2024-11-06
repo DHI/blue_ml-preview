@@ -215,6 +215,7 @@ class Timeseries(_BaseFunctions):
             return False
         return True
 
+    @property
     def is_valid(self) -> bool:
         """Check if the dataset is valid for ML use
         
@@ -225,10 +226,7 @@ class Timeseries(_BaseFunctions):
         bool
             True if valid, False otherwise
         """
-        warnings = self.report.warnings()
-        if len(warnings) ==1 and 'no_warnings' in warnings:
-            return True
-        return False
+        return self.report.warnings.is_valid
 
 
     # Subscriptable =================================================

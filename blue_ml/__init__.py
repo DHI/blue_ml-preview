@@ -1,12 +1,14 @@
-from .timeseries import Timeseries, BluePipeline
-from .machinelearning.windowgenerator import WindowGenerator
-from .timeseries import transforms
+
+from . import machinelearning
 from .config import CONFIG
+from .machinelearning.windowgenerator import WindowGenerator
+from .timeseries import BluePipeline, Timeseries, transforms
 
 __all__ = [
     "Timeseries",
     "WindowGenerator",
     "BluePipeline",
     "transforms",
+    "machinelearning",
     "CONFIG",
 ]

@@ -24,6 +24,7 @@ _PrettyReport (css styling and ascii printing)
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Union
+from warnings import warn
 
 import numpy as np
 import pandas as pd
@@ -261,6 +262,36 @@ class TimeseriesReport(_PrettyReport):
         warnings = self.warnings()
         missing_values = self.missing_values()
         return dict(time=time, missing_values=missing_values, warnings=warnings)
+    
+    def validate(self, raise_warning=True, raise_exception=False) -> bool:
+        """Validate the dataset for ML use
+
+        Parameters
+        ----------
+        warn : bool, optional
+            Print warnings, by default True
+        exception : bool, optional
+            Raise exception if invalid, by default False
+
+        Returns
+        -------
+        List[str]
+            List of warnings
+        """
+        return self.warnings.validate(raise_warning=raise_warning, raise_exception=raise_exception)
+
+    @property
+    def is_valid(self) -> bool:
+        """Check if the dataset is valid for ML use
+        
+        see `self.report` for details
+
+        Returns
+        -------
+        bool
+            True if valid, False otherwise
+        """
+        return self.validate(raise_warning=False, raise_exception=False) 
 
 
 class TimeseriesWarningsReport(_PrettyReport):
@@ -290,6 +321,44 @@ class TimeseriesWarningsReport(_PrettyReport):
         if len(warnings) == 0:
             warnings["noTimeseriesWarningsReport"] = "No warnings"
         return warnings
+    
+    def validate(self, raise_warning=True, raise_exception=False) -> bool:
+        """Validate the dataset for ML use
+
+        Parameters
+        ----------
+        warn : bool, optional
+            Print warnings, by default True
+        exception : bool, optional
+            Raise exception if invalid, by default False
+
+        Returns
+        -------
+        List[str]
+            List of warnings
+        """
+        warnings = self()
+        if len(warnings) ==1 and 'no_warnings' in warnings:
+            return True
+        if raise_warning:
+            for k, v in warnings.items():
+                warn(f"Warning: {k}: {v}")
+        if raise_exception:
+            raise ValueError(f"Dataset is invalid. The following validations failed: {', '.join(list(warnings))}")
+        return False
+
+    @property
+    def is_valid(self) -> bool:
+        """Check if the dataset is valid for ML use
+        
+        see `self.report` for details
+
+        Returns
+        -------
+        bool
+            True if valid, False otherwise
+        """
+        return self.validate(raise_warning=False, raise_exception=False) 
 
 
 class TimeseriesMissingValuesReport(_PrettyReport):

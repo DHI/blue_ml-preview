@@ -53,7 +53,17 @@ __all__ = [
 ]
 
 
-# Hook to set the default output sklearn transforms
+'''
+TL:DR - sklearn transforms is integrated in Timeseries module, accepting and returning BlueML Timeseries objects.
+
+For ease of use we include the popular sklearn scalers in the transforms module.
+This allows for easy access to the scalers when building a pipeline.
+
+To futher improve the integration of the scalers with the pipeline,
+we need to apply 2x modifications to the scalers:
+    1. We define the output of the transform method to be a BlueML Timeseries object.
+    2. We set the output of the inverse_transform method to be the same as the transform method (a BlueML Timeseries object).
+'''
 set_config(transform_output="blueml")
 
 # Enable custom output wrapping for inverse_transform for all scalers

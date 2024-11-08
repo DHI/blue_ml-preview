@@ -49,7 +49,19 @@ class BlueMLModel(ABC):
             setattr(self, method, value)
 
     # Sort of duplicate for the above, but this isn't on the dictionary
-    def write(self, filename):
-        """Write a pipeline to a file"""
+    def write(self, filename:str):
+        """Export the model to a file
+
+        Uses the `pickle` module to write the model to a file.
+
+        Parameters
+        ----------
+        filename : str
+            File to write to
+
+        Returns
+        -------
+        None
+        """        
         with open(filename, "wb") as f:
             pickle.dump(self, f)

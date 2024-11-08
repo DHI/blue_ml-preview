@@ -268,7 +268,7 @@ class Timeseries(_BaseFunctions):
     def read(filename:str,force_unspecified:Union[None, str]=None,**kwargs) -> Timeseries:
         """Open and decode a Timeseries from a netcdf file or file-like object.
 
-        Will infer target/feature from tags as a _target_feature attribute.
+        Will infer target/feature from tags as a _vartype attribute.
 
         Parameters
         ----------
@@ -291,7 +291,7 @@ class Timeseries(_BaseFunctions):
     def write(self, filename:str, **kwargs) -> None:
         """Write Timeseries contents to a netCDF file.
 
-        Will save target/feature tags as a _target_feature attribute for reading later.
+        Will save target/feature tags as a _vartype attribute for reading later.
 
         Parameters
         ----------
@@ -302,16 +302,16 @@ class Timeseries(_BaseFunctions):
             See `xarray.Dataset.to_netcdf`
         """       
 
-        # We need to add the _target_feature attribute to the data variables
+        # We need to add the _vartype attribute to the data variables
         # in order for the .read() function to work properly 
-        # We save  target/feature tags as a _target_feature attribute
+        # We save  target/feature tags as a _vartype attribute
         features, targets = self._feature_names, self._target_names
         ds = self._ds.copy()
 
         for name in features:
-            ds[name].attrs.update({'_target_feature':'feature'})
+            ds[name].attrs.update({'_vartype':'feature'})
         for name in targets:
-            ds[name].attrs.update({'_target_feature':'target'})
+            ds[name].attrs.update({'_vartype':'target'})
 
         ds.to_netcdf(filename)
 
@@ -422,7 +422,7 @@ class Timeseries(_BaseFunctions):
     def _init_from_ds(ds, force_unspecified=None, drop_tags=True):
         """Convert xarray.Dataset to Timeseries
 
-        Will infer target/feature from tags as a _target_feature attribute.
+        Will infer target/feature from tags as a _vartype attribute.
 
         Parameters
         ----------
@@ -431,7 +431,7 @@ class Timeseries(_BaseFunctions):
         force_unspecified : None | str
             If 'feature' or 'target', will force all unspecified variables to be of that type
         drop_tags : bool
-            If True, will remove the _target_feature attribute from the data variables
+            If True, will remove the _vartype attribute from the data variables
 
         Returns
         -------
@@ -441,17 +441,17 @@ class Timeseries(_BaseFunctions):
         # Drop tag, optional
         def drop_tag(name):
             if drop_tags:
-                ds[name].attrs.pop('_target_feature')
+                ds[name].attrs.pop('_vartype')
 
         # Read feature/target tags
         # Remove tags from data
         features = []
         targets = []
         for name in ds.data_vars:
-            if ds[name].attrs.get('_target_feature') == 'feature':
+            if ds[name].attrs.get('_vartype') == 'feature':
                 drop_tag(name)
                 features.append(name)
-            elif ds[name].attrs.get('_target_feature') == 'target':
+            elif ds[name].attrs.get('_vartype') == 'target':
                 drop_tag(name)
                 targets.append(name)
             else:
@@ -461,7 +461,7 @@ class Timeseries(_BaseFunctions):
                     elif force_unspecified == 'target':
                         targets.append(name)
                 else:
-                    raise ValueError(f"'_target_feature' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'")
+                    raise ValueError(f"'_vartype' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'")
 
         # Empty ds
         ts = Timeseries()

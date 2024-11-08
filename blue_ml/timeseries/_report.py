@@ -112,6 +112,9 @@ class _PrettyReport:
         str
             Formatted string
         """
+        if css_style not in _PrettyReport._css:
+            raise ValueError(f"CSS style '{css_style}' not defined in _PrettyReport._css")
+
         if css:
             indent_str = "&nbsp;" * 4 * indent
             return f"<div><{css_style}>{indent_str}{value}</{css_style}></div>"

@@ -5,6 +5,7 @@ from typing import Optional
 import numpy as np
 
 from blue_ml.timeseries import Timeseries
+from blue_ml.io._io import _RestrictedUnpickler
 
 
 class BlueMLModel(ABC):
@@ -33,20 +34,31 @@ class BlueMLModel(ABC):
         X_ = series.features.values
         return self.model.predict(X_)
 
-    def pickle(self, model_name: str, model_folder: Optional[str] = "./"):
+    @staticmethod
+    def read(filename:str)->"BlueMLModel":
+        """Read a `BlueMLModel` from a file
+        Parameters
+        ----------
+        filename : str
+            File to read from
 
-        path_to_pickle = f"{model_folder}{model_name}.pkl"
-        with open(path_to_pickle, "wb") as f:
-            pickle.dump(self.__dict__, f)
+        Returns
+        -------
+        BlueMLModel
+            Generic Blue_ML machine learning model
 
-    def unpickle(self, model_name: str, model_folder: str):
+        Raises
+        ------
+        ValueError
+            If the object loaded from the file is not a `BlueMLModel`
+        """    
 
-        path_to_pickle = f"{model_folder}{model_name}.pkl"
-        with open(path_to_pickle, "rb") as f:
-            model_as_dict = pickle.load(f)
-
-        for method, value in model_as_dict.items():
-            setattr(self, method, value)
+        with open(filename,'rb') as f:
+            obj = _RestrictedUnpickler(f).load()
+        if not isinstance(obj, (BlueMLModel)):
+            raise ValueError(f"Object loaded from {filename} is not a valid Model.")
+        
+        return obj
 
     # Sort of duplicate for the above, but this isn't on the dictionary
     def write(self, filename:str):

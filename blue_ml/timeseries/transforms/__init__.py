@@ -14,6 +14,7 @@ from sklearn.preprocessing import (
 from ._transforms import (
     AppliedFunction,
     IncludeTemporalDifference,
+    IncludeCorrelatedLaggedFeatures,
     DecomposeDirections,
     ReplaceZerosWithValue,
     IncludeLaggedFeatures,
@@ -33,6 +34,7 @@ __all__ = [
     "AppliedFunction",
     "DecomposeDirections",
     "ReplaceZerosWithValue",
+    "IncludeCorrelatedLaggedFeatures",
     "IncludeTemporalDifference",
     "IncludeLaggedFeatures",
     "AssertNames",

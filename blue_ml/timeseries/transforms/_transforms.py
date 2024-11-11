@@ -1,3 +1,4 @@
+import warnings
 from typing import Callable, Dict, List, Literal, Tuple, Union
 
 import numpy as np
@@ -51,6 +52,7 @@ class AppliedFunction(GenericFeatureTransformer):
 
 
 class IncludeTemporalDifference(GenericFeatureTransformer):
+    # TODO: Add docstring
     def __init__(self, order: int = 1, **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.order = order
@@ -73,7 +75,7 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
 
 
 class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
-
+    # TODO: Add docstring
     def __init__(
         self,
         cc_threshold: float = 0.5,
@@ -128,6 +130,7 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
 
 
 class IncludeLaggedFeatures(LimitedFeatureTransformer):
+    # TODO: Add docstring
 
     def __init__(
         self,
@@ -354,6 +357,9 @@ class Scale(GenericFeatureTransformer):
     def __init__(self, method: Literal["minmax"] = "minmax", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.method = method
+
+        warnings.warn("the 'Scale' transform is deprecated. Use the 'MinMaxScaler'.", DeprecationWarning,
+            stacklevel=2)
 
     def transform(self, x: Timeseries, **params):
 

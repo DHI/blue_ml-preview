@@ -1,10 +1,10 @@
-import pytest
 import mikeio
 import numpy as np
 import pandas as pd
-from blue_ml import Timeseries
-from blue_ml.machinelearning.architectures.keras import BlueLSTM, BlueDense
-from blue_ml import transforms
+import pytest
+
+from blue_ml import Timeseries, transforms
+from blue_ml.machinelearning.architectures.keras import BlueDense, BlueLSTM
 
 # Generate dummy data
 np.random.seed(0)
@@ -75,12 +75,60 @@ def arbitrary_timeseries(df_features, df_targets):
     return Timeseries(features=df_features, targets=df_targets)
 
 
+class TestMiscellaneous:
+
+    def test_AppliedFunction(self,arbitrary_timeseries):
+
+        def func(x):
+            return x + 1
+
+        trans = transforms.AppliedFunction(func)
+        ts_T = trans.fit_transform(arbitrary_timeseries)
+
+        assert isinstance(ts_T, Timeseries)
+
+    def test_IncludeTemporalDifference(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_IncludeCorrelatedLaggedFeatures(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_IncludeLaggedFeatures(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_ReplaceZerosWithValue(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_FFTHarmonics(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_DecomposeDirections(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_Scale(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_AssertNames(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_Resample(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+
+    def test_FillMissing(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_DropNaN(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+    def test_DropVars(self,arbitrary_timeseries):
+        raise NotImplementedError()
+
+
 
 
 class TestScalers:
 
-    
-    
     def test_fit_transform(self, arbitrary_timeseries):
 
 

@@ -262,6 +262,9 @@ class Timeseries(_BaseFunctions):
     @property
     def shape(self):
         return self.values.shape
+    
+    def __len__(self):
+        return len(self.values)
 
     # I/O
     @staticmethod

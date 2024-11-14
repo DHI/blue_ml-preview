@@ -8,15 +8,6 @@ from blue_ml.io._io import _RestrictedUnpickler
 
 from .._timeseries import Timeseries, _TimeseriesData
 
-
-def read(filename:str):
-    """Read a pipeline from a file"""
-    with open(filename,'rb') as f:
-        obj = _RestrictedUnpickler(f).load()
-    if not isinstance(obj, (Pipeline, BluePipeline)):
-        raise ValueError(f"Object loaded from {filename} is not a valid Pipeline.")
-    return obj
-
 class BlueAdapter:
     """Adapter for BlueML containers. Unstable, but works for proof of concept."""
 
@@ -196,7 +187,11 @@ class BluePipeline(Pipeline):
     @staticmethod
     def read(filename:str) -> "BluePipeline":
         """Read a pipeline from a file"""
-        return read(filename)
+        with open(filename,'rb') as f:
+            obj = _RestrictedUnpickler(f).load()
+        if not isinstance(obj, (Pipeline, BluePipeline)):
+            raise ValueError(f"Object loaded from {filename} is not a valid Pipeline.")
+        return obj
     
     def write(self, filename:str) -> None:
         """Write a pipeline to a file"""

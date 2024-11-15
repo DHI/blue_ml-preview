@@ -87,8 +87,6 @@ def _functional_model(list_of_kwargs: List[Dict], tree_branches: List[str], n_ta
     4 steps, start from same input, diverge to independant branches, converge to single output before diverging to final outputs
     
     '''
-    
-
     def initial_step(branch, n_targets, n_features) -> List[Input]:
         '''
         Create inputs with shape of (None, n_features).
@@ -151,7 +149,6 @@ def _functional_model(list_of_kwargs: List[Dict], tree_branches: List[str], n_ta
                 tree_final.append(Dense(1, name=name)(tree[0]))
         return tree_final
 
-    
     # 1. Inputs is not an actual Layer but a list of inputs
     tree_inputs = initial_step(tree_branches[0], n_targets, n_features)
 
@@ -261,9 +258,15 @@ class BlueDense(BlueKerasFunctional):
             **kwargs,
         )
 
+        # Set default tree
+        if tree is None:
+            tree = ["N"] * (len(self.seq_model_kwargs) + 1)
+
+        # QC
         if len(tree) != len(self.seq_model_kwargs)+1:
             raise ValueError(f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({len(self.seq_model_kwargs)})")
         
+
         self.tree = tree
 
     def compile(self, series: Timeseries) -> None:

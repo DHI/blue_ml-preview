@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import os
+
+os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
+
 import sys
 import warnings
 from collections.abc import Iterable
@@ -13,7 +17,6 @@ import pandas as pd
 import xarray as xr
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
-
 
 from ._report import TimeseriesReport
 from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html

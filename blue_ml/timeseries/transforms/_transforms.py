@@ -177,6 +177,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
 
 
 class ReplaceZerosWithValue(GenericFeatureTransformer):
+    # TODO: Add docstring
 
     def __init__(self, value: float = 1e-8, **kwargs):
         self._load_items_and_attr_equals(kwargs)
@@ -453,6 +454,7 @@ class Resample(_SampleTransformer):
 
 
 class FillMissing(GenericFeatureTransformer):
+    # TODO: Add docstring
     def __init__(self, fill: str | float = "auto", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.fill = fill
@@ -517,6 +519,7 @@ class TimeAsFeature(GenericFeatureTransformer):
 
 
 class DropNaN(GenericFeatureTransformer):
+    # TODO: Add docstring
 
     def transform(self, x: Timeseries, **params):
         x_out = x.dropna()
@@ -525,6 +528,8 @@ class DropNaN(GenericFeatureTransformer):
 
 
 class DropVars(LimitedFeatureTransformer):
+    # TODO: Add docstring
+    
     def __init__(self, **kwargs):
         self._load_items_and_attr_equals(kwargs)
 

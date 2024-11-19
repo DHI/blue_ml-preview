@@ -117,12 +117,12 @@ class BlueGBoost(BlueRegressionModel):
     def _initialize_model(
         self, gb_params: dict = {}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
     ):
-
+        self._use_rfecv = use_rfecv
         estimator = GradientBoostingRegressor(**gb_params)
         if multi_output:
             estimator = MultiOutputRegressor(estimator)
 
-        if use_rfecv:
+        if self._use_rfecv:
             rfecv_params["importance_getter"] = self._importance
             self.model = RFECV(estimator, **rfecv_params)
         else:

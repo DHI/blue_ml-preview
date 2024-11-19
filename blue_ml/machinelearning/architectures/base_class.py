@@ -32,10 +32,20 @@ class BlueMLModel(ABC):
     ) -> np.array:
 
         X_ = series.features.values
-        return self.model.predict(X_)
+        # TODO: This step should not be necessary. There is a problem
+        # when sklearn calls a transform method, that could be overwriting
+        # our implementation. Then, sklearn require a specific formatting
+        # that X_ is not following. We should look into how: TransformerMixin and
+        # _SetOutputMixin are being used.
+        if self._use_rfecv:
+            estimator_ = self.model.estimator_
+            transform = self.model._transform
+            return estimator_.predict(transform(X_))
+        else:
+            return self.model.predict(X_)
 
     @staticmethod
-    def read(filename:str)->"BlueMLModel":
+    def read(filename: str) -> "BlueMLModel":
         """Read a `BlueMLModel` from a file
         Parameters
         ----------
@@ -51,17 +61,17 @@ class BlueMLModel(ABC):
         ------
         ValueError
             If the object loaded from the file is not a `BlueMLModel`
-        """    
+        """
 
-        with open(filename,'rb') as f:
+        with open(filename, "rb") as f:
             obj = _RestrictedUnpickler(f).load()
         if not isinstance(obj, (BlueMLModel)):
             raise ValueError(f"Object loaded from {filename} is not a valid Model.")
-        
+
         return obj
 
     # Sort of duplicate for the above, but this isn't on the dictionary
-    def write(self, filename:str):
+    def write(self, filename: str):
         """Export the model to a file
 
         Uses the `pickle` module to write the model to a file.
@@ -74,6 +84,6 @@ class BlueMLModel(ABC):
         Returns
         -------
         None
-        """        
+        """
         with open(filename, "wb") as f:
             pickle.dump(self, f)

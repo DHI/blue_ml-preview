@@ -218,7 +218,7 @@ class Timeseries(_BaseFunctions):
     @property
     def is_valid(self) -> bool:
         """Check if the dataset is valid for ML use
-        
+
         see `self.report` for details
 
         Returns
@@ -227,7 +227,6 @@ class Timeseries(_BaseFunctions):
             True if valid, False otherwise
         """
         return self.report.warnings.is_valid
-
 
     # Subscriptable =================================================
     # Acess items
@@ -265,7 +264,7 @@ class Timeseries(_BaseFunctions):
 
     # I/O
     @staticmethod
-    def read(filename:str,force_unspecified:Union[None, str]=None,**kwargs) -> Timeseries:
+    def read(filename: str, force_unspecified: Union[None, str] = None, **kwargs) -> Timeseries:
         """Open and decode a Timeseries from a netcdf file or file-like object.
 
         Will infer target/feature from tags as a _vartype attribute.
@@ -284,11 +283,11 @@ class Timeseries(_BaseFunctions):
         -------
         Timeseries
             Timeseries object
-        """        
+        """
         ds = xr.open_dataset(filename, **kwargs)
         return Timeseries._init_from_ds(ds, force_unspecified=force_unspecified)
-    
-    def write(self, filename:str, **kwargs) -> None:
+
+    def write(self, filename: str, **kwargs) -> None:
         """Write Timeseries contents to a netCDF file.
 
         Will save target/feature tags as a _vartype attribute for reading later.
@@ -300,18 +299,18 @@ class Timeseries(_BaseFunctions):
         **kwargs : key-value pairs
             Additional keyword arguments to be passed to the writer
             See `xarray.Dataset.to_netcdf`
-        """       
+        """
 
         # We need to add the _vartype attribute to the data variables
-        # in order for the .read() function to work properly 
+        # in order for the .read() function to work properly
         # We save  target/feature tags as a _vartype attribute
         features, targets = self._feature_names, self._target_names
         ds = self._ds.copy()
 
         for name in features:
-            ds[name].attrs.update({'_vartype':'feature'})
+            ds[name].attrs.update({"_vartype": "feature"})
         for name in targets:
-            ds[name].attrs.update({'_vartype':'target'})
+            ds[name].attrs.update({"_vartype": "target"})
 
         ds.to_netcdf(filename)
 
@@ -437,31 +436,34 @@ class Timeseries(_BaseFunctions):
         -------
         Timeseries
             Timeseries object
-        """ 
+        """
+
         # Drop tag, optional
         def drop_tag(name):
             if drop_tags:
-                ds[name].attrs.pop('_vartype')
+                ds[name].attrs.pop("_vartype")
 
         # Read feature/target tags
         # Remove tags from data
         features = []
         targets = []
         for name in ds.data_vars:
-            if ds[name].attrs.get('_vartype') == 'feature':
+            if ds[name].attrs.get("_vartype") == "feature":
                 drop_tag(name)
                 features.append(name)
-            elif ds[name].attrs.get('_vartype') == 'target':
+            elif ds[name].attrs.get("_vartype") == "target":
                 drop_tag(name)
                 targets.append(name)
             else:
                 if force_unspecified is not None:
-                    if force_unspecified == 'feature':
+                    if force_unspecified == "feature":
                         features.append(name)
-                    elif force_unspecified == 'target':
+                    elif force_unspecified == "target":
                         targets.append(name)
                 else:
-                    raise ValueError(f"'_vartype' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'")
+                    raise ValueError(
+                        f"'_vartype' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'"
+                    )
 
         # Empty ds
         ts = Timeseries()
@@ -623,7 +625,6 @@ class Timeseries(_BaseFunctions):
         return list(self._ds.data_vars) == self.names
 
     # Class methods =================================================
-
     def _xa_to_ds(self, xa, names=None):
         """xr.DataArray to xr.Dataset"""
         # QC
@@ -1076,6 +1077,28 @@ class Timeseries(_BaseFunctions):
 
         self.set_attrs({to_item.name: new_attributes})
 
+    def set_multihorizon_target(self, horizon: int):
+
+        horizon += 1
+
+        if self.n_targets > 1:
+            # Currently, we can only expand from a single variable output
+            return self
+        else:
+            target_name = self._target_names[0]
+            target_attrs = self[target_name].attrs
+            target_item = BlueItem.from_name_and_attrs(name=target_name, attrs=target_attrs)
+
+            original_targets = self.targets.to_dataframe().copy()[target_name]
+            n_timesteps = self.n_time
+            next_elements = [original_targets.iloc[i : i + horizon].tolist() for i in range(n_timesteps - horizon)]
+            column_names = [target_item.update_name(suffix=f"F{n}", appendix_sep=".") for n in range(horizon)]
+            dfcast = pd.DataFrame(next_elements, columns=column_names, index=original_targets.index[:-horizon])
+
+            ts = self.sel(time=dfcast.index).copy()
+            ts.add_target(data=dfcast.iloc[:, 1:])
+            return ts
+
     @classmethod
     def from_dataset_collection(
         cls,
@@ -1104,7 +1127,6 @@ class Timeseries(_BaseFunctions):
             Timeseries object with defined target
         """
 
-        # TODO: expand for multiple target variables
         def write_alias(filename: str):
             if collection.alias_generator is None:
                 return filename
@@ -1294,6 +1316,3 @@ class TimeseriesItem(_BaseFunctions):
 
     def to_series(self):
         return self.to_xarray().to_series()
-
-
-

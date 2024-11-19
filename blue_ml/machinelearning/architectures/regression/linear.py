@@ -12,9 +12,7 @@ from blue_ml.machinelearning.architectures.regression.base_class import (
 
 
 class BlueLinearModel(BlueRegressionModel):
-    def _initialize_model(
-        self, lm_params: dict = {}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
-    ):
+    def _initialize_model(self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
 
         estimator = LinearRegression(**lm_params)
         if use_rfecv:
@@ -25,9 +23,7 @@ class BlueLinearModel(BlueRegressionModel):
 
 class BlueRidge(BlueRegressionModel):
 
-    def _initialize_model(
-        self, ridge_params={}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
-    ):
+    def _initialize_model(self, ridge_params={}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
         estimator = Ridge(**ridge_params)
         if use_rfecv:
             self.model = RFECV(estimator, **rfecv_params)

@@ -3,7 +3,6 @@ import optuna
 import numpy as np
 
 from sklearn.linear_model import LinearRegression, Ridge
-from sklearn.multioutput import MultiOutputRegressor
 from sklearn.feature_selection import RFECV
 
 from blue_ml.timeseries import Timeseries
@@ -18,9 +17,6 @@ class BlueLinearModel(BlueRegressionModel):
     ):
 
         estimator = LinearRegression(**lm_params)
-        if multi_output:
-            estimator = MultiOutputRegressor(estimator)
-
         if use_rfecv:
             self.model = RFECV(estimator, **rfecv_params)
         else:
@@ -33,9 +29,6 @@ class BlueRidge(BlueRegressionModel):
         self, ridge_params={}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
     ):
         estimator = Ridge(**ridge_params)
-        if multi_output:
-            estimator = MultiOutputRegressor(estimator)
-
         if use_rfecv:
             self.model = RFECV(estimator, **rfecv_params)
         else:

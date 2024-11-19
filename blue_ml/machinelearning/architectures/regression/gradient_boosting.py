@@ -123,9 +123,19 @@ class BlueGBoost(BlueRegressionModel):
             estimator = MultiOutputRegressor(estimator)
 
         if use_rfecv:
+            rfecv_params["importance_getter"] = self._importance
             self.model = RFECV(estimator, **rfecv_params)
         else:
             self.model = estimator
+
+    @staticmethod
+    def _importance(multi_estimator: MultiOutputRegressor) -> float:
+
+        feature_importances = []
+        for multi_estimator in multi_estimator.estimators_:
+            feature_importances.append(multi_estimator.feature_importances_)
+
+        return np.mean(feature_importances, axis=0)
 
     def finetune(
         self,

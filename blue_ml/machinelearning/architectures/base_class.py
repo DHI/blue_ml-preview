@@ -1,8 +1,10 @@
 import pickle
+import numpy as np
+import pandas as pd
+import xarray as xr
+
 from abc import ABC, abstractmethod
 from typing import Optional
-
-import numpy as np
 
 from blue_ml.timeseries import Timeseries
 from blue_ml.io._io import _RestrictedUnpickler
@@ -29,7 +31,7 @@ class BlueMLModel(ABC):
     def predict(
         self,
         series: Timeseries,
-    ) -> np.array:
+    ) -> xr.DataArray:
 
         X_ = series.features.values
         # TODO: This step should not be necessary. There is a problem
@@ -40,9 +42,26 @@ class BlueMLModel(ABC):
         if self._use_rfecv:
             estimator_ = self.model.estimator_
             transform = self.model._transform
-            return estimator_.predict(transform(X_))
+            pred_values = estimator_.predict(transform(X_))
         else:
-            return self.model.predict(X_)
+            pred_values = self.model.predict(X_)
+
+        return self._convert_numpy_to_dataarray(pred_values, series.time)
+
+    @staticmethod
+    def _convert_numpy_to_dataarray(x: np.ndarray, time_index: pd.Index) -> xr.DataArray:
+
+        dim0, dim1 = "time", "lead_time"
+        coords = {dim0: time_index}
+        output_shape = x.shape
+        is_multioutput = len(output_shape) > 1
+        if is_multioutput:
+            dims = (dim0, dim1)
+            n_output = output_shape[1]
+            coords[dim1] = list(range(n_output))
+        else:
+            dims = dim0
+        return xr.DataArray(x, dims=dims, coords=coords)
 
     @staticmethod
     def read(filename: str) -> "BlueMLModel":

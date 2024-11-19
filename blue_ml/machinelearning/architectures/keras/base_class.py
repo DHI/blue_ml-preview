@@ -71,12 +71,19 @@ class BlueKerasSequential(BlueMLModel):
         # To Dataframe
         ## Column names
         column_labels = list(self.targets_names)
-        ## Time ax window adjustment
-        time_ax = series.time
-        time_ax = time_ax[self.window.total_window_size - 1 :]  # TODO: This may not work if there is a shift
-        ## Df
-        ts_pred = Timeseries._init_from_values(nd_pred, index=time_ax, columns=column_labels)
+
+        # To Timeseries
+        ## Use input timeseries as template
+        ts_pred = series.copy()
+        ## Trim time series (window-length - 1)
+        ts_pred = ts_pred.isel(time=slice(self.window.total_window_size - 1, None)) # TODO: This may not work if there is a shift
+        ## Remove any targets in timeseries, if any
+        ts_pred = ts_pred.drop(ts_pred.targets.names)
+        ## Populate targets
+        ts_pred.add_target(nd_pred, names=column_labels)
+
         return ts_pred
+
 
 
 class BlueKerasFunctional(BlueMLModel):

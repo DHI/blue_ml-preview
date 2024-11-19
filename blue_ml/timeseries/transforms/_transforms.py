@@ -1,13 +1,15 @@
-from typing import Callable, Dict, Literal, Union, Tuple, List
+from typing import Callable, Dict, List, Literal, Tuple, Union
 
 import numpy as np
-import xarray as xr
 import pandas as pd
-
+import xarray as xr
 from pandas import Timedelta
 from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
+
+from blue_ml.analysis.utils import crosscorrelation
+from blue_ml.timeseries.preprocessing import BlueItem
 
 from .._timeseries import Timeseries
 from ._base_class import (
@@ -15,8 +17,6 @@ from ._base_class import (
     LimitedFeatureTransformer,
     _SampleTransformer,
 )
-from blue_ml.timeseries.preprocessing import BlueItem
-from blue_ml.analysis.utils import crosscorrelation
 
 
 class AppliedFunction(GenericFeatureTransformer):
@@ -154,7 +154,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
             idx = items_ordered.index(item)
             for lag in self.lags:
                 ds_lagged = x[item].to_series().shift(-lag)
-                name_lagged = f"{item}_T{lag}"
+                name_lagged = BlueItem.from_name_and_attrs(item, x[item].attrs).update_name(suffix=f"T{lag}")
                 # Load and udpate attrs per item
                 attrs = x[item].attrs
                 attrs.update({"lag": lag})
@@ -532,3 +532,4 @@ class DropVars(LimitedFeatureTransformer):
             x_out = x_out.drop(item)
 
         return x_out
+

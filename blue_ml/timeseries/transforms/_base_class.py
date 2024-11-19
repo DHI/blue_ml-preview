@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Iterable, List, Union
+import pickle
 
 import pandas as pd
 from sklearn.base import (
@@ -8,8 +9,35 @@ from sklearn.base import (
     TransformerMixin,
 )
 
+from blue_ml.io._io import _RestrictedUnpickler
+
 from .._timeseries import Timeseries, _TimeseriesData
 
+
+def read(filename:str):
+    """Read a transformer from a file"""
+    with open(filename,'rb') as f:
+        obj = _RestrictedUnpickler(f).load()
+    if not isinstance(obj, (BaseEstimator, _FeatureTransformer, _SampleTransformer)):
+        raise ValueError(f"Object loaded from {filename} is not a valid transformer.")
+    return obj
+
+# Since all our methods inherit from BaseEstimator, we can add a write method to it
+# This also makes it simpler to export stock SkLearn transforms
+def write(cls, filename:str):
+    """Write a transformer to a file
+    
+    Parameters
+    ----------
+    cls : BaseEstimator
+        Transformer instance
+    filename : str
+        Output filepath
+    """
+    with open(filename, "wb") as f:
+        pickle.dump(cls, f)
+
+setattr(BaseEstimator, "write", write)
 
 def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
     """For a given Timeseries object, select the items that have the specified attributes
@@ -45,6 +73,7 @@ def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, Lis
     return items
 
 
+
 class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
     """Transformer class to be used in the pipeline"""
 
@@ -57,6 +86,10 @@ class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerM
         self.attr_equals = attr_equals
 
     def fit(self, x: Any = None, y: Any = None):
+        # Custom attribute to track if the estimator is fitted
+        self._is_fitted = True
+        self.n_features_in_ = x.shape[1]
+        self.feature_names_in_ = x.names
         return self
 
     @abstractmethod
@@ -73,9 +106,20 @@ class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerM
 
         self.feature_names_out_ = self.feature_names_in_
 
+    def __sklearn_is_fitted__(self):
+        """
+        Check fitted status and return a Boolean value.
+        """
+        return hasattr(self, "_is_fitted") and self._is_fitted
+    
+    
+
+
 
 class _SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
     def fit(self, x: Any = None, y: Any = None):
+        # Custom attribute to track if the estimator is fitted
+        self._is_fitted = True
         return self
 
 

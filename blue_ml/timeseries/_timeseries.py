@@ -28,7 +28,7 @@ from typing import Dict, List, Literal, Optional, Tuple, Union, Callable
 from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
 
 
-class _ItemClass(Enum):
+class ItemClass(Enum):
     TARGETS = "targets"
     FEATURES = "features"
 
@@ -242,9 +242,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                     self._target_names = data._target_names.copy()
                 if isinstance(data, _TimeseriesData):
                     self._ds = data._ds.copy()
-                    if data._item_class_ == _ItemClass.FEATURES:
+                    if data._item_class_ == ItemClass.FEATURES:
                         self._feature_names = data.ts._feature_names.copy()
-                    if data._item_class_ == _ItemClass.TARGETS:
+                    if data._item_class_ == ItemClass.TARGETS:
                         self._target_names = data.ts._target_names.copy()
 
         def initialize_features_and_targets():
@@ -412,11 +412,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         # Write
         ds.to_netcdf(filename)
 
-    # Pandas methods ==========================================
-    # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
+    # Using pandas resample since xarray's is too slow in the current implementation
     def resample(
         self, rule: str, method: Literal["mean", "sum", "max", "min", "median", "std", "first", "last"] = "mean"
-    ):
+    ) -> Self:
         supported_functions = ["mean", "sum", "max", "min", "median", "std", "first", "last"]
 
         df = self.to_dataframe()
@@ -436,11 +435,15 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         )
         return ts
 
-    def contains_feature(self, name: str):
-        return name in self._feature_names
-
-    def contains_target(self, name: str):
-        return name in self._target_names
+    def contains_item(self, name: str, item_class: Optional[ItemClass] = None) -> bool:
+        if item_class is None:
+            return name in self.names
+        elif item_class == ItemClass.FEATURES:
+            return name in self._feature_names
+        elif item_class == ItemClass.TARGETS:
+            return name in self._target_names
+        else:
+            raise ValueError("Invalid item class")
 
     @staticmethod
     def _init_empty_ds():
@@ -478,7 +481,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         )
 
     @classmethod
-    def from_ds(cls, ds: xr.Dataset, force_unspecified=Literal["feature", "target"], drop_tags: bool = True) -> Self:
+    def from_ds(cls, ds: xr.Dataset, force_unspecified: ItemClass, drop_tags: bool = True) -> Self:
         """Convert xarray.Dataset to Timeseries
 
         Will infer target/feature from tags as a _vartype attribute.
@@ -516,9 +519,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 targets.append(name)
             else:
                 if force_unspecified is not None:
-                    if force_unspecified == "feature":
+                    if force_unspecified == ItemClass.FEATURES:
                         features.append(name)
-                    elif force_unspecified == "target":
+                    elif force_unspecified == ItemClass.TARGETS:
                         targets.append(name)
                 else:
                     raise ValueError(
@@ -740,7 +743,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             mikeio.DataArray,
             mikeio.Dataset,
         ],
-        feature_or_target: _ItemClass,
+        feature_or_target: ItemClass,
         attrs: Optional[Dict] = None,
         names: Optional[List[str]] = None,
         time: Optional[pd.Index] = None,
@@ -773,9 +776,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 item_names.remove(itm)
 
         # Save names
-        if feature_or_target == _ItemClass.FEATURES:
+        if feature_or_target == ItemClass.FEATURES:
             [self._feature_names.append(i) for i in item_names]
-        elif feature_or_target == _ItemClass.TARGETS:
+        elif feature_or_target == ItemClass.TARGETS:
             [self._target_names.append(i) for i in item_names]
 
         # Merge with backend data array
@@ -825,7 +828,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             data,
             names=names,
             time=time,
-            feature_or_target=_ItemClass.FEATURES,
+            feature_or_target=ItemClass.FEATURES,
             attrs=attrs,
             override=override,
             join=join,
@@ -845,7 +848,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             data,
             names=names,
             time=time,
-            feature_or_target=_ItemClass.TARGETS,
+            feature_or_target=ItemClass.TARGETS,
             attrs=attrs,
             override=override,
             join=join,
@@ -932,14 +935,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         return splits
 
-    def train_test_split(self, split_threshold=[0.7, 0.9]):
-        # TODO: remove if legacy
-        # Legacy
-        return self.split(locations=split_threshold)
-
-    def to_dataframe(self, multiindex=True) -> pd.DataFrame:
+    def to_dataframe(self, contains_features_and_targets: bool = True) -> pd.DataFrame:
         df_out = self._ds.to_dataframe()
-        if multiindex:
+        if contains_features_and_targets:
             midx = [("Features", l) for l in self._feature_names] + [  # noqa: E741
                 ("Targets", l) for l in self._target_names  # noqa: E741
             ]
@@ -1115,7 +1113,7 @@ class _TimeseriesData(Timeseries):
         return self._ds._repr_html_().replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
 
     def to_dataframe(self) -> pd.DataFrame:
-        return super().to_dataframe(multiindex=False)
+        return super().to_dataframe(contains_features_and_targets=False)
 
     @property
     def _ds(self):
@@ -1123,14 +1121,14 @@ class _TimeseriesData(Timeseries):
 
     @property
     def _feature_names(self):
-        if self._item_class_ == _ItemClass.FEATURES:
+        if self._item_class_ == ItemClass.FEATURES:
             return self.ts._feature_names
         else:
             return []
 
     @property
     def _target_names(self):
-        if self._item_class_ == _ItemClass.TARGETS:
+        if self._item_class_ == ItemClass.TARGETS:
             return self.ts._target_names
         else:
             return []
@@ -1150,7 +1148,7 @@ class _TimeseriesData(Timeseries):
 class TimeseriesFeatures(_TimeseriesData):
     def __init__(self, ts: Timeseries):
         self.ts = ts
-        self._item_class_ = _ItemClass.FEATURES
+        self._item_class_ = ItemClass.FEATURES
 
     def __setitem__(self, key, value):
         if key in self._feature_names:
@@ -1171,7 +1169,7 @@ class TimeseriesFeatures(_TimeseriesData):
             data,
             names=names,
             time=time,
-            feature_or_target=_ItemClass.FEATURES,
+            feature_or_target=ItemClass.FEATURES,
             attrs=attrs,
             join=join,
         )
@@ -1180,7 +1178,7 @@ class TimeseriesFeatures(_TimeseriesData):
 class TimeseriesTargets(_TimeseriesData):
     def __init__(self, ts: Timeseries):
         self.ts = ts
-        self._item_class_ = _ItemClass.TARGETS
+        self._item_class_ = ItemClass.TARGETS
 
     def __setitem__(self, key, value):
         if key in self._target_names:
@@ -1201,7 +1199,7 @@ class TimeseriesTargets(_TimeseriesData):
             data,
             names=names,
             time=time,
-            feature_or_target=_ItemClass.TARGETS,
+            feature_or_target=ItemClass.TARGETS,
             attrs=attrs,
             join=join,
         )

@@ -1,5 +1,3 @@
-from typing import Callable, Dict, List, Literal, Tuple, Union
-
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -8,10 +6,12 @@ from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
+from typing import Callable, Dict, List, Literal, Tuple, Union
+
 from blue_ml.analysis.utils import crosscorrelation
 from blue_ml.timeseries.preprocessing import BlueItem
 
-from .._timeseries import Timeseries
+from .._timeseries import Timeseries, ItemClass
 from ._base_class import (
     GenericFeatureTransformer,
     LimitedFeatureTransformer,
@@ -160,9 +160,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                 attrs.update({"lag": lag})
                 # Add item to dataset
                 dct_add_item = dict(data=ds_lagged, names=[name_lagged], join="outer", attrs={name_lagged: attrs})
-                if x.contains_feature(item):
+                if x.contains_item(item, item_class=ItemClass.FEATURES):
                     x_out.add_feature(**dct_add_item)
-                elif x.contains_target(item):
+                elif x.contains_item(item, item_class=ItemClass.TARGETS):
                     x_out.add_target(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
@@ -325,7 +325,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
-            if x_out.contains_feature(name):
+            if x_out.contains_item(name):
                 x_out.add_feature(transform_data_x, names=[new_item_name_x])
                 x_out.add_feature(transform_data_y, names=[new_item_name_y])
             if x_out.contains_target(name):

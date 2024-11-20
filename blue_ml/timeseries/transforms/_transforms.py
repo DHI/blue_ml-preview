@@ -160,9 +160,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                 attrs.update({"lag": lag})
                 # Add item to dataset
                 dct_add_item = dict(data=ds_lagged, names=[name_lagged], join="outer", attrs={name_lagged: attrs})
-                if x.is_feature(item):
+                if x.contains_feature(item):
                     x_out.add_feature(**dct_add_item)
-                elif x.is_target(item):
+                elif x.contains_target(item):
                     x_out.add_target(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
@@ -325,10 +325,10 @@ class DecomposeDirections(LimitedFeatureTransformer):
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
-            if x_out.is_feature(name):
+            if x_out.contains_feature(name):
                 x_out.add_feature(transform_data_x, names=[new_item_name_x])
                 x_out.add_feature(transform_data_y, names=[new_item_name_y])
-            if x_out.is_target(name):
+            if x_out.contains_target(name):
                 x_out.add_target(transform_data_x, names=[new_item_name_x])
                 x_out.add_target(transform_data_y, names=[new_item_name_y])
 
@@ -532,4 +532,3 @@ class DropVars(LimitedFeatureTransformer):
             x_out = x_out.drop(item)
 
         return x_out
-

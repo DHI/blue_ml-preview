@@ -182,7 +182,7 @@ class Timeseries(_BaseFunctions):
 
         def add_attrs():
             if attrs is not None:
-                self._init_attrs(attrs)
+                self.set_attrs_by_item(attrs)
 
         def initialize_plotter():
             self.plot = Timeseries.plotter(self)
@@ -194,13 +194,6 @@ class Timeseries(_BaseFunctions):
         initialize_report()
         initialize_plotter()
 
-    def __eq__(self, other: Timeseries):
-        data_is_equal = np.allclose(self.values, other.values)
-        names_are_equal = np.all(self.names == other.names)
-        time_is_equal = np.all(self.time == other.time)
-
-        return data_is_equal and names_are_equal and time_is_equal
-
     def is_compatible(self, other: Timeseries):
         data_has_same_shape = self.values.shape == other.values.shape
         names_are_equal = np.all(self.names == other.names)
@@ -208,21 +201,13 @@ class Timeseries(_BaseFunctions):
 
         return data_has_same_shape and names_are_equal and time_is_equal
 
-    @property
-    def is_valid(self) -> bool:
-        """Check if the dataset is valid for ML use
+    def __eq__(self, other: Timeseries):
+        data_is_equal = np.allclose(self.values, other.values)
+        names_are_equal = np.all(self.names == other.names)
+        time_is_equal = np.all(self.time == other.time)
 
-        see `self.report` for details
+        return data_is_equal and names_are_equal and time_is_equal
 
-        Returns
-        -------
-        bool
-            True if valid, False otherwise
-        """
-        return self.report.warnings.is_valid
-
-    # Subscriptable =================================================
-    # Acess items
     def __getitem__(self, key):
         if isinstance(key, str):
             return TimeseriesItem(self, key)
@@ -240,7 +225,6 @@ class Timeseries(_BaseFunctions):
                 f"Cannot set item from Timeseries['{key}']. Use Timeseries.features['{key}'] or Timeseries.targets['{key}']"
             )
 
-    # Iterable
     def __iter__(self):
         self._pointer = 0
         return self
@@ -251,9 +235,38 @@ class Timeseries(_BaseFunctions):
             return self.to_dataframe().iloc[:, self._pointer - 1]
         raise StopIteration
 
+    def __repr__(self):
+        repr_str = dataset_repr(self)
+
+        return repr_str
+
+    def _repr_html_(self):
+        repr_str = dataset_repr_html(self)
+
+        return repr_str
+
     @property
     def shape(self):
         return self.values.shape
+
+    # TODO: If it has to do with ML, should be moved to a ML module
+    @property
+    def is_valid(self) -> bool:
+        """Check if the dataset is valid for ML use
+
+        see `self.report` for details
+
+        Returns
+        -------
+        bool
+            True if valid, False otherwise
+        """
+        return self.report.warnings.is_valid
+
+    @property
+    def time(self):
+        df_ = self.to_dataframe()
+        return df_.index
 
     # I/O
     @staticmethod
@@ -315,7 +328,9 @@ class Timeseries(_BaseFunctions):
 
     # Pandas methods ==========================================
     # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
-    def resample(self, rule, method="mean"):
+    def resample(
+        self, rule: str, method: Literal["mean", "sum", "max", "min", "median", "std", "first", "last"] = "mean"
+    ):
         df = self.to_dataframe()
         if method.lower() == "mean":
             df = df.resample(rule).mean()
@@ -333,7 +348,6 @@ class Timeseries(_BaseFunctions):
             df = df.resample(rule).first()
         elif method.lower() == "last":
             df = df.resample(rule).last()
-
         else:
             raise ValueError(f"Method '{method}' not supported")
 
@@ -348,28 +362,11 @@ class Timeseries(_BaseFunctions):
         return ts
 
     # Class methods =================================================
-    def is_feature(self, name):
+    def contains_feature(self, name: str):
         return name in self._feature_names
 
-    def is_target(self, name):
+    def contains_target(self, name: str):
         return name in self._target_names
-
-    # Properties
-    @property
-    def time(self):
-        df_ = self.to_dataframe()
-        return df_.index
-
-    # repr =================================================
-    def __repr__(self):
-        repr_str = dataset_repr(self)
-
-        return repr_str
-
-    def _repr_html_(self):
-        repr_str = dataset_repr_html(self)
-
-        return repr_str
 
     @staticmethod
     def _init_empty_ds():
@@ -465,27 +462,19 @@ class Timeseries(_BaseFunctions):
         ts._target_names = targets
         return ts
 
-    def _init_attrs(self, attrs):
-        if attrs is not None:
-            if not isinstance(attrs, dict):
-                raise ValueError("attrs must be a dictionary")
-
-            # Set xarray attrs
-            for k, v in attrs.items():
-                self._ds[k].attrs = v
-
-    def set_attrs(self, attrs=None, **kw_attrs):
+    def set_attrs_by_item(self, attrs: Dict[str, dict]):
         """Set arbitrary metadata for variables
 
         Parameters
         ----------
         attrs : dictionary, optional
             Mapping of variable:(key:value), by default None
-        kw_attrs : key-value pairs, optional
-            Key-value pairs of variable:(key:value), by default None
         """
-        self._init_attrs(attrs)
-        self._init_attrs(kw_attrs)
+        if not isinstance(attrs, dict):
+            raise ValueError("attrs must be a dictionary")
+
+        for k, v in attrs.items():
+            self._ds[k].attrs = v
 
     @staticmethod
     def _from_xarray(ds):
@@ -613,15 +602,11 @@ class Timeseries(_BaseFunctions):
         x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
         return x
 
-    # Quality Assurance ==========================================
     def _validate_names(self):
         return list(self._ds.data_vars) == self.names
 
-    # Class methods =================================================
-
     def _xa_to_ds(self, xa, names=None):
         """xr.DataArray to xr.Dataset"""
-        # QC
         if len(xa.dims) > 1:
             raise ValueError("Only 1D data is supported")
 
@@ -929,11 +914,6 @@ class Timeseries(_BaseFunctions):
     def values(self):
         return self.to_dataframe().values
 
-    @values.setter
-    def values(self, other):
-        for i, key in enumerate(self.names):
-            self._ds[key].values = other[:, i]
-
     @property
     def names(self):
         return list(self._feature_names) + list(self._target_names)
@@ -942,6 +922,27 @@ class Timeseries(_BaseFunctions):
     @property
     def _names(self):
         return {"X": list(self._feature_names), "Y": list(self._target_names)}
+
+    @property
+    def _attrs(self):
+        dct_attrs = {}
+        attrs_main = self._ds.attrs
+        attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names}
+        dct_attrs["Timeseries"] = attrs_main
+        dct_attrs.update(attrs_vars)
+        return dct_attrs
+
+    @property
+    def attrs(self):
+        """Dictionary of global attributes on this dataset"""
+        if self._ds.attrs is None:
+            self._ds.attrs = {}
+        return self._ds.attrs
+
+    @values.setter
+    def values(self, other):
+        for i, key in enumerate(self.names):
+            self._ds[key].values = other[:, i]
 
     @_names.setter
     def _names(self, value):
@@ -971,16 +972,6 @@ class Timeseries(_BaseFunctions):
 
         return ts
 
-    # Attributes based functions
-    @property
-    def _attrs(self):
-        dct_attrs = {}
-        attrs_main = self._ds.attrs
-        attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names}
-        dct_attrs["Timeseries"] = attrs_main
-        dct_attrs.update(attrs_vars)
-        return dct_attrs
-
     @_attrs.setter
     def _attrs(self, value):
         if value is not None:
@@ -991,13 +982,6 @@ class Timeseries(_BaseFunctions):
             for v in self._ds.data_vars:
                 if v in self._ds and v in attrs_vars:
                     self._ds[v].attrs = attrs_vars[v]
-
-    @property
-    def attrs(self):
-        """Dictionary of global attributes on this dataset"""
-        if self._ds.attrs is None:
-            self._ds.attrs = {}
-        return self._ds.attrs
 
     @attrs.setter
     def attrs(self, value):
@@ -1069,7 +1053,7 @@ class Timeseries(_BaseFunctions):
         for attr in unchanged:
             new_attributes[attr] = original_attributes[attr]
 
-        self.set_attrs({to_item.name: new_attributes})
+        self.set_attrs_by_item({to_item.name: new_attributes})
 
     @classmethod
     def from_dataset_collection(

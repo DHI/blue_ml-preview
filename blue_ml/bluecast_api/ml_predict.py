@@ -254,7 +254,7 @@ def validate_config(config_data: dict) -> None:
             raise AssertionError(errmsg)
 
     model_config = config_data["model"]
-    required_keys = ["id", "imin", "imax", "type", "filename"]
+    required_keys = ["id", "imin", "imax", "filename"]
     for key in required_keys:
         if key not in model_config:
             errmsg = f"Missing required JSON element '{key}' in model config"

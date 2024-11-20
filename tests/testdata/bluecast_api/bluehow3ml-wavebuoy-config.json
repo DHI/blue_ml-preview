@@ -6,13 +6,11 @@
     "imax": 72,
     "ipredmin": 0,
     "ipredmax": 72,
-	"filenamePipeline": "pipe.bmpipe",
-	"filenameScaler": "scaler_robust.bmtransform",
-	"filenameAssertNames": "assert_names.bmtransform",
+	"filenamePipeline": "../../tests/testdata/BlueCast_API/pipe.bmpipe",
+	"filenameScaler": "../../tests/testdata/BlueCast_API/scaler_robust.bmtransform",
+	"filenameAssertNames": "../../tests/testdata/BlueCast_API/assert_names.bmtransform",
     "predictionsOrdering": "none",
-	"type" : "happy now",
-    "addTimeFeatures": ["time-of-day"],
-    "filename": "blueDense.bmmodel",
+    "filename": "../../tests/testdata/BlueCast_API/blueDense.bmmodel",
     "comment": "ML-model for Orsted forecasting wave elevation in the Orsted HOW Wave Buoy position."
   },
   "input": [
@@ -21,7 +19,7 @@
         "comment": "Orsted HOW Wave Buoy measured Hm0",
 		"isMeasurement": true,
         "dfs0":{
-          "filename": "HOW3_Buoy_measured_Hm0.dfs0"
+          "filename": "../../tests/testdata/BlueCast_API/HOW3_Buoy_measured_Hm0.dfs0"
         },
         "bluecast":{
           "locationTable": "MPR",
@@ -38,7 +36,7 @@
         "comment": "Orsted HOW Wave Buoy modelled Hm0",
         "id": "HOW3_Buoy_model_Hm0",
         "dfs0":{
-          "filename": "HOW3_Buoy_model_Hm0.dfs0"
+          "filename": "../../tests/testdata/BlueCast_API/HOW3_Buoy_model_Hm0.dfs0"
         },
         "bluecast":{
           "locationTable": "MPR",
@@ -55,7 +53,7 @@
         "comment": "Orsted HOW Wave Buoy modelled wave direction",
         "id": "HOW3_Buoy_model_T02Dir",
         "dfs0":{
-          "filename": "HOW3_Buoy_model_T02Dir.dfs0"
+          "filename": "../../tests/testdata/BlueCast_API/HOW3_Buoy_model_T02Dir.dfs0"
         },
         "directional": "wave",
         "bluecast":{
@@ -73,7 +71,7 @@
         "comment": "Orsted HOW Wave Buoy modelled wave T02",
         "id": "buoy-model-T02",
         "dfs0":{
-          "filename": "HOW3_Buoy_model_T02.dfs0"
+          "filename": "../../tests/testdata/BlueCast_API/HOW3_Buoy_model_T02.dfs0"
         },
         "bluecast":{
           "locationTable": "MPR",
@@ -91,7 +89,7 @@
         "id": "HOW3_Buoy_model_windspeed",
         "useFeature": false,
         "dfs0":{
-          "filename": "HOW3_Buoy_model_windspeed.dfs0"
+          "filename": "../../tests/testdata/BlueCast_API/HOW3_Buoy_model_windspeed.dfs0"
         },
         "bluecast":{
           "locationTable": "MPR",
@@ -111,7 +109,7 @@
         "directional": "wind",
         "scaleByFeature": "HOW3_Buoy_model_windspeed",
         "dfs0":{
-          "filename": "HOW3_Buoy_model_winddirection.dfs0"
+          "filename": "../../tests/testdata/BlueCast_API/HOW3_Buoy_model_winddirection.dfs0"
         },
         "bluecast":{
           "locationTable": "MPR",
@@ -128,7 +126,7 @@
         "comment": "Orsted HOW Wave Buoy modelled water level elevation",
         "id": "HOW3_Buoy_model_waterlevel",
         "dfs0":{
-          "filename": "HOW3_Buoy_model_waterlevel.dfs0"
+          "filename": "../../tests/testdata/BlueCast_API/HOW3_Buoy_model_waterlevel.dfs0"
         },
         "bluecast":{
           "locationTable": "MPR",

@@ -1003,21 +1003,16 @@ class Timeseries(_BaseFunctions):
         items : list of str
             List of matching items
         """
-        data_vars = self.names
         items = []
-        # Loop through the variables in Timeseries
-        for i in data_vars:
-            # Loop through the attribute keys to compare
-            for k, v in attr_equals.items():
-                # Make sure we have a list
-                if not isinstance(v, list):
-                    v = [v]
-                # Loop through the list
-                for vi in v:
-                    # Compare teh attribute of the variable to the value(s) specified
-                    if k in self._ds[i].attrs and vi == self._ds[i].attrs[k]:
-                        # If found, save to list
-                        items.append(i)
+        for varname in self.names:
+            for attr_key, values in attr_equals.items():
+                if "__len__" not in dir(values):
+                    values = [values]
+                for vi in values:
+                    variable_has_attribute = attr_key in self._ds[varname].attrs
+                    attribute_equals_value = vi == self._ds[varname].attrs[attr_key]
+                    if variable_has_attribute and attribute_equals_value:
+                        items.append(varname)
         return items
 
     def sel_from_attrs(self, **attr_equals):

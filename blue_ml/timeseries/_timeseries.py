@@ -88,7 +88,6 @@ class _BaseFunctions:
         return self.__math_op__(other, np.divide)
 
 
-# Class based apporach
 class Timeseries(_BaseFunctions):
     """Xarray based timeseries data structure with features and targets
 
@@ -195,30 +194,19 @@ class Timeseries(_BaseFunctions):
         initialize_report()
         initialize_plotter()
 
-    # Validate methods ==========================================
-    def compare(self, other):
-        # Compare data
-        if not np.all(self.values == other.values):
-            return False
-        # Compare names
-        if not np.all(self.names == other.names):
-            return False
-        # Compare time
-        if not np.all(self.time == other.time):
-            return False
-        return True
+    def __eq__(self, other: Timeseries):
+        data_is_equal = np.allclose(self.values, other.values)
+        names_are_equal = np.all(self.names == other.names)
+        time_is_equal = np.all(self.time == other.time)
 
-    def is_compatible(self, other):
-        # Compare data
-        if not self.values.shape == other.values.shape:
-            return False
-        # Compare names
-        if not np.all(self.names == other.names):
-            return False
-        # Compare time
-        if not np.all(self.time == other.time):
-            return False
-        return True
+        return data_is_equal and names_are_equal and time_is_equal
+
+    def is_compatible(self, other: Timeseries):
+        data_has_same_shape = self.values.shape == other.values.shape
+        names_are_equal = np.all(self.names == other.names)
+        time_is_equal = np.all(self.time == other.time)
+
+        return data_has_same_shape and names_are_equal and time_is_equal
 
     @property
     def is_valid(self) -> bool:

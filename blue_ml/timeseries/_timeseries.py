@@ -338,12 +338,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     def __repr__(self):
         repr_str = dataset_repr(self)
-
         return repr_str
 
     def _repr_html_(self):
         repr_str = dataset_repr_html(self)
-
         return repr_str
 
     @property
@@ -415,9 +413,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         ds = self._ds.copy()
 
         for name in features:
-            ds[name].attrs.update({"_vartype": "feature"})
+            ds[name].attrs.update({"_vartype": ItemClass.FEATURE.name.lower()})
         for name in targets:
-            ds[name].attrs.update({"_vartype": "target"})
+            ds[name].attrs.update({"_vartype": ItemClass.TARGET.name.lower()})
 
         ds.to_netcdf(filename)
 

@@ -347,6 +347,8 @@ class Timeseries(_BaseFunctions):
             df = df.resample(rule).first()
         elif method.lower() == "last":
             df = df.resample(rule).last()
+        elif method.lower() == "nearest":
+            df = df.resample(rule).nearest()
 
         else:
             raise ValueError(f"Method '{method}' not supported")

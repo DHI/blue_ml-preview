@@ -135,7 +135,7 @@ class Timeseries(_BaseFunctions):
 
     def __init__(
         self,
-        data: "Timeseries" = None,
+        data: Optional[Union[Timeseries, xr.Dataset, _TimeseriesData]] = None,
         *,
         features: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
         targets: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
@@ -143,52 +143,57 @@ class Timeseries(_BaseFunctions):
         join="inner",
         **kwargs,
     ):
-        # Storage of data
-        self._ds = self._init_empty_ds()
-        self._feature_names = []
-        self._target_names = []
+        def initialize_empty_elements():
+            self._ds = self._init_empty_ds()
+            self._feature_names = []
+            self._target_names = []
 
-        # Init from self-like classes
-        if data is not None:
-            if isinstance(data, xr.Dataset):
-                self._ds = data
-            if isinstance(data, Timeseries):
-                self._ds = data._ds.copy()
-                self._feature_names = data._feature_names.copy()
-                self._target_names = data._target_names.copy()
-            if isinstance(data, _TimeseriesData):
-                self._ds = data._ds.copy()
-                if data._item_class_ == _ItemClass.FEATURES:
-                    self._feature_names = data.ts._feature_names.copy()
-                if data._item_class_ == _ItemClass.TARGETS:
-                    self._target_names = data.ts._target_names.copy()
+        def load_data_from_similar_class():
+            if data is not None:
+                if isinstance(data, xr.Dataset):
+                    self._ds = data
+                if isinstance(data, Timeseries):
+                    self._ds = data._ds.copy()
+                    self._feature_names = data._feature_names.copy()
+                    self._target_names = data._target_names.copy()
+                if isinstance(data, _TimeseriesData):
+                    self._ds = data._ds.copy()
+                    if data._item_class_ == _ItemClass.FEATURES:
+                        self._feature_names = data.ts._feature_names.copy()
+                    if data._item_class_ == _ItemClass.TARGETS:
+                        self._target_names = data.ts._target_names.copy()
 
-        # Preferred initialization methods
-        ## Add features and targets
-        if features is not None:
-            self.add_feature(features, join=join)
+        def initialize_features_and_targets():
+            if features is not None:
+                self.add_feature(features, join=join)
 
-        if targets is not None:
-            self.add_target(targets, join=join)
+            if targets is not None:
+                self.add_target(targets, join=join)
 
-        ## Add attrs
-        if attrs is not None:
-            self._init_attrs(attrs)
+            if "_feature_names" in kwargs:
+                self._feature_names = kwargs["_feature_names"]
+            if "_target_names" in kwargs:
+                self._target_names = kwargs["_target_names"]
 
-        # Special inits from kwargs
-        if "_feature_names" in kwargs:
-            self._feature_names = kwargs["_feature_names"]
-        if "_target_names" in kwargs:
-            self._target_names = kwargs["_target_names"]
+            self.features = TimeseriesFeatures(self)
+            self.targets = TimeseriesTargets(self)
 
-        # Init sub classes
-        self.features = TimeseriesFeatures(self)
-        self.targets = TimeseriesTargets(self)
-        self.report = TimeseriesReport(self)
+        def initialize_report():
+            self.report = TimeseriesReport(self)
 
-        self.plot = Timeseries.plotter(self)
-        """Plotter class for Timeseries
-        """
+        def add_attrs():
+            if attrs is not None:
+                self._init_attrs(attrs)
+
+        def initialize_plotter():
+            self.plot = Timeseries.plotter(self)
+
+        initialize_empty_elements()
+        load_data_from_similar_class()
+        initialize_features_and_targets()
+        add_attrs()
+        initialize_report()
+        initialize_plotter()
 
     # Validate methods ==========================================
     def compare(self, other):

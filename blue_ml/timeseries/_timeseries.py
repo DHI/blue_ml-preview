@@ -29,8 +29,23 @@ from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Da
 
 
 class ItemClass(Enum):
-    TARGETS = "targets"
-    FEATURES = "features"
+    TARGET = "target"
+    FEATURE = "feature"
+
+
+def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
+    target_aliases = ["target", "targets"]
+    feature_aliases = ["feature", "features"]
+
+    if isinstance(item_class, ItemClass):
+        return item_class
+    else:
+        if item_class.lower() in target_aliases:
+            return ItemClass.TARGET
+        elif item_class.lower() in feature_aliases:
+            return ItemClass.FEATURE
+        else:
+            raise ValueError("Invalid item class: try `target` or `feature`")
 
 
 # TODO
@@ -242,9 +257,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                     self._target_names = data._target_names.copy()
                 if isinstance(data, _TimeseriesData):
                     self._ds = data._ds.copy()
-                    if data._item_class_ == ItemClass.FEATURES:
+                    if data._item_class_ == ItemClass.FEATURE:
                         self._feature_names = data.ts._feature_names.copy()
-                    if data._item_class_ == ItemClass.TARGETS:
+                    if data._item_class_ == ItemClass.TARGET:
                         self._target_names = data.ts._target_names.copy()
 
         def initialize_features_and_targets():
@@ -377,7 +392,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             Timeseries object
         """
         ds = xr.open_dataset(filename, **kwargs)
-        return Timeseries.from_ds(ds, force_unspecified=force_unspecified)
+        return Timeseries.from_dataset(ds, force_unspecified=force_unspecified)
 
     def write(self, filename: str, **kwargs) -> None:
         """Write Timeseries contents to a netCDF file.
@@ -435,15 +450,19 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         )
         return ts
 
-    def contains_item(self, name: str, item_class: Optional[ItemClass] = None) -> bool:
+    def contains_item(
+        self, name: str, item_class: Optional[Union[ItemClass, Literal["target", "feature"]]] = None
+    ) -> bool:
         if item_class is None:
             return name in self.names
-        elif item_class == ItemClass.FEATURES:
-            return name in self._feature_names
-        elif item_class == ItemClass.TARGETS:
-            return name in self._target_names
         else:
-            raise ValueError("Invalid item class")
+            item_class = _parse_item_class(item_class)
+            if item_class == ItemClass.FEATURE:
+                return name in self._feature_names
+            elif item_class == ItemClass.TARGET:
+                return name in self._target_names
+            else:
+                raise ValueError("Invalid item class")
 
     @staticmethod
     def _init_empty_ds():
@@ -481,7 +500,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         )
 
     @classmethod
-    def from_ds(cls, ds: xr.Dataset, force_unspecified: ItemClass, drop_tags: bool = True) -> Self:
+    def from_dataset(
+        cls, ds: xr.Dataset, force_unspecified: Literal["target", "feature"], drop_tags: bool = True
+    ) -> Self:
         """Convert xarray.Dataset to Timeseries
 
         Will infer target/feature from tags as a _vartype attribute.
@@ -501,11 +522,11 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             Timeseries object
         """
 
-        def classify_names(item_class: ItemClass):
+        def classify_features_or_targets(which: ItemClass):
             all_names = ds.data_vars
-            item_class = item_class.name.lower()
-            matching_names = []
+            item_class = which.name.lower()
             names_of_matching_class = [name for name in all_names if ds[name].attrs.get("_vartype") == item_class]
+            matching_names = []
             for name in names_of_matching_class:
                 if drop_tags:
                     ds[name].attrs.pop("_vartype")
@@ -515,20 +536,16 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
             return matching_names, other_names
 
-        def deal_with_unspecified(matching_names: List, other_names: List):
-            for name in other_names:
-                matching_names.append(name)
-            return matching_names
-
-        target_names, non_target_names = classify_names("target")
-        feature_names, non_feature_names = classify_names("feature")
+        target_names, non_target_names = classify_features_or_targets(ItemClass.TARGET)
+        feature_names, non_feature_names = classify_features_or_targets(ItemClass.FEATURE)
 
         if force_unspecified is not None:
+            force_unspecified = _parse_item_class(force_unspecified)
             unspecified_names = list(set(non_target_names).symmetric_difference(non_feature_names))
-            if force_unspecified == ItemClass.FEATURES:
-                feature_names = deal_with_unspecified(feature_names, unspecified_names)
-            elif force_unspecified == ItemClass.TARGETS:
-                target_names = deal_with_unspecified(target_names, unspecified_names)
+            if force_unspecified == ItemClass.FEATURE:
+                feature_names += unspecified_names
+            elif force_unspecified == ItemClass.TARGET:
+                target_names += unspecified_names
             else:
                 raise ValueError("Unsupported item class")
 
@@ -780,9 +797,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 item_names.remove(itm)
 
         # Save names
-        if feature_or_target == ItemClass.FEATURES:
+        if feature_or_target == ItemClass.FEATURE:
             [self._feature_names.append(i) for i in item_names]
-        elif feature_or_target == ItemClass.TARGETS:
+        elif feature_or_target == ItemClass.TARGET:
             [self._target_names.append(i) for i in item_names]
 
         # Merge with backend data array
@@ -832,7 +849,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             data,
             names=names,
             time=time,
-            feature_or_target=ItemClass.FEATURES,
+            feature_or_target=ItemClass.FEATURE,
             attrs=attrs,
             override=override,
             join=join,
@@ -852,7 +869,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             data,
             names=names,
             time=time,
-            feature_or_target=ItemClass.TARGETS,
+            feature_or_target=ItemClass.TARGET,
             attrs=attrs,
             override=override,
             join=join,
@@ -1125,14 +1142,14 @@ class _TimeseriesData(Timeseries):
 
     @property
     def _feature_names(self):
-        if self._item_class_ == ItemClass.FEATURES:
+        if self._item_class_ == ItemClass.FEATURE:
             return self.ts._feature_names
         else:
             return []
 
     @property
     def _target_names(self):
-        if self._item_class_ == ItemClass.TARGETS:
+        if self._item_class_ == ItemClass.TARGET:
             return self.ts._target_names
         else:
             return []
@@ -1152,7 +1169,7 @@ class _TimeseriesData(Timeseries):
 class TimeseriesFeatures(_TimeseriesData):
     def __init__(self, ts: Timeseries):
         self.ts = ts
-        self._item_class_ = ItemClass.FEATURES
+        self._item_class_ = ItemClass.FEATURE
 
     def __setitem__(self, key, value):
         if key in self._feature_names:
@@ -1173,7 +1190,7 @@ class TimeseriesFeatures(_TimeseriesData):
             data,
             names=names,
             time=time,
-            feature_or_target=ItemClass.FEATURES,
+            feature_or_target=ItemClass.FEATURE,
             attrs=attrs,
             join=join,
         )
@@ -1182,7 +1199,7 @@ class TimeseriesFeatures(_TimeseriesData):
 class TimeseriesTargets(_TimeseriesData):
     def __init__(self, ts: Timeseries):
         self.ts = ts
-        self._item_class_ = ItemClass.TARGETS
+        self._item_class_ = ItemClass.TARGET
 
     def __setitem__(self, key, value):
         if key in self._target_names:
@@ -1203,7 +1220,7 @@ class TimeseriesTargets(_TimeseriesData):
             data,
             names=names,
             time=time,
-            feature_or_target=ItemClass.TARGETS,
+            feature_or_target=ItemClass.TARGET,
             attrs=attrs,
             join=join,
         )

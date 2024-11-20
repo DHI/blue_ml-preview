@@ -160,9 +160,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                 attrs.update({"lag": lag})
                 # Add item to dataset
                 dct_add_item = dict(data=ds_lagged, names=[name_lagged], join="outer", attrs={name_lagged: attrs})
-                if x.contains_item(item, item_class=ItemClass.FEATURES):
+                if x.contains_item(item, item_class=ItemClass.FEATURE):
                     x_out.add_feature(**dct_add_item)
-                elif x.contains_item(item, item_class=ItemClass.TARGETS):
+                elif x.contains_item(item, item_class=ItemClass.TARGET):
                     x_out.add_target(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")

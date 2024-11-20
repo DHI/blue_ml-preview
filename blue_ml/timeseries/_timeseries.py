@@ -1175,6 +1175,9 @@ class TimeseriesFeatures(_TimeseriesData):
         else:
             self.add_feature(value, names=[key])
 
+    def contains_item(self, name: str):
+        return super().contains_item(name, item_class=ItemClass.FEATURE)
+
     def add_feature(
         self,
         data,
@@ -1183,7 +1186,6 @@ class TimeseriesFeatures(_TimeseriesData):
         attrs=None,
         join="inner",
     ):
-        # Covnert to XArray
         self.ts._add_items(
             data,
             names=names,
@@ -1204,6 +1206,9 @@ class TimeseriesTargets(_TimeseriesData):
             self.ts._ds[key].values = value
         else:
             self.add_target(value, names=[key])
+
+    def contains_item(self, name: str):
+        return super().contains_item(name, item_class=ItemClass.TARGET)
 
     def add_target(
         self,

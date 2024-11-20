@@ -95,3 +95,8 @@ def arbitrary_vector():
             -2.60634748,
         ]
     )
+
+
+@fixture
+def arbitrary_series(arbitrary_vector, time_index):
+    return pd.Series(arbitrary_vector, index=time_index)

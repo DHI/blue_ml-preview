@@ -1,6 +1,8 @@
 import numpy as np
 from blue_ml import Timeseries
 
+from typing import List
+
 
 class TestInit:
     def test_from_dataframe(self, targets_as_df, features_as_df):
@@ -30,21 +32,17 @@ class TestAttributeAccess:
         assert np.all(simple_timeseries.features.time == time_index)
         assert np.all(simple_timeseries.targets.time == time_index)
 
-    def test_id(self, simple_timeseries, simple_feature_names, simple_target_names):
-        assert simple_timeseries.is_feature(simple_feature_names[0])
-        assert simple_timeseries.is_target(simple_target_names[0])
-        assert not simple_timeseries.is_feature(simple_target_names[0])
-        assert not simple_timeseries.is_target(simple_feature_names[0])
+    def test_id(self, simple_timeseries: Timeseries, simple_feature_names: List[str], simple_target_names):
+        assert simple_timeseries.contains_item(simple_feature_names[0], item_class="feature")
+        assert simple_timeseries.contains_item(simple_target_names[0], item_class="target")
+        assert not simple_timeseries.contains_item(simple_target_names[0], item_class="feature")
+        assert not simple_timeseries.contains_item(simple_feature_names[0], item_class="target")
 
-        assert simple_timeseries.features.is_feature(simple_feature_names[0])
-        assert not simple_timeseries.features.is_feature(simple_target_names[0])
-        assert not simple_timeseries.features.is_target(simple_feature_names[0])
-        assert not simple_timeseries.features.is_target(simple_target_names[0])
+        assert simple_timeseries.features.contains_item(simple_feature_names[0])
+        assert not simple_timeseries.features.contains_item(simple_target_names[0])
 
-        assert simple_timeseries.targets.is_target(simple_target_names[0])
-        assert not simple_timeseries.targets.is_target(simple_feature_names[0])
-        assert not simple_timeseries.targets.is_feature(simple_target_names[0])
-        assert not simple_timeseries.targets.is_feature(simple_feature_names[0])
+        assert simple_timeseries.targets.contains_item(simple_target_names[0])
+        assert not simple_timeseries.targets.contains_item(simple_feature_names[0])
 
     def test_shape(self, simple_timeseries, features_as_array, targets_as_array, features_and_targets_as_array):
         assert simple_timeseries.shape == features_and_targets_as_array.shape
@@ -53,8 +51,8 @@ class TestAttributeAccess:
 
 
 class TestBasicOperations:
-    def test_add_feature(self, simple_timeseries, arbitrary_vector):
-        simple_timeseries.features["d"] = arbitrary_vector
+    def test_add_feature(self, simple_timeseries, arbitrary_series):
+        simple_timeseries.features["d"] = arbitrary_series
         assert "d" in simple_timeseries.features.names
 
     def test_remove_feature(self, simple_timeseries):

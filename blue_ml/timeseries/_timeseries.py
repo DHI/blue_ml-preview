@@ -224,7 +224,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         features: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
         targets: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
         attrs: Optional[Dict] = None,
-        join="inner",
+        join: Literal["inner"] = "inner",
         **kwargs,
     ):
         def initialize_empty_elements():
@@ -279,21 +279,22 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         initialize_report()
         initialize_plotter()
 
-    def is_compatible(self, other: Timeseries):
+    def is_compatible(self, other: Timeseries) -> bool:
         data_has_same_shape = self.values.shape == other.values.shape
         names_are_equal = np.all(self.names == other.names)
         time_is_equal = np.all(self.time == other.time)
 
         return data_has_same_shape and names_are_equal and time_is_equal
 
-    def __eq__(self, other: Timeseries):
+    def __eq__(self, other: Timeseries) -> bool:
         data_is_equal = np.allclose(self.values, other.values)
         names_are_equal = np.all(self.names == other.names)
         time_is_equal = np.all(self.time == other.time)
 
         return data_is_equal and names_are_equal and time_is_equal
 
-    def __getitem__(self, key):
+    # TODO: should this be a classmethod?
+    def __getitem__(self, key: Union[str, Iterable]):
         if isinstance(key, str):
             return TimeseriesItem(self, key)
         elif isinstance(key, Iterable):
@@ -416,37 +417,25 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     def resample(
         self, rule: str, method: Literal["mean", "sum", "max", "min", "median", "std", "first", "last"] = "mean"
     ):
+        supported_functions = ["mean", "sum", "max", "min", "median", "std", "first", "last"]
+
         df = self.to_dataframe()
-        if method.lower() == "mean":
-            df = df.resample(rule).mean()
-        elif method.lower() == "sum":
-            df = df.resample(rule).sum()
-        elif method.lower() == "max":
-            df = df.resample(rule).max()
-        elif method.lower() == "min":
-            df = df.resample(rule).min()
-        elif method.lower() == "median":
-            df = df.resample(rule).median()
-        elif method.lower() == "std":
-            df = df.resample(rule).std()
-        elif method.lower() == "first":
-            df = df.resample(rule).first()
-        elif method.lower() == "last":
-            df = df.resample(rule).last()
+
+        if method.lower() in supported_functions:
+            df = df.resample(rule).apply(method)
         else:
-            raise ValueError(f"Method '{method}' not supported")
+            raise ValueError(f"Method '{method}' not supported, Supported methods include: {supported_functions}")
 
         ts = Timeseries.from_index_and_values(
             values=df.values,
             index=df.index,
-            columns=self.names,
+            column_names=self.names,
             features_subset=self._feature_names,
             target_name=self._target_names,
             attrs=self._attrs,
         )
         return ts
 
-    # Class methods =================================================
     def contains_feature(self, name: str):
         return name in self._feature_names
 
@@ -465,20 +454,31 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         cls,
         values: np.ndarray,
         index: pd.Index,
-        target_name: List[str],
-        columns: Optional[List[str]] = None,
+        target_name: str,
+        column_names: List[str],
         attrs: Optional[Dict] = None,
-        features_subset: Optional[List[str]] = None,
-    ):
-
-        if columns is None and features_subset is not None:
-            columns = features_subset + target_name
-
-        data = xr.DataArray(values, coords=[index, columns], dims=["time", "columns"]).to_dataset("columns")
-        return cls(data, attrs=attrs, _feature_names=features_subset, _targets_names=target_name)
+    ) -> Self:
+        data = xr.DataArray(values, coords=[index, column_names], dims=["time", "columns"]).to_dataset("columns")
+        column_names.remove(target_name)
+        return cls(data, attrs=attrs, _feature_names=column_names, _targets_names=[target_name])
 
     @classmethod
-    def from_ds(cls, ds: xr.Dataset, force_unspecified=Literal["feature", "target"], drop_tags: bool = True):
+    def from_dataframe(
+        cls,
+        df: pd.DataFrame,
+        target_name: List[str],
+        attrs: Optional[Dict] = None,
+    ) -> Self:
+        return cls.from_index_and_values(
+            values=df.values,
+            index=df.index,
+            target_name=target_name,
+            column_names=df.columns,
+            attrs=attrs,
+        )
+
+    @classmethod
+    def from_ds(cls, ds: xr.Dataset, force_unspecified=Literal["feature", "target"], drop_tags: bool = True) -> Self:
         """Convert xarray.Dataset to Timeseries
 
         Will infer target/feature from tags as a _vartype attribute.
@@ -528,7 +528,13 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         return cls(data=ds, _feature_names=features, _target_names=targets)
 
     @classmethod
-    def from_darts(cls, ts: DartsTimeSeries, features=None, targets=None, attrs=None):
+    def from_darts(
+        cls,
+        ts: DartsTimeSeries,
+        features: Optional[List[str]] = None,
+        targets: Optional[List[str]] = None,
+        attrs: Optional[Dict] = None,
+    ) -> Self:
         ds = ts._xa.to_dataset("component").isel({"sample": 0})
         if features is not None and len(features) > 0:
             features = ds[features]
@@ -1142,7 +1148,7 @@ class _TimeseriesData(Timeseries):
 
 
 class TimeseriesFeatures(_TimeseriesData):
-    def __init__(self, ts):
+    def __init__(self, ts: Timeseries):
         self.ts = ts
         self._item_class_ = _ItemClass.FEATURES
 
@@ -1172,7 +1178,7 @@ class TimeseriesFeatures(_TimeseriesData):
 
 
 class TimeseriesTargets(_TimeseriesData):
-    def __init__(self, ts):
+    def __init__(self, ts: Timeseries):
         self.ts = ts
         self._item_class_ = _ItemClass.TARGETS
 
@@ -1204,7 +1210,7 @@ class TimeseriesTargets(_TimeseriesData):
 class TimeseriesItem(_BaseFunctions):
     """Non-public xr.DataArray view class for item based operations"""
 
-    def __init__(self, ts, key):
+    def __init__(self, ts: Timeseries, key):
         self.ts = ts
         self.key = key
 
@@ -1225,7 +1231,7 @@ class TimeseriesItem(_BaseFunctions):
         return self.ts.time
 
     @values.setter
-    def values(self, other):
+    def values(self, other: Timeseries):
         self.ts._ds[self.key].values = other
 
     @property

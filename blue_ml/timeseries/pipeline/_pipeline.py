@@ -50,21 +50,18 @@ class BlueAdapter:
                 index = X_output.time
                 columns_ = X_output.names
                 attrs_ = X_output._attrs
-                feature_names = X_output._feature_names
                 target_names = X_output._target_names
 
             elif isinstance(X_original, Timeseries):
                 index = X_original.time
                 columns_ = X_original.names
                 attrs_ = X_original._attrs
-                feature_names = X_original._feature_names
                 target_names = X_original._target_names
 
             else:
                 index = None
                 columns_ = None
                 attrs_ = None
-                feature_names = None
                 target_names = None
 
             if isinstance(X_output, Timeseries):
@@ -80,9 +77,8 @@ class BlueAdapter:
             X_output = Timeseries.from_index_and_values(
                 X_output,
                 index=index,
-                columns=columns_,
+                column_names=columns_,
                 attrs=attrs_,
-                features_subset=feature_names,
                 target_name=target_names,
             )
 

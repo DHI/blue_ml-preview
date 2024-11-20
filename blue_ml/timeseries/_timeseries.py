@@ -501,34 +501,38 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             Timeseries object
         """
 
-        # Drop tag, optional
-        def drop_tag(name: str):
-            if drop_tags:
-                ds[name].attrs.pop("_vartype")
+        def classify_names(item_class: ItemClass):
+            all_names = ds.data_vars
+            item_class = item_class.name.lower()
+            matching_names = []
+            names_of_matching_class = [name for name in all_names if ds[name].attrs.get("_vartype") == item_class]
+            for name in names_of_matching_class:
+                if drop_tags:
+                    ds[name].attrs.pop("_vartype")
+                matching_names.append(name)
 
-        # Read feature/target tags
-        # Remove tags from data
-        features = []
-        targets = []
-        for name in ds.data_vars:
-            if ds[name].attrs.get("_vartype") == "feature":
-                drop_tag(name)
-                features.append(name)
-            elif ds[name].attrs.get("_vartype") == "target":
-                drop_tag(name)
-                targets.append(name)
+            other_names = list(set(all_names).difference(matching_names))
+
+            return matching_names, other_names
+
+        def deal_with_unspecified(matching_names: List, other_names: List):
+            for name in other_names:
+                matching_names.append(name)
+            return matching_names
+
+        target_names, non_target_names = classify_names("target")
+        feature_names, non_feature_names = classify_names("feature")
+
+        if force_unspecified is not None:
+            unspecified_names = list(set(non_target_names).symmetric_difference(non_feature_names))
+            if force_unspecified == ItemClass.FEATURES:
+                feature_names = deal_with_unspecified(feature_names, unspecified_names)
+            elif force_unspecified == ItemClass.TARGETS:
+                target_names = deal_with_unspecified(target_names, unspecified_names)
             else:
-                if force_unspecified is not None:
-                    if force_unspecified == ItemClass.FEATURES:
-                        features.append(name)
-                    elif force_unspecified == ItemClass.TARGETS:
-                        targets.append(name)
-                else:
-                    raise ValueError(
-                        f"'_vartype' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'"
-                    )
+                raise ValueError("Unsupported item class")
 
-        return cls(data=ds, _feature_names=features, _target_names=targets)
+        return cls(data=ds, _feature_names=feature_names, _target_names=target_names)
 
     @classmethod
     def from_darts(

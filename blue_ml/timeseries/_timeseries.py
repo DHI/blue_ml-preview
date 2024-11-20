@@ -88,7 +88,92 @@ class _BaseFunctions:
         return self.__math_op__(other, np.divide)
 
 
-class Timeseries(_BaseFunctions):
+class _TSDataFormatMapper:
+    @staticmethod
+    def _xa_to_ds(xa: xr.DataArray, names=None):
+        """xr.DataArray to xr.Dataset"""
+        if len(xa.dims) > 1:
+            raise ValueError("Only 1D data is supported")
+
+        if "time" not in xa.dims:
+            raise ValueError("Time dimension is missing")
+
+        if names is not None:
+            xa.name = names[0]
+        return xa.to_dataset()
+
+    @staticmethod
+    def _ds_to_ds(ds: xr.Dataset):
+        """xr.Dataset to xr.Dataset"""
+        # QC
+        if len(ds.dims) > 1:
+            raise ValueError("Only 1D data is supported")
+
+        if "time" not in ds.dims:
+            raise ValueError(f"'time' dimension is missing in {ds.dims}")
+        return ds
+
+    def _mikeiods_to_ds(self, mio_ds: mikeio.Dataset):
+        """mikeio.Dataset to xr.Dataset"""
+        ds = mio_ds.to_xarray()
+        return self._ds_to_ds(ds)
+
+    def _mikeioda_to_ds(self, mio_da: mikeio.DataArray):
+        """mikeio.DataArray to xr.DataArray to xr.Dataset"""
+        xa = mio_da.to_xarray()
+        return self._xa_to_ds(xa)
+
+    @staticmethod
+    def _df_to_ds(df: pd.DataFrame):
+        """pd.DataFrame to xr.Dataset"""
+        df.index.name = "time"
+        return df.to_xarray()
+
+    def _nd_to_ds(self, data: np.ndarray, index: pd.Index, names: Optional[List[str]] = None):
+        """np.ndarray to pd.DataFrame to xr.Dataset"""
+        df = pd.DataFrame(data, columns=names, index=index)
+        return self._df_to_ds(df)
+
+    def _dseries_to_ds(self, pd_series: pd.Series):
+        """pd.Series to pd.DataFrame xr.Dataset"""
+        df = pd_series.to_frame()
+        df.columns = [pd_series.name]
+        return self._df_to_ds(df)
+
+    def _type_to_ds(
+        self,
+        data: Union[
+            np.ndarray,
+            pd.DataFrame,
+            pd.Series,
+            xr.DataArray,
+            xr.Dataset,
+            mikeio.DataArray,
+            mikeio.Dataset,
+        ],
+        names: Optional[List[str]] = None,
+        index: Optional[pd.Index] = None,
+    ):
+        """Accept multiple data types and convert to xr.Dataset"""
+        if isinstance(data, np.ndarray):
+            return self._nd_to_ds(data, names=names, index=index)
+        elif isinstance(data, pd.DataFrame):
+            return self._df_to_ds(data)
+        elif isinstance(data, pd.Series):
+            return self._dseries_to_ds(data)
+        elif isinstance(data, xr.DataArray):
+            return self._xa_to_ds(data)
+        elif isinstance(data, xr.Dataset):
+            return self._ds_to_ds(data)
+        elif isinstance(data, mikeio.Dataset):
+            return self._mikeiods_to_ds(data)
+        elif isinstance(data, mikeio.DataArray):
+            return self._mikeioda_to_ds(data)
+        else:
+            raise ValueError(f"Cannot set item from data type {type(data)}")
+
+
+class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     """Xarray based timeseries data structure with features and targets
 
     Parameters
@@ -540,47 +625,45 @@ class Timeseries(_BaseFunctions):
         for k, v in attrs.items():
             self._ds[k].attrs = v
 
-    @staticmethod
-    def _ds_to_darts(ds: xr.Dataset):
+    def to_darts(self) -> DartsTimeSeries:
+        def _ds_to_darts(ds: xr.Dataset):
 
-        def find_freq(time: np.ndarray) -> str:
-            inferred_freq = pd.infer_freq(time.values)  # returns None if no clear frequency
-            if inferred_freq is None:
-                n_obs = len(time)
-                step_sizes_in_seconds = time.to_series().diff().dropna().apply(lambda x: x.seconds)
-                timestep_counts = step_sizes_in_seconds.value_counts()
-                most_frequent_step_size = timestep_counts.idxmax()
-                n_obs_1 = timestep_counts[most_frequent_step_size]
-                timestep_counts.pop(most_frequent_step_size)
+            def find_freq(time: np.ndarray) -> str:
+                inferred_freq = pd.infer_freq(time.values)  # returns None if no clear frequency
+                if inferred_freq is None:
+                    n_obs = len(time)
+                    step_sizes_in_seconds = time.to_series().diff().dropna().apply(lambda x: x.seconds)
+                    timestep_counts = step_sizes_in_seconds.value_counts()
+                    most_frequent_step_size = timestep_counts.idxmax()
+                    n_obs_1 = timestep_counts[most_frequent_step_size]
+                    timestep_counts.pop(most_frequent_step_size)
 
-                inferred_freq = f"{most_frequent_step_size // 3600}h"
-                # We want to check whether the most frequent step size and its double take more
-                # than 99% of the observations. The reason of including the double is that the interpolation
-                # will be most reliable. In case they do not take the 99%, we will raise a warning.
-                next_step_size = 2 * most_frequent_step_size
-                if next_step_size in timestep_counts.index:
-                    n_obs_2 = timestep_counts[next_step_size]
-                else:
-                    n_obs_2 = 0
-                if (n_obs_1 + n_obs_2) / n_obs < 0.99:
-                    fraction = 1 - round((n_obs_1 + n_obs_2) / n_obs, 1)
-                    warnings.warn(
-                        f"Time step is non-equidistant. {fraction}% of samples are separated by gaps "
-                        f"wider than ({most_frequent_step_size}) or ({next_step_size})",
-                        UserWarning,
-                    )
+                    inferred_freq = f"{most_frequent_step_size // 3600}h"
+                    # We want to check whether the most frequent step size and its double take more
+                    # than 99% of the observations. The reason of including the double is that the interpolation
+                    # will be most reliable. In case they do not take the 99%, we will raise a warning.
+                    next_step_size = 2 * most_frequent_step_size
+                    if next_step_size in timestep_counts.index:
+                        n_obs_2 = timestep_counts[next_step_size]
+                    else:
+                        n_obs_2 = 0
+                    if (n_obs_1 + n_obs_2) / n_obs < 0.99:
+                        fraction = 1 - round((n_obs_1 + n_obs_2) / n_obs, 1)
+                        warnings.warn(
+                            f"Time step is non-equidistant. {fraction}% of samples are separated by gaps "
+                            f"wider than ({most_frequent_step_size}) or ({next_step_size})",
+                            UserWarning,
+                        )
 
-            return inferred_freq
+                return inferred_freq
 
-        xa_ = ds.to_dataarray("component")
-        # Correct order
-        xa_ = xa_.expand_dims({"sample": 1}).transpose("time", "component", "sample")
-        # If no frequency is found, an error is raised by darts
-        inferred_freq = find_freq(xa_["time"])
-        return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
+            xa_ = ds.to_dataarray("component")
+            xa_ = xa_.expand_dims({"sample": 1}).transpose("time", "component", "sample")  # Correct order
+            inferred_freq = find_freq(xa_["time"])  # If no frequency is found, an error is raised by darts
 
-    def to_darts(self):
-        return self._ds_to_darts(self._ds)
+            return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
+
+        return _ds_to_darts(self._ds)
 
     def fill_missing_values(self, fill: Union[str, float] = "auto", **interpolate_kwargs):
         """
@@ -640,99 +723,29 @@ class Timeseries(_BaseFunctions):
     def _validate_names(self):
         return list(self._ds.data_vars) == self.names
 
-    def _xa_to_ds(self, xa, names=None):
-        """xr.DataArray to xr.Dataset"""
-        if len(xa.dims) > 1:
-            raise ValueError("Only 1D data is supported")
-
-        if "time" not in xa.dims:
-            raise ValueError("Time dimension is missing")
-
-        if names is not None:
-            xa.name = names[0]
-        return xa.to_dataset()
-
-    def _ds_to_ds(self, ds):
-        """xr.Dataset to xr.Dataset"""
-        # QC
-        if len(ds.dims) > 1:
-            raise ValueError("Only 1D data is supported")
-
-        if "time" not in ds.dims:
-            raise ValueError(f"'time' dimension is missing in {ds.dims}")
-        return ds
-
-    def _mikeiods_to_ds(self, ds):
-        """mikeio.Dataset to xr.Dataset"""
-        ds = ds.to_xarray()
-        return self._ds_to_ds(ds)
-
-    def _mikeioda_to_ds(self, ds):
-        """mikeio.DataArray to xr.DataArray to xr.Dataset"""
-        ds = ds.to_xarray()
-        return self._xa_to_ds(ds)
-
-    def _df_to_ds(self, df):
-        """pd.DataFrame to xr.Dataset"""
-        df.index.name = "time"
-        return df.to_xarray()
-
-    def _nd_to_ds(self, data, names=None, index=None):
-        """np.ndarray to pd.DataFrame to xr.Dataset"""
-
-        # Time not spec'ed, try using index in _ds
-        if index is None:
-            if "time" in self._ds.coords:
-                index = self._ds.time
-            else:
-                raise ValueError("Index must be provided")
-        df = pd.DataFrame(data, columns=names, index=index)
-        return self._df_to_ds(df)
-
-    def _dseries_to_ds(self, dseries):
-        """pd.Series to pd.DataFrame xr.Dataset"""
-        df = pd.DataFrame(dseries)
-        df.columns = [dseries.name]
-        return self._df_to_ds(df)
-
-    def _type_to_ds(self, data, names=None, index=None):
-        """Accept multiple data types and convert to xr.Dataset"""
-        if isinstance(data, np.ndarray):
-            return self._nd_to_ds(data, names=names, index=index)
-        if isinstance(data, pd.DataFrame):
-            return self._df_to_ds(data)
-        if isinstance(data, pd.Series):
-            return self._dseries_to_ds(data)
-        if isinstance(data, xr.DataArray):
-            return self._xa_to_ds(data)
-        if isinstance(data, xr.Dataset):
-            return self._ds_to_ds(data)
-        if isinstance(data, mikeio.Dataset):
-            return self._mikeiods_to_ds(data)
-        if isinstance(data, mikeio.DataArray):
-            return self._mikeioda_to_ds(data)
-        if isinstance(data, Timeseries):
-            return data._ds.copy()
-        if isinstance(data, TimeseriesItem):
-            return self._xa_to_ds(data.to_xarray(), names=names)
-        raise ValueError(f"Cannot set item from data type {type(data)}")
-
     def _add_items(
         self,
-        data,
+        data: Union[
+            np.ndarray,
+            pd.DataFrame,
+            pd.Series,
+            xr.DataArray,
+            xr.Dataset,
+            mikeio.DataArray,
+            mikeio.Dataset,
+        ],
         feature_or_target: _ItemClass,
-        attrs=None,
-        names=None,
-        time=None,
-        override=False,
-        join="inner",
+        attrs: Optional[Dict] = None,
+        names: Optional[List[str]] = None,
+        time: Optional[pd.Index] = None,
+        override: bool = False,
+        join: str = "inner",
     ):
         """Non-public method to add features or targets to the dataset"""
 
         # parse data type. Covnert to Xarray.dataset from multiple datatypes
         data = self._type_to_ds(data, names=names, index=time)
 
-        # Get names
         item_names = list(data.data_vars)
         ## Rename
         if names is not None:
@@ -756,7 +769,7 @@ class Timeseries(_BaseFunctions):
         # Save names
         if feature_or_target == _ItemClass.FEATURES:
             [self._feature_names.append(i) for i in item_names]
-        if feature_or_target == _ItemClass.TARGETS:
+        elif feature_or_target == _ItemClass.TARGETS:
             [self._target_names.append(i) for i in item_names]
 
         # Merge with backend data array
@@ -914,10 +927,11 @@ class Timeseries(_BaseFunctions):
         return splits
 
     def train_test_split(self, split_threshold=[0.7, 0.9]):
+        # TODO: remove if legacy
         # Legacy
         return self.split(locations=split_threshold)
 
-    def to_dataframe(self, multiindex=True):
+    def to_dataframe(self, multiindex=True) -> pd.DataFrame:
         df_out = self._ds.to_dataframe()
         if multiindex:
             midx = [("Features", l) for l in self._feature_names] + [  # noqa: E741
@@ -974,7 +988,7 @@ class Timeseries(_BaseFunctions):
         return self._ds.attrs
 
     @values.setter
-    def values(self, other):
+    def values(self, other: Timeseries):
         for i, key in enumerate(self.names):
             self._ds[key].values = other[:, i]
 
@@ -1094,7 +1108,7 @@ class _TimeseriesData(Timeseries):
     def _repr_html_(self):
         return self._ds._repr_html_().replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
 
-    def to_dataframe(self):
+    def to_dataframe(self) -> pd.DataFrame:
         return super().to_dataframe(multiindex=False)
 
     @property
@@ -1223,11 +1237,11 @@ class TimeseriesItem(_BaseFunctions):
         self.ts._ds[self.key].attrs = value
 
     # Data conversion
-    def to_xarray(self):
+    def to_xarray(self) -> xr.DataArray:
         return self.ts._ds[self.key]
 
-    def to_dataframe(self):
+    def to_dataframe(self) -> pd.DataFrame:
         return self.to_xarray().to_dataframe()
 
-    def to_series(self):
+    def to_series(self) -> pd.Series:
         return self.to_xarray().to_series()

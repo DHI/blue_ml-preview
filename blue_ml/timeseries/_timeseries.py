@@ -218,7 +218,7 @@ class Timeseries(_BaseFunctions):
     @property
     def is_valid(self) -> bool:
         """Check if the dataset is valid for ML use
-        
+
         see `self.report` for details
 
         Returns
@@ -227,7 +227,6 @@ class Timeseries(_BaseFunctions):
             True if valid, False otherwise
         """
         return self.report.warnings.is_valid
-
 
     # Subscriptable =================================================
     # Acess items
@@ -265,7 +264,7 @@ class Timeseries(_BaseFunctions):
 
     # I/O
     @staticmethod
-    def read(filename:str,force_unspecified:Union[None, str]=None,**kwargs) -> Timeseries:
+    def read(filename: str, force_unspecified: Union[None, str] = None, **kwargs) -> Timeseries:
         """Open and decode a Timeseries from a netcdf file or file-like object.
 
         Will infer target/feature from tags as a _vartype attribute.
@@ -284,11 +283,11 @@ class Timeseries(_BaseFunctions):
         -------
         Timeseries
             Timeseries object
-        """        
+        """
         ds = xr.open_dataset(filename, **kwargs)
         return Timeseries._init_from_ds(ds, force_unspecified=force_unspecified)
-    
-    def write(self, filename:str, **kwargs) -> None:
+
+    def write(self, filename: str, **kwargs) -> None:
         """Write Timeseries contents to a netCDF file.
 
         Will save target/feature tags as a _vartype attribute for reading later.
@@ -300,18 +299,18 @@ class Timeseries(_BaseFunctions):
         **kwargs : key-value pairs
             Additional keyword arguments to be passed to the writer
             See `xarray.Dataset.to_netcdf`
-        """       
+        """
 
         # We need to add the _vartype attribute to the data variables
-        # in order for the .read() function to work properly 
+        # in order for the .read() function to work properly
         # We save  target/feature tags as a _vartype attribute
         features, targets = self._feature_names, self._target_names
         ds = self._ds.copy()
 
         for name in features:
-            ds[name].attrs.update({'_vartype':'feature'})
+            ds[name].attrs.update({"_vartype": "feature"})
         for name in targets:
-            ds[name].attrs.update({'_vartype':'target'})
+            ds[name].attrs.update({"_vartype": "target"})
 
         ds.to_netcdf(filename)
 
@@ -437,31 +436,34 @@ class Timeseries(_BaseFunctions):
         -------
         Timeseries
             Timeseries object
-        """ 
+        """
+
         # Drop tag, optional
         def drop_tag(name):
             if drop_tags:
-                ds[name].attrs.pop('_vartype')
+                ds[name].attrs.pop("_vartype")
 
         # Read feature/target tags
         # Remove tags from data
         features = []
         targets = []
         for name in ds.data_vars:
-            if ds[name].attrs.get('_vartype') == 'feature':
+            if ds[name].attrs.get("_vartype") == "feature":
                 drop_tag(name)
                 features.append(name)
-            elif ds[name].attrs.get('_vartype') == 'target':
+            elif ds[name].attrs.get("_vartype") == "target":
                 drop_tag(name)
                 targets.append(name)
             else:
                 if force_unspecified is not None:
-                    if force_unspecified == 'feature':
+                    if force_unspecified == "feature":
                         features.append(name)
-                    elif force_unspecified == 'target':
+                    elif force_unspecified == "target":
                         targets.append(name)
                 else:
-                    raise ValueError(f"'_vartype' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'")
+                    raise ValueError(
+                        f"'_vartype' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'"
+                    )
 
         # Empty ds
         ts = Timeseries()
@@ -1294,6 +1296,3 @@ class TimeseriesItem(_BaseFunctions):
 
     def to_series(self):
         return self.to_xarray().to_series()
-
-
-

@@ -455,6 +455,77 @@ class Timeseries(_BaseFunctions):
             targets = None
         return cls(features=features, targets=targets, attrs=attrs)
 
+    @classmethod
+    def from_dataset_collection(
+        cls,
+        collection: DatasetCollection,
+        target_filename: str,
+        target_variable: str,
+    ) -> Self:
+        """Initializes a Timeseries object from a collection of dfs0 files.
+
+        The files should be compiled in a DatasetCollection object. Also, it is
+        necessary to define which file from the collection contains the target
+        variable and which is the target variable. All global variables are treated as features.
+
+        Parameters
+        ----------
+        collection : DatasetCollection
+            Collection of dfs0 files
+        target_filename : str
+            Name of the dfs0 file containing the target variable
+        target_variable : str
+            Name of the target variable
+
+        Returns
+        -------
+        Self
+            Timeseries object with defined target
+        """
+
+        # TODO: expand for multiple target variables
+        def write_alias(filename: str):
+            if collection.alias_generator is None:
+                return filename
+            else:
+                return collection.alias_generator(filename)
+
+        def renamer_dict(md: Dfs0Dataset) -> Dict:
+            variable_names = md.data.names
+            item_names = [BlueItem(varname, write_alias(md.filename)).name for varname in variable_names]
+            return {key: value for key, value in zip(variable_names, item_names)}
+
+        def set_target_dataset(
+            datasets: List[Dfs0Dataset],
+        ) -> Tuple[Dfs0Dataset, List[Dfs0Dataset]]:
+
+            is_reference = [md.filename == target_filename for md in datasets]
+
+            assert sum(is_reference) == 1, "There needs to be exactly one target dataset"
+            idx_ref = np.where(is_reference)[0][0]
+
+            target_ds = datasets[idx_ref]
+            other_ds = np.delete(datasets, idx_ref)
+
+            target_ds.data = target_ds.data[[target_variable]]
+            target_ds.data = target_ds.data.rename(renamer_dict(target_ds))
+
+            return target_ds, other_ds
+
+        def assemble_timeseries(target_ds: Dfs0Dataset, global_ds: List[Dfs0Dataset]) -> Timeseries:
+            ts = cls(
+                features=global_ds[0].data.rename(renamer_dict(global_ds[0])),
+                targets=target_ds.data,
+            )
+            for md in global_ds[1:]:
+                ts.add_feature(md.data.rename(renamer_dict(md)))
+            return ts
+
+        target_ds, other_ds = set_target_dataset(collection.datasets)
+        ts = assemble_timeseries(target_ds, other_ds)
+
+        return ts
+
     def set_attrs_by_item(self, attrs: Dict[str, dict]):
         """Set arbitrary metadata for variables
 
@@ -1012,77 +1083,6 @@ class Timeseries(_BaseFunctions):
             new_attributes[attr] = original_attributes[attr]
 
         self.set_attrs_by_item({to_item.name: new_attributes})
-
-    @classmethod
-    def from_dataset_collection(
-        cls,
-        collection: DatasetCollection,
-        target_filename: str,
-        target_variable: str,
-    ) -> Self:
-        """Initializes a Timeseries object from a collection of dfs0 files.
-
-        The files should be compiled in a DatasetCollection object. Also, it is
-        necessary to define which file from the collection contains the target
-        variable and which is the target variable. All global variables are treated as features.
-
-        Parameters
-        ----------
-        collection : DatasetCollection
-            Collection of dfs0 files
-        target_filename : str
-            Name of the dfs0 file containing the target variable
-        target_variable : str
-            Name of the target variable
-
-        Returns
-        -------
-        Self
-            Timeseries object with defined target
-        """
-
-        # TODO: expand for multiple target variables
-        def write_alias(filename: str):
-            if collection.alias_generator is None:
-                return filename
-            else:
-                return collection.alias_generator(filename)
-
-        def renamer_dict(md: Dfs0Dataset) -> Dict:
-            variable_names = md.data.names
-            item_names = [BlueItem(varname, write_alias(md.filename)).name for varname in variable_names]
-            return {key: value for key, value in zip(variable_names, item_names)}
-
-        def set_target_dataset(
-            datasets: List[Dfs0Dataset],
-        ) -> Tuple[Dfs0Dataset, List[Dfs0Dataset]]:
-
-            is_reference = [md.filename == target_filename for md in datasets]
-
-            assert sum(is_reference) == 1, "There needs to be exactly one target dataset"
-            idx_ref = np.where(is_reference)[0][0]
-
-            target_ds = datasets[idx_ref]
-            other_ds = np.delete(datasets, idx_ref)
-
-            target_ds.data = target_ds.data[[target_variable]]
-            target_ds.data = target_ds.data.rename(renamer_dict(target_ds))
-
-            return target_ds, other_ds
-
-        def assemble_timeseries(target_ds: Dfs0Dataset, global_ds: List[Dfs0Dataset]) -> Timeseries:
-            ts = cls(
-                features=global_ds[0].data.rename(renamer_dict(global_ds[0])),
-                targets=target_ds.data,
-            )
-            for md in global_ds[1:]:
-                ts.add_feature(md.data.rename(renamer_dict(md)))
-            return ts
-
-        target_ds, other_ds = set_target_dataset(collection.datasets)
-        ts = assemble_timeseries(target_ds, other_ds)
-
-        return ts
 
 
 class _TimeseriesData(Timeseries):

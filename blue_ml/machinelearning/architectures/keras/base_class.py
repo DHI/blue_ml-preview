@@ -1,7 +1,7 @@
 import numpy as np
 import tensorflow as tf
 
-from blue_ml.machinelearning.architectures import BlueMLModel
+from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
 from blue_ml.timeseries import Timeseries
 
@@ -76,14 +76,15 @@ class BlueKerasSequential(BlueMLModel):
         ## Use input timeseries as template
         ts_pred = series.copy()
         ## Trim time series (window-length - 1)
-        ts_pred = ts_pred.isel(time=slice(self.window.total_window_size - 1, None)) # TODO: This may not work if there is a shift
+        ts_pred = ts_pred.isel(
+            time=slice(self.window.total_window_size - 1, None)
+        )  # TODO: This may not work if there is a shift
         ## Remove any targets in timeseries, if any
         ts_pred = ts_pred.drop(ts_pred.targets.names)
         ## Populate targets
         ts_pred.add_target(nd_pred, names=column_labels)
 
         return ts_pred
-
 
 
 class BlueKerasFunctional(BlueMLModel):

@@ -1,11 +1,7 @@
-import numpy as np
-
 from typing import Optional
 from abc import abstractmethod
 
-from blue_ml.timeseries import Timeseries
-
-from blue_ml.machinelearning.architectures import BlueMLModel
+from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 
 
 class BlueRegressionModel(BlueMLModel):

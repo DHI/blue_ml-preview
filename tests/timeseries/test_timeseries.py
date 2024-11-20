@@ -1,145 +1,84 @@
-import pytest
-import mikeio
 import numpy as np
-import pandas as pd
 from blue_ml import Timeseries
-
-# Generate dummy data
-np.random.seed(0)
-
-
-@pytest.fixture
-def nd_features():
-    features = np.random.randn(10, 3)
-    return features
-
-
-@pytest.fixture
-def nd_targets():
-    targets = np.random.rand(10, 1)
-    return targets
-
-
-@pytest.fixture
-def nd_all(nd_features, nd_targets):
-    return np.concatenate([nd_features, nd_targets], axis=1)
-
-
-@pytest.fixture
-def nd_time():
-    reference_time = pd.date_range(start="1/1/2018", periods=10, freq="D")
-    return reference_time
-
-
-@pytest.fixture
-def feature_names():
-    return ["a", "b", "c"]
-
-
-@pytest.fixture
-def target_names():
-    return ["z"]
-
-
-@pytest.fixture
-def df_features(nd_features, nd_time, feature_names):
-    return pd.DataFrame(nd_features, index=nd_time, columns=feature_names)
-
-
-@pytest.fixture
-def df_targets(nd_targets, nd_time, target_names):
-    return pd.DataFrame(nd_targets, index=nd_time, columns=target_names)
-
-
-@pytest.fixture
-def ts_sample(df_features, df_targets):
-    return Timeseries(
-        features=df_features, targets=df_targets, attrs={"a": {"k_test": "v_test"}}
-    )
-
-
-@pytest.fixture
-def arbitrary_vector():
-    return np.random.randn(10)
 
 
 class TestInit:
-    def test_from_dataframe(self, df_targets, df_features):
-        ts = Timeseries(features=df_features, targets=df_targets)
-        assert ts["a"].values[0] == df_features["a"].values[0]
+    def test_from_dataframe(self, targets_as_df, features_as_df):
+        ts = Timeseries(features=features_as_df, targets=targets_as_df)
+        assert ts["a"].values[0] == features_as_df["a"].values[0]
 
 
 class TestAttributeAccess:
-    def test_access_features(self, ts_sample, df_features):
-        assert np.all(ts_sample.features.values == df_features.values)
+    def test_access_features(self, simple_timeseries, features_as_df):
+        assert np.all(simple_timeseries.features.values == features_as_df.values)
 
-    def test_access_targets(self, ts_sample, df_targets):
-        assert np.all(ts_sample.targets.values == df_targets.values)
+    def test_access_targets(self, simple_timeseries, targets_as_df):
+        assert np.all(simple_timeseries.targets.values == targets_as_df.values)
 
-    def test_access_attrs(self, ts_sample):
-        assert ts_sample["a"].attrs["k_test"] == "v_test"
-        assert "k_test" in ts_sample["a"].attrs.keys()
-        assert "k_test" in ts_sample.features["a"].attrs.keys()
+    def test_access_attrs(self, simple_timeseries):
+        assert simple_timeseries["a"].attrs["k_test"] == "v_test"
+        assert "k_test" in simple_timeseries["a"].attrs.keys()
+        assert "k_test" in simple_timeseries.features["a"].attrs.keys()
 
-    def test_names(self, ts_sample, feature_names, target_names):
-        assert np.all(ts_sample.features.names == feature_names)
-        assert np.all(ts_sample.targets.names == target_names)
-        assert np.all(ts_sample.names == feature_names + target_names)
+    def test_names(self, simple_timeseries, simple_feature_names, simple_target_names):
+        assert np.all(simple_timeseries.features.names == simple_feature_names)
+        assert np.all(simple_timeseries.targets.names == simple_target_names)
+        assert np.all(simple_timeseries.names == simple_feature_names + simple_target_names)
 
-    def test_time(self, ts_sample, nd_time):
-        assert np.all(ts_sample.time == nd_time)
-        assert np.all(ts_sample.features.time == nd_time)
-        assert np.all(ts_sample.targets.time == nd_time)
+    def test_time(self, simple_timeseries, time_index):
+        assert np.all(simple_timeseries.time == time_index)
+        assert np.all(simple_timeseries.features.time == time_index)
+        assert np.all(simple_timeseries.targets.time == time_index)
 
-    def test_id(self, ts_sample, feature_names, target_names):
-        assert ts_sample.is_feature(feature_names[0])
-        assert ts_sample.is_target(target_names[0])
-        assert not ts_sample.is_feature(target_names[0])
-        assert not ts_sample.is_target(feature_names[0])
+    def test_id(self, simple_timeseries, simple_feature_names, simple_target_names):
+        assert simple_timeseries.is_feature(simple_feature_names[0])
+        assert simple_timeseries.is_target(simple_target_names[0])
+        assert not simple_timeseries.is_feature(simple_target_names[0])
+        assert not simple_timeseries.is_target(simple_feature_names[0])
 
-        assert ts_sample.features.is_feature(feature_names[0])
-        assert not ts_sample.features.is_feature(target_names[0])
-        assert not ts_sample.features.is_target(feature_names[0])
-        assert not ts_sample.features.is_target(target_names[0])
+        assert simple_timeseries.features.is_feature(simple_feature_names[0])
+        assert not simple_timeseries.features.is_feature(simple_target_names[0])
+        assert not simple_timeseries.features.is_target(simple_feature_names[0])
+        assert not simple_timeseries.features.is_target(simple_target_names[0])
 
-        assert ts_sample.targets.is_target(target_names[0])
-        assert not ts_sample.targets.is_target(feature_names[0])
-        assert not ts_sample.targets.is_feature(target_names[0])
-        assert not ts_sample.targets.is_feature(feature_names[0])
+        assert simple_timeseries.targets.is_target(simple_target_names[0])
+        assert not simple_timeseries.targets.is_target(simple_feature_names[0])
+        assert not simple_timeseries.targets.is_feature(simple_target_names[0])
+        assert not simple_timeseries.targets.is_feature(simple_feature_names[0])
 
-    def test_shape(self, ts_sample, nd_features, nd_targets, nd_all):
-        assert ts_sample.shape == nd_all.shape
-        assert ts_sample.features.shape == nd_features.shape
-        assert ts_sample.targets.shape == nd_targets.shape
+    def test_shape(self, simple_timeseries, features_as_array, targets_as_array, features_and_targets_as_array):
+        assert simple_timeseries.shape == features_and_targets_as_array.shape
+        assert simple_timeseries.features.shape == features_as_array.shape
+        assert simple_timeseries.targets.shape == targets_as_array.shape
 
 
 class TestBasicOperations:
-    def test_add_feature(self, ts_sample, arbitrary_vector):
-        ts_sample.features["d"] = arbitrary_vector
-        assert "d" in ts_sample.features.names
+    def test_add_feature(self, simple_timeseries, arbitrary_vector):
+        simple_timeseries.features["d"] = arbitrary_vector
+        assert "d" in simple_timeseries.features.names
 
-    def test_remove_feature(self, ts_sample):
-        ts_sample = ts_sample.drop("a")
-        assert "a" not in ts_sample.names
+    def test_remove_feature(self, simple_timeseries):
+        simple_timeseries = simple_timeseries.drop("a")
+        assert "a" not in simple_timeseries.names
 
 
 class TestMathOperations:
-    def test_addition(self, ts_sample, df_features):
-        result = ts_sample.features["a"] + ts_sample.features["b"]
-        expected_result = df_features["a"] + df_features["b"]
+    def test_addition(self, simple_timeseries, features_as_df):
+        result = simple_timeseries.features["a"] + simple_timeseries.features["b"]
+        expected_result = features_as_df["a"] + features_as_df["b"]
         assert np.all(result.values == expected_result.values)
 
-    def test_subtraction(self, ts_sample, df_features):
-        result = ts_sample.features["c"] - ts_sample.features["b"]
-        expected_result = df_features["c"] - df_features["b"]
+    def test_subtraction(self, simple_timeseries, features_as_df):
+        result = simple_timeseries.features["c"] - simple_timeseries.features["b"]
+        expected_result = features_as_df["c"] - features_as_df["b"]
         assert np.all(result.values == expected_result.values)
 
-    def test_multiplication(self, ts_sample, df_features):
-        result = ts_sample.features["a"] * ts_sample.features["c"]
-        expected_result = df_features["a"] * df_features["c"]
+    def test_multiplication(self, simple_timeseries, features_as_df):
+        result = simple_timeseries.features["a"] * simple_timeseries.features["c"]
+        expected_result = features_as_df["a"] * features_as_df["c"]
         assert np.all(result.values == expected_result.values)
 
-    def test_division(self, ts_sample, df_features):
-        result = ts_sample.features["c"] / ts_sample.features["b"]
-        expected_result = df_features["c"] / df_features["b"]
+    def test_division(self, simple_timeseries, features_as_df):
+        result = simple_timeseries.features["c"] / simple_timeseries.features["b"]
+        expected_result = features_as_df["c"] / features_as_df["b"]
         assert np.all(result.values == expected_result.values)

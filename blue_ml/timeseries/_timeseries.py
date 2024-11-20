@@ -23,7 +23,7 @@ if sys.version_info < (3, 11):  # Self is not available in typing module before 
     from typing_extensions import Self
 else:
     from typing import Self
-from typing import Dict, List, Literal, Optional, Tuple, Union
+from typing import Dict, List, Literal, Optional, Tuple, Union, Callable
 
 from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
 
@@ -138,7 +138,7 @@ class Timeseries(_BaseFunctions):
         *,
         features: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
         targets: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
-        attrs=None,
+        attrs: Optional[Dict] = None,
         join="inner",
         **kwargs,
     ):
@@ -291,7 +291,7 @@ class Timeseries(_BaseFunctions):
             Timeseries object
         """
         ds = xr.open_dataset(filename, **kwargs)
-        return Timeseries._init_from_ds(ds, force_unspecified=force_unspecified)
+        return Timeseries.from_ds(ds, force_unspecified=force_unspecified)
 
     def write(self, filename: str, **kwargs) -> None:
         """Write Timeseries contents to a netCDF file.
@@ -351,12 +351,12 @@ class Timeseries(_BaseFunctions):
         else:
             raise ValueError(f"Method '{method}' not supported")
 
-        ts = Timeseries._init_from_values(
+        ts = Timeseries.from_index_and_values(
             values=df.values,
             index=df.index,
             columns=self.names,
-            feature_names=self._feature_names,
-            target_names=self._target_names,
+            features_subset=self._feature_names,
+            target_name=self._target_names,
             attrs=self._attrs,
         )
         return ts
@@ -375,40 +375,25 @@ class Timeseries(_BaseFunctions):
         ds = xr.Dataset(coords={"time": idx_time})
         return ds
 
-    @staticmethod
-    def _init_from_values(values, index, columns=None, attrs=None, feature_names=None, target_names=None):
-        # Empty ds
-        ds = Timeseries()
+    @classmethod
+    def from_index_and_values(
+        cls,
+        values: np.ndarray,
+        index: pd.Index,
+        target_name: List[str],
+        columns: Optional[List[str]] = None,
+        attrs: Optional[Dict] = None,
+        features_subset: Optional[List[str]] = None,
+    ):
 
-        # Names
-        if columns is None and (feature_names is not None and target_names is not None):
-            columns = list(feature_names) + list(target_names)
+        if columns is None and features_subset is not None:
+            columns = features_subset + target_name
 
-        # Create data array
-        ds_ = xr.DataArray(values, coords=[index, columns], dims=["time", "columns"]).to_dataset("columns")
+        data = xr.DataArray(values, coords=[index, columns], dims=["time", "columns"]).to_dataset("columns")
+        return cls(data, attrs=attrs, _feature_names=features_subset, _targets_names=target_name)
 
-        # Add to dataset
-        ds._ds = ds_
-
-        # Nmaes
-        if feature_names is not None:
-            ds._feature_names = feature_names
-        else:
-            ds._feature_names = columns[:-1]
-
-        if target_names is not None:
-            ds._target_names = target_names
-        else:
-            ds._target_names = [columns[-1]]
-
-        # Force - Attrs, follows a strict format as per _attrs property
-        if attrs is not None:
-            ds._attrs = attrs
-
-        return ds
-
-    @staticmethod
-    def _init_from_ds(ds, force_unspecified=None, drop_tags=True):
+    @classmethod
+    def from_ds(cls, ds: xr.Dataset, force_unspecified=Literal["feature", "target"], drop_tags: bool = True):
         """Convert xarray.Dataset to Timeseries
 
         Will infer target/feature from tags as a _vartype attribute.
@@ -429,7 +414,7 @@ class Timeseries(_BaseFunctions):
         """
 
         # Drop tag, optional
-        def drop_tag(name):
+        def drop_tag(name: str):
             if drop_tags:
                 ds[name].attrs.pop("_vartype")
 
@@ -455,12 +440,20 @@ class Timeseries(_BaseFunctions):
                         f"'_vartype' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'"
                     )
 
-        # Empty ds
-        ts = Timeseries()
-        ts._ds = ts._ds_to_ds(ds)
-        ts._feature_names = features
-        ts._target_names = targets
-        return ts
+        return cls(data=ds, _feature_names=features, _target_names=targets)
+
+    @classmethod
+    def from_darts(cls, ts: DartsTimeSeries, features=None, targets=None, attrs=None):
+        ds = ts._xa.to_dataset("component").isel({"sample": 0})
+        if features is not None and len(features) > 0:
+            features = ds[features]
+        else:
+            features = None  # handling for features = []
+        if targets is not None and len(targets) > 0:
+            targets = ds[targets]
+        else:
+            targets = None
+        return cls(features=features, targets=targets, attrs=attrs)
 
     def set_attrs_by_item(self, attrs: Dict[str, dict]):
         """Set arbitrary metadata for variables
@@ -477,16 +470,7 @@ class Timeseries(_BaseFunctions):
             self._ds[k].attrs = v
 
     @staticmethod
-    def _from_xarray(ds):
-        """Hidden construction method"""
-        ts = Timeseries()
-        ts._data_arrays_xy_ = ds
-        return ts
-
-    # Convert to darts
-
-    @staticmethod
-    def _ds_to_darts(ds):
+    def _ds_to_darts(ds: xr.Dataset):
 
         def find_freq(time: np.ndarray) -> str:
             inferred_freq = pd.infer_freq(time.values)  # returns None if no clear frequency
@@ -517,7 +501,6 @@ class Timeseries(_BaseFunctions):
 
             return inferred_freq
 
-        # To xa
         xa_ = ds.to_dataarray("component")
         # Correct order
         xa_ = xa_.expand_dims({"sample": 1}).transpose("time", "component", "sample")
@@ -525,23 +508,8 @@ class Timeseries(_BaseFunctions):
         inferred_freq = find_freq(xa_["time"])
         return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
 
-    # Darts methods ==========================================
     def to_darts(self):
         return self._ds_to_darts(self._ds)
-
-    @classmethod
-    def from_darts(cls, ts: DartsTimeSeries, features=None, targets=None, attrs=None):
-        # Convert to xarray
-        ds = ts._xa.to_dataset("component").isel({"sample": 0})
-        if features is not None and len(features) > 0:
-            features = ds[features]
-        else:
-            features = None  # handling for features = []
-        if targets is not None and len(targets) > 0:
-            targets = ds[targets]
-        else:
-            targets = None
-        return cls(features=features, targets=targets, attrs=attrs)
 
     def fill_missing_values(self, fill: Union[str, float] = "auto", **interpolate_kwargs):
         """
@@ -567,14 +535,10 @@ class Timeseries(_BaseFunctions):
         """
         return self._darts_wrapper(fill_missing_values, fill=fill, **interpolate_kwargs)
 
-    def _darts_wrapper(self, func, **kwargs):
-        # Meta to keep
+    def _darts_wrapper(self, func: Callable, **kwargs):
         attrs = {var: self._ds[var].attrs for var in self.names}
-        # To darts
         td = self.to_darts()
-        # Apply darts function
         td_ = func(td, **kwargs)
-        # to Timeseries
         return Timeseries.from_darts(td_, features=self.features.names, targets=self.targets.names, attrs=attrs)
 
     def gaps(self, mode="all"):
@@ -818,7 +782,6 @@ class Timeseries(_BaseFunctions):
 
         return ts
 
-    # Indexers =================================================
     def sel(
         self,
         indexers=None,

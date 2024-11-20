@@ -8,6 +8,7 @@ from blue_ml.io._io import _RestrictedUnpickler
 
 from .._timeseries import Timeseries, _TimeseriesData
 
+
 class BlueAdapter:
     """Adapter for BlueML containers. Unstable, but works for proof of concept."""
 
@@ -77,13 +78,13 @@ class BlueAdapter:
             # We don't pass columns here because it would intend columns selection
             # instead of renaming.
 
-            X_output = Timeseries._init_from_values(
+            X_output = Timeseries.from_index_and_values(
                 X_output,
                 index=index,
                 columns=columns_,
                 attrs=attrs_,
-                feature_names=feature_names,
-                target_names=target_names,
+                features_subset=feature_names,
+                target_name=target_names,
             )
 
         if columns is not None:
@@ -185,15 +186,15 @@ class BluePipeline(Pipeline):
             setattr(step.__class__, "inverse_transform", wrapped_method)
 
     @staticmethod
-    def read(filename:str) -> "BluePipeline":
+    def read(filename: str) -> "BluePipeline":
         """Read a pipeline from a file"""
-        with open(filename,'rb') as f:
+        with open(filename, "rb") as f:
             obj = _RestrictedUnpickler(f).load()
         if not isinstance(obj, (Pipeline, BluePipeline)):
             raise ValueError(f"Object loaded from {filename} is not a valid Pipeline.")
         return obj
-    
-    def write(self, filename:str) -> None:
+
+    def write(self, filename: str) -> None:
         """Write a pipeline to a file"""
         with open(filename, "wb") as f:
             pickle.dump(self, f)

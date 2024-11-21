@@ -1,3 +1,4 @@
+import warnings
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -51,6 +52,7 @@ class AppliedFunction(GenericFeatureTransformer):
 
 
 class IncludeTemporalDifference(GenericFeatureTransformer):
+    # TODO: Add docstring
     def __init__(self, order: int = 1, **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.order = order
@@ -73,7 +75,7 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
 
 
 class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
-
+    # TODO: Add docstring
     def __init__(
         self,
         cc_threshold: float = 0.5,
@@ -128,6 +130,7 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
 
 
 class IncludeLaggedFeatures(LimitedFeatureTransformer):
+    # TODO: Add docstring
 
     def __init__(
         self,
@@ -174,6 +177,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
 
 
 class ReplaceZerosWithValue(GenericFeatureTransformer):
+    # TODO: Add docstring
 
     def __init__(self, value: float = 1e-8, **kwargs):
         self._load_items_and_attr_equals(kwargs)
@@ -355,6 +359,8 @@ class Scale(GenericFeatureTransformer):
         self._load_items_and_attr_equals(kwargs)
         self.method = method
 
+        warnings.warn("the 'Scale' transform is deprecated. Use the 'MinMaxScaler'.", DeprecationWarning, stacklevel=2)
+
     def transform(self, x: Timeseries, **params):
 
         def scale_value(x: float, x_min: float, x_max: float) -> float:
@@ -447,6 +453,7 @@ class Resample(_SampleTransformer):
 
 
 class FillMissing(GenericFeatureTransformer):
+    # TODO: Add docstring
     def __init__(self, fill: str | float = "auto", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.fill = fill
@@ -511,6 +518,7 @@ class TimeAsFeature(GenericFeatureTransformer):
 
 
 class DropNaN(GenericFeatureTransformer):
+    # TODO: Add docstring
 
     def transform(self, x: Timeseries, **params):
         x_out = x.dropna()
@@ -519,6 +527,7 @@ class DropNaN(GenericFeatureTransformer):
 
 
 class DropVars(LimitedFeatureTransformer):
+    # TODO: Add docstring
     def __init__(self, **kwargs):
         self._load_items_and_attr_equals(kwargs)
 

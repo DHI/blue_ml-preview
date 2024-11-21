@@ -1,6 +1,6 @@
 import numpy as np
 import pandas as pd
-
+import xarray as xr
 from pytest import fixture
 from blue_ml import Timeseries
 
@@ -72,6 +72,26 @@ def features_as_df(features_as_array, time_index, simple_feature_names):
 @fixture
 def targets_as_df(targets_as_array, time_index, simple_target_names):
     return pd.DataFrame(targets_as_array, index=time_index, columns=simple_target_names)
+
+
+@fixture
+def features_as_dataarray(features_as_array, simple_feature_names):
+    return xr.DataArray(
+        features_as_array,
+        coords={"time": time_index, "variable": simple_feature_names},
+        dims=["time", "variable"],
+        attrs={"_vartype": "feature"},
+    )
+
+
+@fixture
+def target_as_dataarray(targets_as_array, simple_target_names):
+    return xr.DataArray(
+        targets_as_array,
+        coords={"time": time_index, "variable": simple_target_names},
+        dims=["time", "variable"],
+        attrs={"_vartype": "target"},
+    )
 
 
 @fixture

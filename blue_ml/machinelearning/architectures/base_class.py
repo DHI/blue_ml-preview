@@ -31,7 +31,7 @@ class BlueMLModel(ABC):
     def predict(
         self,
         series: Timeseries,
-    ) -> xr.DataArray:
+    ) -> Timeseries:
 
         X_ = series.features.values
         # TODO: This step should not be necessary. There is a problem
@@ -46,7 +46,19 @@ class BlueMLModel(ABC):
         else:
             pred_values = self.model.predict(X_)
 
-        return self._convert_numpy_to_dataarray(pred_values, series.time)
+        prediction = self._convert_numpy_to_dataarray(pred_values, series.time)
+        ts = Timeseries(features=series.features)
+        # TODO: check if the names of the predictions will always allow for this
+        if "lead_time" in prediction.coords:
+            for i, name in enumerate(prediction["lead_time"].values):
+                pred_i = prediction.sel(lead_time=name)
+                pred_i.name = series.targets.names[i]
+                ts.add_target(pred_i.drop_vars("lead_time"))
+        else:
+            prediction.name = series.targets.names[0]
+            ts.add_target(prediction)
+
+        return ts
 
     @staticmethod
     def _convert_numpy_to_dataarray(x: np.ndarray, time_index: pd.Index) -> xr.DataArray:

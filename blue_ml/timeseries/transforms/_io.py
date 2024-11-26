@@ -7,6 +7,11 @@ from datetime import datetime
 import zipfile
 from typing import List, Dict, Any
 
+from abc import ABC, abstractmethod
+from keras.src.saving import serialization_lib
+from tensorflow.keras.models import model_from_json
+from blue_ml.machinelearning.architectures.keras.keras import BlueDense
+
 '''
 This module contains functions to serialize and deserialize objects to and from json format.
 The files are then packed in zip file, including some meta data.
@@ -32,6 +37,55 @@ _safe_modules = {
 
     }
         
+def _EncodeDecode(ABC):
+    @abstractmethod
+    def encode(obj):...
+
+    @abstractmethod
+    def decode(dct):...
+
+
+class SerializeObject(_EncodeDecode):
+    def encode(obj):
+        '''Serialize object to json dict'''
+        dct_props = {}
+        dct_props['__obj__.__name__'] = obj.__class__.__name__
+        dct_props['__obj__.__module__'] = obj.__class__.__module__
+        dct_props['__dict__'] = obj.__dict__.copy()
+
+        return dct_props
+    
+    def decode(dct):
+        module = dct['__obj__.__module__']
+        name = dct['__obj__.__name__']
+        if module in _safe_modules:
+            cls = getattr(sys.modules[module], name)
+            obj = cls.__new__(cls)
+            
+            if dct['__dict__'] is not None:
+                obj.__dict__.update( **dct['__dict__'])
+            return obj
+        else:
+            raise ValueError(f"Module {module} is not in safe modules")
+
+class SerializeType(_EncodeDecode):
+    def encode(obj):
+        '''Serialize object type to json dict'''
+        dct_props = {}
+        dct_props['__type__.__name__'] = obj.__name__
+        dct_props['__type__.__module__'] = obj.__module__
+
+        return dct_props
+
+    def decode(dct):
+        module = dct['__type__.__module__']
+        name = dct['__type__.__name__']
+        if module in _safe_modules:
+            cls = getattr(sys.modules[module], name)
+            return cls
+        else:
+            raise ValueError(f"Module {module} is not in safe modules")
+
 class JsonIO:
     
     class NpEncoder(json.JSONEncoder):
@@ -45,6 +99,13 @@ class JsonIO:
 
             if BaseEstimator in obj.__class__.__mro__:
                 return JsonIO.obj_to_json_dict(obj)
+            
+            if BlueDense in obj.__class__.__mro__:
+                dct = JsonIO.obj_to_json_dict(obj)
+                obj_model = dct['__dict__'].pop('model')
+                dct['__dict__']['__keras__model__'] = serialization_lib.serialize_keras_object(obj_model)
+                return dct
+
             if isinstance(obj, type):
                 return JsonIO.type_to_json_dict(obj)
                 
@@ -95,17 +156,25 @@ class JsonIO:
 
             return cls
         
+        # Generic object
         if '__obj__.__name__' and '__obj__.__module__' in dct:
             module = dct['__obj__.__module__']
             name = dct['__obj__.__name__']
             if module in _safe_modules:
                 cls = getattr(sys.modules[module], name)
                 obj = cls.__new__(cls)
-
-                obj.__dict__.update( **dct['__dict__'])
+                
+                if dct['__dict__'] is not None:
+                    obj.__dict__.update( **dct['__dict__'])
                 return obj
             else:
                 raise ValueError(f"Module {module} is not in safe modules")
+            
+        if '__keras__model__' in dct:
+             model = model_from_json(json.dumps(dct.pop('__keras__model__')))
+             dct['model'] = model
+             return dct
+        
         return dct
 
     @staticmethod  

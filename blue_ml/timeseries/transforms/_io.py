@@ -10,6 +10,9 @@ from typing import List, Dict, Any
 from abc import ABC, abstractmethod
 from keras.src.saving import serialization_lib
 from tensorflow.keras.models import model_from_json
+from keras.src.models.functional import Functional
+from keras.src.models.sequential import Sequential
+
 from blue_ml.machinelearning.architectures.keras.keras import BlueDense
 
 '''
@@ -37,7 +40,7 @@ _safe_modules = {
 
     }
         
-def _EncodeDecode(ABC):
+class _EncodeDecode(ABC):
     @abstractmethod
     def encode(obj):...
 
@@ -86,6 +89,15 @@ class SerializeType(_EncodeDecode):
         else:
             raise ValueError(f"Module {module} is not in safe modules")
 
+class SerializeKerasModel(_EncodeDecode):
+    def encode(obj):
+        obj = {'__keras__model__': serialization_lib.serialize_keras_object(obj)}
+        return obj
+    
+    def decode(dct):
+        model = model_from_json(json.dumps(dct.pop('__keras__model__')))
+        return model
+
 class JsonIO:
     
     class NpEncoder(json.JSONEncoder):
@@ -98,16 +110,16 @@ class JsonIO:
                 return obj.tolist()
 
             if BaseEstimator in obj.__class__.__mro__:
-                return JsonIO.obj_to_json_dict(obj)
+                return SerializeObject.encode(obj)
             
             if BlueDense in obj.__class__.__mro__:
-                dct = JsonIO.obj_to_json_dict(obj)
-                obj_model = dct['__dict__'].pop('model')
-                dct['__dict__']['__keras__model__'] = serialization_lib.serialize_keras_object(obj_model)
-                return dct
-
+                return SerializeObject.encode(obj)
+            
+            if Functional in obj.__class__.__mro__:
+                return SerializeKerasModel.encode(obj)
+            
             if isinstance(obj, type):
-                return JsonIO.type_to_json_dict(obj)
+                return SerializeType.encode(obj)
                 
             return super(JsonIO.NpEncoder, self).default(obj)
         
@@ -152,27 +164,16 @@ class JsonIO:
     @staticmethod    
     def deserialize_cls(dct):
         if '__type__.__name__' and '__type__.__module__' in dct:
-            cls = getattr(sys.modules[dct['__type__.__module__']], dct['__type__.__name__'])
-
+            cls = SerializeType.decode(dct)
             return cls
         
         # Generic object
         if '__obj__.__name__' and '__obj__.__module__' in dct:
-            module = dct['__obj__.__module__']
-            name = dct['__obj__.__name__']
-            if module in _safe_modules:
-                cls = getattr(sys.modules[module], name)
-                obj = cls.__new__(cls)
-                
-                if dct['__dict__'] is not None:
-                    obj.__dict__.update( **dct['__dict__'])
-                return obj
-            else:
-                raise ValueError(f"Module {module} is not in safe modules")
+            obj = SerializeObject.decode(dct)
+            return obj
             
         if '__keras__model__' in dct:
-             model = model_from_json(json.dumps(dct.pop('__keras__model__')))
-             dct['model'] = model
+             dct = SerializeKerasModel.decode(dct)
              return dct
         
         return dct

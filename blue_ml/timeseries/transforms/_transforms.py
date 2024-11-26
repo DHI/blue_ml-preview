@@ -600,7 +600,7 @@ class _SkScalerWrapper(GenericFeatureTransformer):
         self.method = method
         self.method_args = method_args
 
-    def fit(self, x: Timeseries):
+    def fit(self, x: Timeseries,y=None, **params):
         items = self._get_items_to_transform(x)
         item_method = {}
         for item in items:
@@ -622,7 +622,7 @@ class _SkScalerWrapper(GenericFeatureTransformer):
 
         return x_out
 
-    def fit_transform(self, series):
+    def fit_transform(self, series, y=None, **params):
         self.fit(series)
         return self.transform(series)
 
@@ -680,6 +680,9 @@ class StandardScaler(_SkScalerWrapper):
             method=sk_scalers.StandardScaler,
             method_args={"copy": copy, "with_mean": with_mean, "with_std": with_std},
         )
+        self.copy = copy
+        self.with_mean = with_mean
+        self.with_std = with_std
 
 
 class MaxAbsScaler(_SkScalerWrapper):

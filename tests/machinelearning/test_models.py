@@ -71,44 +71,57 @@ def arbitrary_timeseries(df_features, df_targets):
     return Timeseries(features=df_features, targets=df_targets)
 
 
-class TestKerasLSTM:
-    @pytest.fixture
-    def timesteps_width(self):
-        return 3
-
-    @pytest.fixture
-    def BlueLSTM(self, timesteps_width):
-        return BlueLSTM(timesteps_width=timesteps_width, units_per_layer=[64, 128])
-
-    def test_fit_predict(self, BlueLSTM, arbitrary_timeseries, timesteps_width):
-
-        ts_train, ts_test = arbitrary_timeseries.split(0.8)
-
-        BlueLSTM.fit(ts_train)
-        ts_pred = BlueLSTM.predict(ts_test)
-
-        assert isinstance(ts_pred, Timeseries)
-        assert ts_pred.targets.values.shape[0] == ts_test.targets.values.shape[0] - timesteps_width + 1
-        assert ts_pred.targets.values.shape[1] == ts_test.targets.values.shape[1]
-        assert ts_pred.targets.names == ts_test.targets.names
+@pytest.fixture
+def train_ts(arbitrary_timeseries):
+    return arbitrary_timeseries.split(0.8)[0]
 
 
-class TestKerasDense:
-    @pytest.fixture
-    def timesteps_width(self):
-        return 3
+@pytest.fixture
+def test_ts(arbitrary_timeseries):
+    return arbitrary_timeseries.split(0.8)[1]
 
-    @pytest.fixture
-    def BlueDense(self):
-        return BlueDense(units_per_layer=[64, 128])
 
-    def test_fit_predict(self, BlueDense, arbitrary_timeseries):
+@pytest.fixture
+def timesteps_width():
+    return 3
 
-        ts_train, ts_test = arbitrary_timeseries.split(0.8)
 
-        BlueDense.fit(ts_train)
-        ts_pred = BlueDense.predict(ts_test)
+@pytest.fixture
+def lstm_model(timesteps_width):
+    return BlueLSTM(timesteps_width=timesteps_width, units_per_layer=[64, 128])
 
-        assert isinstance(ts_pred, Timeseries)
-        assert ts_pred.targets.values.shape == ts_test.targets.values.shape
-        assert ts_pred.targets.names == ts_test.targets.names
+
+@pytest.fixture
+def fit_lstm_model(lstm_model, train_ts):
+    lstm_model.fit(train_ts)
+    return lstm_model
+
+
+@pytest.fixture
+def dense_nn_model():
+    return BlueDense(units_per_layer=[64, 128])
+
+
+@pytest.fixture
+def fit_dense_nn_model(dense_nn_model, train_ts):
+    dense_nn_model.fit(train_ts)
+    return dense_nn_model
+
+
+def test_lstm_predict(fit_lstm_model, test_ts, timesteps_width):
+
+    ts_pred = fit_lstm_model.predict(test_ts)
+
+    assert isinstance(ts_pred, Timeseries)
+    assert ts_pred.targets.values.shape[0] == test_ts.targets.values.shape[0] - timesteps_width + 1
+    assert ts_pred.targets.values.shape[1] == test_ts.targets.values.shape[1]
+    assert ts_pred.targets.names == test_ts.targets.names
+
+
+def test_dense_nn_predict(fit_dense_nn_model, test_ts):
+
+    ts_pred = fit_dense_nn_model.predict(test_ts)
+
+    assert isinstance(ts_pred, Timeseries)
+    assert ts_pred.targets.values.shape == test_ts.targets.values.shape
+    assert ts_pred.targets.names == test_ts.targets.names

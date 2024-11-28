@@ -79,7 +79,7 @@ class BlueAdapter:
                 index=index,
                 column_names=columns_,
                 attrs=attrs_,
-                target_name=target_names,
+                target_names=target_names,
             )
 
         if columns is not None:

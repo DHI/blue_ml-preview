@@ -350,7 +350,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     @property
     def shape(self):
         return self.values.shape
-    
+
     def __len__(self):
         return len(self.values)
 
@@ -449,7 +449,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             index=df.index,
             column_names=self.names,
             features_subset=self._feature_names,
-            target_name=self._target_names,
+            target_names=self._target_names,
             attrs=self._attrs,
         )
         return ts
@@ -480,13 +480,16 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         cls,
         values: np.ndarray,
         index: pd.Index,
-        target_name: str,
+        target_names: Union[str, List[str]],
         column_names: List[str],
         attrs: Optional[Dict] = None,
     ) -> Self:
+        if "__len__" not in dir(target_names):
+            target_names = [target_names]
         data = xr.DataArray(values, coords=[index, column_names], dims=["time", "columns"]).to_dataset("columns")
-        column_names.remove(target_name)
-        return cls(data, attrs=attrs, _feature_names=column_names, _targets_names=[target_name])
+        for name in target_names:
+            column_names.remove(name)
+        return cls(data, attrs=attrs, _feature_names=column_names, _target_names=target_names)
 
     @classmethod
     def from_dataframe(
@@ -498,7 +501,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         return cls.from_index_and_values(
             values=df.values,
             index=df.index,
-            target_name=target_name,
+            target_names=target_name,
             column_names=df.columns,
             attrs=attrs,
         )
@@ -1002,12 +1005,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     @property
     def _attrs(self):
-        dct_attrs = {}
-        attrs_main = self._ds.attrs
         attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names}
-        dct_attrs["Timeseries"] = attrs_main
-        dct_attrs.update(attrs_vars)
-        return dct_attrs
+        return attrs_vars
 
     @property
     def attrs(self):
@@ -1052,10 +1051,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     @_attrs.setter
     def _attrs(self, value):
         if value is not None:
-            attrs_main = value["Timeseries"]
             attrs_vars = {v: value[v] for v in self._ds.data_vars}
 
-            self._ds.attrs = attrs_main
             for v in self._ds.data_vars:
                 if v in self._ds and v in attrs_vars:
                     self._ds[v].attrs = attrs_vars[v]

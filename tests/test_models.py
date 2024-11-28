@@ -99,15 +99,15 @@ class TestKerasDense:
         return 3
 
     @pytest.fixture
-    def BlueLSTM(self, timesteps_width):
+    def BlueDense(self):
         return BlueDense(units_per_layer=[64, 128])
 
-    def test_fit_predict(self, BlueLSTM, arbitrary_timeseries, timesteps_width):
+    def test_fit_predict(self, BlueDense, arbitrary_timeseries):
 
         ts_train, ts_test = arbitrary_timeseries.split(0.8)
 
-        BlueLSTM.fit(ts_train)
-        ts_pred = BlueLSTM.predict(ts_test)
+        BlueDense.fit(ts_train)
+        ts_pred = BlueDense.predict(ts_test)
 
         assert isinstance(ts_pred, Timeseries)
         assert ts_pred.targets.values.shape == ts_test.targets.values.shape

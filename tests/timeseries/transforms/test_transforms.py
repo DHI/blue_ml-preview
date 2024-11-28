@@ -143,9 +143,8 @@ class TestTransforms:
         assert -999 not in ts_T["c"].values
 
     def test_FFTHarmonics(self, ts_sample):
-        # Initialise
+        # TODO: Faulty test, it SOMETIMES fails
         trans = transforms.FFTHarmonics(items=["a"], period=3600)
-        # fit, transform
         ts_T = trans.fit_transform(ts_sample)
 
         assert isinstance(ts_T, Timeseries)

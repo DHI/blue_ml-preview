@@ -448,7 +448,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             values=df.values,
             index=df.index,
             column_names=self.names,
-            features_subset=self._feature_names,
             target_names=self._target_names,
             attrs=self._attrs,
         )

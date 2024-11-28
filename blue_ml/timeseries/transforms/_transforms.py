@@ -329,10 +329,10 @@ class DecomposeDirections(LimitedFeatureTransformer):
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
-            if x_out.contains_item(name):
+            if x_out.contains_item(name, item_class=ItemClass.FEATURE):
                 x_out.add_feature(transform_data_x, names=[new_item_name_x])
                 x_out.add_feature(transform_data_y, names=[new_item_name_y])
-            if x_out.contains_target(name):
+            if x_out.contains_item(name, item_class=ItemClass.TARGET):
                 x_out.add_target(transform_data_x, names=[new_item_name_x])
                 x_out.add_target(transform_data_y, names=[new_item_name_y])
 

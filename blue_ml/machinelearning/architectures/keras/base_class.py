@@ -82,7 +82,7 @@ class BlueKerasSequential(BlueMLModel):
         ## Remove any targets in timeseries, if any
         ts_pred = ts_pred.drop(ts_pred.targets.names)
         ## Populate targets
-        ts_pred.add_target(nd_pred, names=column_labels)
+        ts_pred.add_target(nd_pred, names=column_labels, time=ts_pred.time)
 
         return ts_pred
 
@@ -167,7 +167,7 @@ class BlueKerasFunctional(BlueMLModel):
         ## Remove any targets in timeseries, if any
         ts_pred = ts_pred.drop(ts_pred.targets.names)
         ## Populate targets
-        ts_pred.add_target(nd_pred, names=column_labels)
+        ts_pred.add_target(nd_pred, names=column_labels, time=ts_pred.time)
 
         return ts_pred
 

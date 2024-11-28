@@ -272,6 +272,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             if targets is not None:
                 self.add_target(targets, join=join)
 
+            # TODO: smelly method with the kwargs, need to make it more robust
             if "_feature_names" in kwargs:
                 self._feature_names = kwargs["_feature_names"]
             if "_target_names" in kwargs:
@@ -779,7 +780,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     ):
         """Non-public method to add features or targets to the dataset"""
 
-        # parse data type. Covnert to Xarray.dataset from multiple datatypes
+        # parse data type. Convert to Xarray.dataset from multiple datatypes
         data = self._type_to_ds(data, names=names, index=time)
 
         item_names = list(data.data_vars)

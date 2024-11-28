@@ -5,7 +5,7 @@ from typing import Optional
 import numpy as np
 
 from blue_ml.timeseries import Timeseries
-from blue_ml.io._io import _RestrictedUnpickler
+from blue_ml.io._io import ZipIO
 
 
 class BlueMLModel(ABC):
@@ -54,7 +54,7 @@ class BlueMLModel(ABC):
         """    
 
         with open(filename,'rb') as f:
-            obj = _RestrictedUnpickler(f).load()
+            obj = ZipIO.read_zip(filename)['blue_ml_model']
         if not isinstance(obj, (BlueMLModel)):
             raise ValueError(f"Object loaded from {filename} is not a valid Model.")
         
@@ -74,6 +74,5 @@ class BlueMLModel(ABC):
         Returns
         -------
         None
-        """        
-        with open(filename, "wb") as f:
-            pickle.dump(self, f)
+        """      
+        ZipIO.write_zip(filename,{'blue_ml_model':self})

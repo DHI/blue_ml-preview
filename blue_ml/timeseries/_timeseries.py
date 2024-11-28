@@ -29,8 +29,7 @@ else:
 from typing import Dict, List, Literal, Optional, Tuple, Union
 
 from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
-
-
+from blue_ml.io._timeseries import write_ds, read_ds
 class _ItemClass(Enum):
     TARGETS = "targets"
     FEATURES = "features"
@@ -291,8 +290,8 @@ class Timeseries(_BaseFunctions):
         Timeseries
             Timeseries object
         """        
-        ds = xr.open_dataset(filename, **kwargs)
-        return Timeseries._init_from_ds(ds, force_unspecified=force_unspecified)
+        ds, list_features, list_targets = read_ds(filename,force_unspecified=force_unspecified, **kwargs)
+        return Timeseries._init_from_ds(ds, features=list_features, targets=list_targets)
     
     def write(self, filename:str, **kwargs) -> None:
         """Write Timeseries contents to a netCDF file.
@@ -308,24 +307,7 @@ class Timeseries(_BaseFunctions):
             See `xarray.Dataset.to_netcdf`
         """       
 
-        # We need to add the _vartype attribute to the data variables
-        # in order for the .read() function to work properly 
-        # We save  target/feature tags as a _vartype attribute
-        features, targets = self._feature_names, self._target_names
-        ds = self._ds.copy()
-
-        for name in features:
-            ds[name].attrs.update({'_vartype':'feature'})
-        for name in targets:
-            ds[name].attrs.update({'_vartype':'target'})
-
-        ds.to_netcdf(filename)
-
-        if ".nc" not in filename:
-            filename = filename + ".nc"
-
-        # Write
-        ds.to_netcdf(filename)
+        write_ds(self._ds, filename, self._feature_names, self._target_names, **kwargs)
 
     # Pandas methods ==========================================
     # It would have been ideal to use xarray resmaple, but it's too slow in the current implementation
@@ -427,7 +409,7 @@ class Timeseries(_BaseFunctions):
         return ds
 
     @staticmethod
-    def _init_from_ds(ds, force_unspecified=None, drop_tags=True):
+    def _init_from_ds(ds:xr.Dataset, features:List[str], targets:List[str]):
         """Convert xarray.Dataset to Timeseries
 
         Will infer target/feature from tags as a _vartype attribute.
@@ -436,44 +418,20 @@ class Timeseries(_BaseFunctions):
         ----------
         ds : xr.Dataset
             Dataset to convert
-        force_unspecified : None | str
-            If 'feature' or 'target', will force all unspecified variables to be of that type
-        drop_tags : bool
-            If True, will remove the _vartype attribute from the data variables
+        features : List of strings
+            Names of data_vars to be considered as features
+        targets : List of strings
+            Names of data_vars to be considered as targets
 
         Returns
         -------
         Timeseries
             Timeseries object
         """ 
-        # Drop tag, optional
-        def drop_tag(name):
-            if drop_tags:
-                ds[name].attrs.pop('_vartype')
-
-        # Read feature/target tags
-        # Remove tags from data
-        features = []
-        targets = []
-        for name in ds.data_vars:
-            if ds[name].attrs.get('_vartype') == 'feature':
-                drop_tag(name)
-                features.append(name)
-            elif ds[name].attrs.get('_vartype') == 'target':
-                drop_tag(name)
-                targets.append(name)
-            else:
-                if force_unspecified is not None:
-                    if force_unspecified == 'feature':
-                        features.append(name)
-                    elif force_unspecified == 'target':
-                        targets.append(name)
-                else:
-                    raise ValueError(f"'_vartype' not found in {name}.attrs. Unknown target feature type for {name}. Try force_unspecified='feature' or 'target'")
 
         # Empty ds
         ts = Timeseries()
-        ts._ds = ts._ds_to_ds(ds)
+        ts._ds = ds
         ts._feature_names = features
         ts._target_names = targets
         return ts
@@ -485,7 +443,10 @@ class Timeseries(_BaseFunctions):
 
             # Set xarray attrs
             for k, v in attrs.items():
-                self._ds[k].attrs = v
+                if k=='Timeseries':
+                    self._ds.attrs = v
+                else:
+                    self._ds[k].attrs = v
 
     def set_attrs(self, attrs=None, **kw_attrs):
         """Set arbitrary metadata for variables

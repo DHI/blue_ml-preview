@@ -5,6 +5,10 @@ from blue_ml.machinelearning.architectures.regression import (
     BlueRidge,
     BlueGBoost,
 )
+from blue_ml.machinelearning.architectures.keras import (
+    BlueDense,
+    BlueLSTM,
+)
 from blue_ml.machinelearning.architectures._io import read
 
 __all__ = [
@@ -14,4 +18,6 @@ __all__ = [
     "BlueRidge",
     "BlueGBoost",
     "read",
+    "BlueDense",
+    "BlueLSTM",
 ]

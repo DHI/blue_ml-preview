@@ -13,6 +13,7 @@ import json
 import argparse
 import pandas as pd
 import numpy as np
+import blue_ml
 from blue_ml import Timeseries, BluePipeline, transforms, CONFIG, machinelearning
 
 CONFIG.strict_source_seperator = False

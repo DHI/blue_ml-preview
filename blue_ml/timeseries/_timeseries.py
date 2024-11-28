@@ -1089,6 +1089,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                         items.append(varname)
         return items
 
+    def get_blue_item(self, item_name: str) -> BlueItem:
+        attrs = self._ds[item_name].attrs
+        return BlueItem.from_name_and_attrs(name=item_name, attrs=attrs)
+
     def sel_from_attrs(self, **attr_equals):
         name_list = self.get_item_names_from_attrs(**attr_equals)
         return self[name_list]

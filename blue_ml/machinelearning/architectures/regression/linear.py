@@ -3,7 +3,6 @@ import optuna
 import numpy as np
 
 from sklearn.linear_model import LinearRegression, Ridge
-
 from sklearn.feature_selection import RFECV
 
 from blue_ml.timeseries import Timeseries
@@ -14,19 +13,23 @@ from blue_ml.machinelearning.architectures.regression.base_class import (
 
 class BlueLinearModel(BlueRegressionModel):
     def _initialize_model(self, lm_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
-        if use_rfecv:
-            self.model = RFECV(LinearRegression(**lm_params), **rfecv_params)
+        self._use_rfecv = use_rfecv
+        estimator = LinearRegression(**lm_params)
+        if self._use_rfecv:
+            self.model = RFECV(estimator, **rfecv_params)
         else:
-            self.model = LinearRegression(**lm_params)
+            self.model = estimator
 
 
 class BlueRidge(BlueRegressionModel):
 
-    def _initialize_model(self, *, use_rfecv: bool = False, rfecv_params: dict = {}):
-        if use_rfecv:
-            self.model = RFECV(Ridge(), **rfecv_params)
+    def _initialize_model(self, ridge_params={}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
+        self._use_rfecv = use_rfecv
+        estimator = Ridge(**ridge_params)
+        if self._use_rfecv:
+            self.model = RFECV(estimator, **rfecv_params)
         else:
-            self.model = Ridge()
+            self.model = estimator
 
     def finetune(self, series: Timeseries, n_iters: int = 100):
 

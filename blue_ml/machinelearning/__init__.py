@@ -1,4 +1,6 @@
 from .windowgenerator import WindowGenerator
 from .architectures import read
 
-__all__ = ["WindowGenerator", "read"]
+from blue_ml.machinelearning.interface import Interface
+
+__all__ = ["WindowGenerator", "read", "Interface"]

@@ -1,11 +1,7 @@
-import numpy as np
-
 from typing import Optional
 from abc import abstractmethod
 
-from blue_ml.timeseries import Timeseries
-
-from blue_ml.machinelearning.architectures import BlueMLModel
+from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 
 
 class BlueRegressionModel(BlueMLModel):
@@ -16,15 +12,3 @@ class BlueRegressionModel(BlueMLModel):
     @abstractmethod
     def _initialize_model(self, params: Optional[dict] = None):
         self.model = None
-
-    def fit(
-        self,
-        series: Timeseries,
-    ):
-        super().fit(series=series)
-
-    def predict(
-        self,
-        series: Timeseries,
-    ) -> np.array:
-        return super().predict(series=series)

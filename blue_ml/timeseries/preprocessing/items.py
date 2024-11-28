@@ -4,7 +4,7 @@ if sys.version_info < (3, 11):  # Self is not available in typing module before 
     from typing_extensions import Self
 else:
     from typing import Self
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 
 from blue_ml.config import CONFIG
 
@@ -43,10 +43,8 @@ class BlueItem:
         preffix: Optional[str] = None,
         appendix_sep: str = "_",
     ) -> str:
-        if CONFIG.strict_source_seperator:
-            variable, source = self.name.split(CONFIG.variable_source_separator)
-        else:
-            variable, source = self.name, ""
+
+        variable, source = self.get_variable_and_source()
 
         if preffix:
             variable = f"{preffix}{appendix_sep}{variable}"
@@ -54,6 +52,12 @@ class BlueItem:
             variable = f"{variable}{appendix_sep}{suffix}"
 
         return self._generate_name(variable, source)
+
+    def get_variable_and_source(self) -> Tuple[str, str]:
+        if CONFIG.strict_source_seperator:
+            return self.name.split(CONFIG.variable_source_separator)
+        else:
+            return self.name, ""
 
     def __str__(self):
         return self._generate_name(self.variable, self.source)

@@ -8,6 +8,7 @@ from darts import TimeSeries as DartsTimeSeries
 from darts.utils.model_selection import train_test_split
 
 from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.multioutput import MultiOutputRegressor
 from sklearn.feature_selection import RFECV
 
 from blue_ml.timeseries import Timeseries
@@ -113,12 +114,28 @@ def get_index_tuples_for_training(
 
 class BlueGBoost(BlueRegressionModel):
 
-    def _initialize_model(self, gb_params: dict = {}, *, use_rfecv: bool = False, rfecv_params: dict = {}):
+    def _initialize_model(
+        self, gb_params: dict = {}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
+    ):
+        self._use_rfecv = use_rfecv
+        estimator = GradientBoostingRegressor(**gb_params)
+        if multi_output:
+            estimator = MultiOutputRegressor(estimator)
 
-        if use_rfecv:
-            self.model = RFECV(GradientBoostingRegressor(**gb_params), **rfecv_params)
+        if self._use_rfecv:
+            rfecv_params["importance_getter"] = self._importance
+            self.model = RFECV(estimator, **rfecv_params)
         else:
-            self.model = GradientBoostingRegressor(**gb_params)
+            self.model = estimator
+
+    @staticmethod
+    def _importance(multi_estimator: MultiOutputRegressor) -> float:
+
+        feature_importances = []
+        for multi_estimator in multi_estimator.estimators_:
+            feature_importances.append(multi_estimator.feature_importances_)
+
+        return np.mean(feature_importances, axis=0)
 
     def finetune(
         self,

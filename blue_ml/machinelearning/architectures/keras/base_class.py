@@ -1,7 +1,7 @@
 import numpy as np
 import tensorflow as tf
 
-from blue_ml.machinelearning.architectures import BlueMLModel
+from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
 from blue_ml.timeseries import Timeseries
 

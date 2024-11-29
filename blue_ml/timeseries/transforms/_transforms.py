@@ -1,5 +1,4 @@
-from typing import Callable, Dict, List, Literal, Tuple, Union
-
+import warnings
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -8,10 +7,12 @@ from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
+from typing import Callable, Dict, List, Literal, Tuple, Union
+
 from blue_ml.analysis.utils import crosscorrelation
 from blue_ml.timeseries.preprocessing import BlueItem
 
-from .._timeseries import Timeseries
+from .._timeseries import Timeseries, ItemClass
 from ._base_class import (
     GenericFeatureTransformer,
     LimitedFeatureTransformer,
@@ -51,6 +52,7 @@ class AppliedFunction(GenericFeatureTransformer):
 
 
 class IncludeTemporalDifference(GenericFeatureTransformer):
+    # TODO: Add docstring
     def __init__(self, order: int = 1, **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.order = order
@@ -73,7 +75,7 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
 
 
 class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
-
+    # TODO: Add docstring
     def __init__(
         self,
         cc_threshold: float = 0.5,
@@ -128,6 +130,7 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
 
 
 class IncludeLaggedFeatures(LimitedFeatureTransformer):
+    # TODO: Add docstring
 
     def __init__(
         self,
@@ -160,9 +163,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                 attrs.update({"lag": lag})
                 # Add item to dataset
                 dct_add_item = dict(data=ds_lagged, names=[name_lagged], join="outer", attrs={name_lagged: attrs})
-                if x.is_feature(item):
+                if x.contains_item(item, item_class=ItemClass.FEATURE):
                     x_out.add_feature(**dct_add_item)
-                elif x.is_target(item):
+                elif x.contains_item(item, item_class=ItemClass.TARGET):
                     x_out.add_target(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
@@ -174,6 +177,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
 
 
 class ReplaceZerosWithValue(GenericFeatureTransformer):
+    # TODO: Add docstring
 
     def __init__(self, value: float = 1e-8, **kwargs):
         self._load_items_and_attr_equals(kwargs)
@@ -325,10 +329,10 @@ class DecomposeDirections(LimitedFeatureTransformer):
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
-            if x_out.is_feature(name):
+            if x_out.contains_item(name, item_class=ItemClass.FEATURE):
                 x_out.add_feature(transform_data_x, names=[new_item_name_x])
                 x_out.add_feature(transform_data_y, names=[new_item_name_y])
-            if x_out.is_target(name):
+            if x_out.contains_item(name, item_class=ItemClass.TARGET):
                 x_out.add_target(transform_data_x, names=[new_item_name_x])
                 x_out.add_target(transform_data_y, names=[new_item_name_y])
 
@@ -354,6 +358,8 @@ class Scale(GenericFeatureTransformer):
     def __init__(self, method: Literal["minmax"] = "minmax", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.method = method
+
+        warnings.warn("the 'Scale' transform is deprecated. Use the 'MinMaxScaler'.", DeprecationWarning, stacklevel=2)
 
     def transform(self, x: Timeseries, **params):
 
@@ -447,6 +453,7 @@ class Resample(_SampleTransformer):
 
 
 class FillMissing(GenericFeatureTransformer):
+    # TODO: Add docstring
     def __init__(self, fill: str | float = "auto", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.fill = fill
@@ -511,6 +518,7 @@ class TimeAsFeature(GenericFeatureTransformer):
 
 
 class DropNaN(GenericFeatureTransformer):
+    # TODO: Add docstring
 
     def transform(self, x: Timeseries, **params):
         x_out = x.dropna()
@@ -519,6 +527,7 @@ class DropNaN(GenericFeatureTransformer):
 
 
 class DropVars(LimitedFeatureTransformer):
+    # TODO: Add docstring
     def __init__(self, **kwargs):
         self._load_items_and_attr_equals(kwargs)
 
@@ -532,4 +541,3 @@ class DropVars(LimitedFeatureTransformer):
             x_out = x_out.drop(item)
 
         return x_out
-

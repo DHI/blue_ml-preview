@@ -202,6 +202,7 @@ class LimitedFeatureTransformer(_FeatureTransformer):
             if isinstance(self.items, str):
                 items = [self.items]
             else:
+                items = self.items
                 assert isinstance(self.items, list), "items must be a string or a list of strings"
 
         return list(items)

@@ -82,7 +82,7 @@ class BlueKerasSequential(BlueMLModel):
         ## Remove any targets in timeseries, if any
         ts_pred = ts_pred.drop(ts_pred.targets.names)
         ## Populate targets
-        ts_pred.add_target(nd_pred, names=column_labels)
+        ts_pred.add_target(nd_pred, names=column_labels, time=ts_pred.time)
 
         return ts_pred
 
@@ -95,9 +95,11 @@ class BlueKerasFunctional(BlueMLModel):
         self.model = func_model
         self.n_outputs = len(self.model.outputs)
         self.output_names = self.model.output_names
-        loss = {n: tf.losses.MeanSquaredError() for n in self.output_names}
+        # loss = {n: tf.losses.MeanSquaredError() for n in self.output_names}
+        loss = [tf.losses.MeanSquaredError()] * self.n_outputs
         optimizer = tf.optimizers.Adam()
-        metrics = {n: tf.metrics.MeanAbsoluteError() for n in self.output_names}
+        # metrics = {n: tf.metrics.MeanAbsoluteError() for n in self.output_names}
+        metrics = [tf.metrics.MeanAbsoluteError()] * self.n_outputs
 
         self.model.compile(loss=loss, optimizer=optimizer, metrics=metrics)
 
@@ -121,8 +123,10 @@ class BlueKerasFunctional(BlueMLModel):
         #         monitor=monitor, patience=early_stopping_patience, mode="min"
         #     )
         #     callbacks = [early_stopping]
-
-        x_train = [series.features.values] * self.n_targets
+        if self.tree[0] == "1":
+            x_train = [series.features.values]
+        else:
+            x_train = [series.features.values] * self.n_targets
 
         y_train = {self.output_names[i]: series.targets.values[:, i] for i in range(self.n_outputs)}
 
@@ -144,7 +148,10 @@ class BlueKerasFunctional(BlueMLModel):
 
         # Predict
         ## Get data
-        x_pred = [series.features.values] * self.n_targets
+        if self.tree[0] == "1":
+            x_pred = [series.features.values]
+        else:
+            x_pred = [series.features.values] * self.n_targets
         ## Predict
         nd_pred = np.array(self.model.predict(x_pred))  # shape(n_targets, sequence length, batch size?=1)
         # reshape
@@ -160,7 +167,7 @@ class BlueKerasFunctional(BlueMLModel):
         ## Remove any targets in timeseries, if any
         ts_pred = ts_pred.drop(ts_pred.targets.names)
         ## Populate targets
-        ts_pred.add_target(nd_pred, names=column_labels)
+        ts_pred.add_target(nd_pred, names=column_labels, time=ts_pred.time)
 
         return ts_pred
 

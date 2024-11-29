@@ -1,6 +1,5 @@
 import pickle
 
-from numpy import ndarray
 from sklearn.pipeline import Pipeline
 from sklearn.utils._set_output import ADAPTERS_MANAGER, _wrap_method_output, get_columns
 
@@ -9,12 +8,13 @@ from blue_ml.io._io import ZipIO
 from .._timeseries import Timeseries, _TimeseriesData
 
 
-def read(filename:str):
+def read(filename: str):
     """Read a pipeline from a file"""
-    obj = ZipIO.read_zip(filename)['blue_ml_pipeline']
+    obj = ZipIO.read_zip(filename)["blue_ml_pipeline"]
     if not isinstance(obj, (Pipeline, BluePipeline)):
         raise ValueError(f"Object loaded from {filename} is not a valid Pipeline.")
     return obj
+
 
 class BlueAdapter:
     """Adapter for BlueML containers. Unstable, but works for proof of concept."""
@@ -58,21 +58,18 @@ class BlueAdapter:
                 index = X_output.time
                 columns_ = X_output.names
                 attrs_ = X_output._attrs
-                feature_names = X_output._feature_names
                 target_names = X_output._target_names
 
             elif isinstance(X_original, Timeseries):
                 index = X_original.time
                 columns_ = X_original.names
                 attrs_ = X_original._attrs
-                feature_names = X_original._feature_names
                 target_names = X_original._target_names
 
             else:
                 index = None
                 columns_ = None
                 attrs_ = None
-                feature_names = None
                 target_names = None
 
             if isinstance(X_output, Timeseries):
@@ -85,12 +82,11 @@ class BlueAdapter:
             # We don't pass columns here because it would intend columns selection
             # instead of renaming.
 
-            X_output = Timeseries._init_from_values(
+            X_output = Timeseries.from_index_and_values(
                 X_output,
                 index=index,
-                columns=columns_,
+                column_names=columns_,
                 attrs=attrs_,
-                feature_names=feature_names,
                 target_names=target_names,
             )
 
@@ -189,14 +185,20 @@ class BluePipeline(Pipeline):
             # Only wrap methods defined by cls itself
             if "inverse_transform" not in step.__class__.__dict__:
                 continue
-            wrapped_method = _wrap_method_output(getattr(step.__class__, "inverse_transform"), "transform")
+            wrapped_method = _wrap_method_output(
+                getattr(step.__class__, "inverse_transform"), "transform"
+            )
             setattr(step.__class__, "inverse_transform", wrapped_method)
 
     @staticmethod
-    def read(filename:str) -> "BluePipeline":
+    def read(filename: str) -> "BluePipeline":
         """Read a pipeline from a file"""
-        return read(filename)
-    
-    def write(self, filename:str) -> None:
+        with open(filename, "rb") as f:
+            obj = _RestrictedUnpickler(f).load()
+        if not isinstance(obj, (Pipeline, BluePipeline)):
+            raise ValueError(f"Object loaded from {filename} is not a valid Pipeline.")
+        return obj
+
+    def write(self, filename: str) -> None:
         """Write a pipeline to a file"""
-        ZipIO.write_zip(filename, {'blue_ml_pipeline': self})
+        ZipIO.write_zip(filename, {"blue_ml_pipeline": self})

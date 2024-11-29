@@ -1,6 +1,4 @@
 import warnings
-from typing import Callable, Dict, List, Literal, Tuple, Union
-
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -9,10 +7,12 @@ from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
+from typing import Callable, Dict, List, Literal, Tuple, Union
+
 from blue_ml.analysis.utils import crosscorrelation
 from blue_ml.timeseries.preprocessing import BlueItem
 
-from .._timeseries import Timeseries
+from .._timeseries import Timeseries, ItemClass
 from ._base_class import (
     GenericFeatureTransformer,
     LimitedFeatureTransformer,
@@ -144,7 +144,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
         self,
         lags: Union[int, List[int]] = -6,
         grouped_order: bool = False,
-        replace:bool = False,
+        replace: bool = False,
         **kwargs,
     ):
         self._load_items_and_attr_equals(kwargs)
@@ -179,9 +179,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                     join="outer",
                     attrs={name_lagged: attrs},
                 )
-                if x.is_feature(item):
+                if x.contains_item(item, item_class=ItemClass.FEATURE):
                     x_out.add_feature(**dct_add_item)
-                elif x.is_target(item):
+                elif x.contains_item(item, item_class=ItemClass.TARGET):
                     x_out.add_target(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
@@ -355,10 +355,10 @@ class DecomposeDirections(LimitedFeatureTransformer):
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
-            if x_out.is_feature(name):
+            if x_out.contains_item(name, item_class=ItemClass.FEATURE):
                 x_out.add_feature(transform_data_x, names=[new_item_name_x])
                 x_out.add_feature(transform_data_y, names=[new_item_name_y])
-            if x_out.is_target(name):
+            if x_out.contains_item(name, item_class=ItemClass.TARGET):
                 x_out.add_target(transform_data_x, names=[new_item_name_x])
                 x_out.add_target(transform_data_y, names=[new_item_name_y])
 
@@ -567,7 +567,6 @@ class DropNaN(GenericFeatureTransformer):
 
 class DropVars(LimitedFeatureTransformer):
     # TODO: Add docstring
-
     def __init__(self, **kwargs):
         self._load_items_and_attr_equals(kwargs)
 
@@ -600,7 +599,7 @@ class _SkScalerWrapper(GenericFeatureTransformer):
         self.method = method
         self.method_args = method_args
 
-    def fit(self, x: Timeseries,y=None, **params):
+    def fit(self, x: Timeseries, y=None, **params):
         items = self._get_items_to_transform(x)
         item_method = {}
         for item in items:
@@ -832,6 +831,7 @@ class RobustScaler(_SkScalerWrapper):
     scaling to unit variance. However, outliers can often influence the sample
     mean / variance in a negative way. In such cases, using the median and the
     interquartile range often give better results."""
+
     def __init__(
         self,
         *,

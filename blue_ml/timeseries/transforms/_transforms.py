@@ -90,14 +90,13 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
         self,
         cc_threshold: float = 0.5,
         max_n_lags: int = 48,
-        drop_original: bool = True,
         include_only_max_corr: bool = True,
         **kwargs,
     ):
         self._load_items_and_attr_equals(kwargs)
         self.cc_threshold = cc_threshold
         self.max_n_lags = max_n_lags
-        self.drop_original = drop_original
+        self.include_only_max_corr = include_only_max_corr
 
     def shift_feature(self, y: np.ndarray, feature: pd.Series, feature_attrs: dict) -> pd.DataFrame:
         ccf_as_series = crosscorrelation(x=feature.values, y=y, nlags=self.max_n_lags)
@@ -108,10 +107,18 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
         corr_is_temporally_reasonable = max_lag > 0
         if corr_is_significant and corr_is_temporally_reasonable:
             item = BlueItem.from_name_and_attrs(feature.name, feature_attrs)
-            newcol = item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
-            shifted_feature = feature.shift(max_lag)
-            shifted_feature.name = newcol
-            return shifted_feature.to_frame()
+            if self.include_only_max_corr:
+                lags_to_include = [max_lag]
+            else:
+                lags_to_include = range(max_lag + 1)
+            shifted_features = {}
+            for lag in lags_to_include:
+                if lag > 0:
+                    newcol = item.update_name(suffix=f"L{lag}", appendix_sep=".")
+                else:
+                    newcol = item.name
+                shifted_features[newcol] = feature.shift(lag)
+            return pd.DataFrame(shifted_features)
         else:
             return feature.to_frame()
 
@@ -134,14 +141,13 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
             attributes = {var: x._ds[var].attrs for var in x.names}
             for name in x.features.names:
                 feature = features_as_df[name].copy()
+                feature_attrs = attributes[name]
+                features_as_df.drop(columns=[name], inplace=True)
+                del attributes[name]
                 new_features = self.shift_feature(y, feature, x[name].attrs)
                 for new_name, new_feature in new_features.items():
-                    if new_name != name:
-                        features_as_df[new_name] = new_feature
-                        attributes[new_name] = attributes[name]
-                        if self.drop_original:
-                            features_as_df.drop(columns=[name], inplace=True)
-                            del attributes[name]
+                    features_as_df[new_name] = new_feature
+                    attributes[new_name] = feature_attrs
 
             features_as_df = features_as_df.dropna()
             targets_as_df = targets_as_df.loc[features_as_df.index].copy()

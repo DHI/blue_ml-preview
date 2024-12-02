@@ -173,30 +173,31 @@ class BlueEncoder(json.JSONEncoder):
         if isinstance(obj, range):
             return list(obj)
         # Handling for numpy types
-        if isinstance(obj, np.integer):
+        elif isinstance(obj, np.integer):
             return int(obj)
-        if isinstance(obj, np.floating):
+        elif isinstance(obj, np.floating):
             return float(obj)
-        if isinstance(obj, np.ndarray):
+        elif isinstance(obj, np.ndarray):
             return obj.tolist()
 
         # Handling for custom classes
-        if BaseEstimator in obj.__class__.__mro__:
+        elif BaseEstimator in obj.__class__.__mro__:
             return SerializeObject.encode(obj)
 
-        if (
+        elif (
             "blue_ml.machinelearning.architectures.keras.keras"
             in obj.__class__.__module__
         ):
             return SerializeObject.encode(obj)
 
-        if Functional in obj.__class__.__mro__:
+        elif Functional in obj.__class__.__mro__:
             return SerializeKerasModel.encode(obj, self.model_stream)
 
-        if isinstance(obj, type):
+        elif isinstance(obj, type):
             return SerializeType.encode(obj)
 
-        return super(BlueEncoder, self).default(obj)
+        else:
+            return super(BlueEncoder, self).default(obj)
 
     def encode(self, obj):
         return super().encode(self.wrap_obj(obj)), self.model_stream
@@ -276,8 +277,6 @@ class ZipIO:
             for key, value in objects.items():
                 json_obj, model_dct = json.dumps(value, indent=4, cls=BlueEncoder)
 
-                # Serialize object to json
-
                 with zipf.open(f"{key}.json", "w") as fwrite:
                     # Save to zip file
                     fwrite.write(json_obj.encode("utf-8"))
@@ -293,6 +292,8 @@ class ZipIO:
                     with zipf.open(filepath, "w") as fwrite:
                         # Save to zip file
                         fwrite.write(byte_io.getvalue())
+                else:
+                    raise ValueError("Model not found in model stream")
 
     @staticmethod
     def read_zip(filepath: str) -> Dict:
@@ -309,11 +310,11 @@ class ZipIO:
                 filename_json = f"{name}.json"
                 if filename_json not in filelist:
                     raise ValueError(f"Object {name} not found in zip file")
+                else:
+                    data = BlueDecoder(zipf=zipf).decode(
+                        zipf.read(filename_json).decode("utf-8")
+                    )
 
-                data = BlueDecoder(zipf=zipf).decode(
-                    zipf.read(filename_json).decode("utf-8")
-                )
-
-                objects[name] = data["__object__"]
+                    objects[name] = data["__object__"]
 
             return objects

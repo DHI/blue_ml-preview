@@ -7,7 +7,7 @@ from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
-from typing import Callable, Dict, List, Literal, Tuple, Union
+from typing import Callable, Dict, List, Literal, Tuple, Union, Type
 
 from blue_ml.analysis.utils import crosscorrelation
 from blue_ml.timeseries.preprocessing import BlueItem
@@ -591,7 +591,14 @@ class _SkScalerWrapper(GenericFeatureTransformer):
 
     def __init__(
         self,
-        method: Literal["sklearn.processing"],
+        method: Type[
+            sk_scalers.StandardScaler,
+            sk_scalers.MaxAbsScaler,
+            sk_scalers.MinMaxScaler,
+            sk_scalers.PowerTransformer,
+            sk_scalers.QuantileTransformer,
+            sk_scalers.RobustScaler,
+        ],
         method_args=None,
         **kwargs,
     ):

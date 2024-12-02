@@ -169,6 +169,64 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
             raise ValueError("Transformer only works with single targets")
 
 
+class IncludeLaggedFeatures(LimitedFeatureTransformer):
+    """Transformer that lags passed features
+
+    Parameters
+    ----------
+    lags : Union[int, List[int]], optional
+        Range of lags to look for correlations, by default -6
+    grouped_order : bool, optional
+        _description_, by default False
+    """
+
+    def __init__(
+        self,
+        lags: Union[int, List[int]] = -6,
+        grouped_order: bool = False,
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+
+        # Parse kw
+        if isinstance(lags, int):
+            lags = [lags]
+        self.lags = lags
+        self.grouped_order = grouped_order
+
+    def look_for_correlations():
+        pass
+
+    def transform(self, x: Timeseries, **params):
+
+        x_out = x.copy()
+
+        items = self._get_items_to_transform(x)
+        item_names_ordered = x.names
+        item_names_ordered_2d = [[i] for i in item_names_ordered]
+        for item in items:
+            idx = item_names_ordered.index(item)
+            for lag in self.lags:
+                ds_lagged = x[item].to_series().shift(-lag)
+                name_lagged = BlueItem.from_name_and_attrs(item, x[item].attrs).update_name(suffix=f"T{lag}")
+                # Load and udpate attrs per item
+                attrs = x[item].attrs
+                attrs.update({"lag": lag})
+                # Add item to dataset
+                dct_add_item = dict(data=ds_lagged, names=[name_lagged], join="outer", attrs={name_lagged: attrs})
+                if x.contains_item(item, item_class=ItemClass.FEATURE):
+                    x_out.add_feature(**dct_add_item)
+                elif x.contains_item(item, item_class=ItemClass.TARGET):
+                    x_out.add_target(**dct_add_item)
+                else:
+                    raise ValueError("Item is neither feature nor target")
+                item_names_ordered_2d[idx].append(name_lagged)
+
+        if self.grouped_order:
+            x_out = x_out[np.hstack(item_names_ordered_2d)]
+        return x_out
+
+
 class ReplaceZerosWithValue(GenericFeatureTransformer):
     """Replace exact zeros with a value. By default, zeros will
     be replaced by a small positive number

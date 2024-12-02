@@ -81,7 +81,7 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
         return x_out
 
 
-class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
+class CrossCorrelatedFeatures(GenericFeatureTransformer):
     """Transformer that finds relevant cross correlations and include
     lagged variables accordingly
 

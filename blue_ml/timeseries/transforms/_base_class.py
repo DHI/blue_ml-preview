@@ -9,18 +9,15 @@ from sklearn.base import (
     TransformerMixin,
 )
 
-from blue_ml.io._io import _RestrictedUnpickler
+from blue_ml.io._io import  ZipIO
 
 from .._timeseries import Timeseries, _TimeseriesData
 
 
 def read(filename:str):
     """Read a transformer from a file"""
-    with open(filename,'rb') as f:
-        obj = _RestrictedUnpickler(f).load()
-    if not isinstance(obj, (BaseEstimator, _FeatureTransformer, _SampleTransformer)):
-        raise ValueError(f"Object loaded from {filename} is not a valid transformer.")
-    return obj
+    obj = ZipIO.read_zip(filename)
+    return obj['blue_ml_transformer']
 
 # Since all our methods inherit from BaseEstimator, we can add a write method to it
 # This also makes it simpler to export stock SkLearn transforms
@@ -34,8 +31,8 @@ def write(cls, filename:str):
     filename : str
         Output filepath
     """
-    with open(filename, "wb") as f:
-        pickle.dump(cls, f)
+    ZipIO.write_zip(filename, {'blue_ml_transformer': cls})
+
 
 setattr(BaseEstimator, "write", write)
 

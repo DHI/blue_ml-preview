@@ -7,7 +7,7 @@ from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
-from typing import Callable, Dict, List, Literal, Tuple, Union
+from typing import Callable, Dict, List, Literal, Tuple, Union, Type
 
 from blue_ml.analysis.utils import crosscorrelation
 from blue_ml.timeseries.preprocessing import BlueItem
@@ -18,6 +18,7 @@ from ._base_class import (
     LimitedFeatureTransformer,
     _SampleTransformer,
 )
+import sklearn.preprocessing as sk_scalers
 
 
 class AppliedFunction(GenericFeatureTransformer):
@@ -141,6 +142,8 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         return data_as_ds
 
     def transform(self, x: Timeseries, **params):
+        datavars = x.names
+        attributes = {var: x._ds[var].attrs for var in datavars}
 
         features_as_df = x.features.to_dataframe().copy()
         targets_as_df = x.targets.to_dataframe().copy()
@@ -148,18 +151,25 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         assert x.n_time > self.max_n_lags, "Timeseries is too short for the max_n_lags"
 
         # TODO: Improve, this only works if there is only one target
-        if len(targets_as_df.columns) == 1:
-            y = targets_as_df.iloc[:, 0].values
-            attributes = {var: x._ds[var].attrs for var in x.names}
-            for name in x.features.names:
-                feature = features_as_df[name].copy()
-                feature_attrs = attributes[name]
-                features_as_df.drop(columns=[name], inplace=True)
-                del attributes[name]
-                new_features = self.shift_feature(y, feature, x[name].attrs)
-                for new_name, new_feature in new_features.items():
-                    features_as_df[new_name] = new_feature
-                    attributes[new_name] = feature_attrs
+        y = targets_as_df.iloc[:, 0].values
+
+        ccf_results = []
+        for col in x.features.names:
+            ccf_as_series = crosscorrelation(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
+            if ccf_as_series.abs().max() > self.cc_threshold:
+                max_lag = -ccf_as_series.abs().idxmax()
+
+                ccf_as_series.name = col
+                ccf_results.append(ccf_as_series)
+
+                mood_item = BlueItem.from_name_and_attrs(col, x[col].attrs)
+                if np.abs(max_lag) > 0:
+                    newcol = mood_item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
+                    features_as_df[newcol] = features_as_df[col].shift(max_lag)
+                    features_as_df.drop(columns=[col], inplace=True)
+
+                    attributes[newcol] = attributes[col]
+                    del attributes[col]
 
             features_as_df = features_as_df.dropna()
             targets_as_df = targets_as_df.loc[features_as_df.index].copy()
@@ -186,6 +196,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
         self,
         lags: Union[int, List[int]] = -6,
         grouped_order: bool = False,
+        replace: bool = False,
         **kwargs,
     ):
         self._load_items_and_attr_equals(kwargs)
@@ -195,19 +206,19 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
             lags = [lags]
         self.lags = lags
         self.grouped_order = grouped_order
+        self.replace = replace
 
     def look_for_correlations():
         pass
 
     def transform(self, x: Timeseries, **params):
-
         x_out = x.copy()
 
         items = self._get_items_to_transform(x)
-        item_names_ordered = x.names
-        item_names_ordered_2d = [[i] for i in item_names_ordered]
+        items_ordered = x.names
+        items_ordered_2d = [[i] if not self.replace else [] for i in items_ordered]
         for item in items:
-            idx = item_names_ordered.index(item)
+            idx = items_ordered.index(item)
             for lag in self.lags:
                 ds_lagged = x[item].to_series().shift(-lag)
                 name_lagged = BlueItem.from_name_and_attrs(item, x[item].attrs).update_name(suffix=f"T{lag}")
@@ -215,17 +226,29 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                 attrs = x[item].attrs
                 attrs.update({"lag": lag})
                 # Add item to dataset
-                dct_add_item = dict(data=ds_lagged, names=[name_lagged], join="outer", attrs={name_lagged: attrs})
+                dct_add_item = dict(
+                    data=ds_lagged,
+                    names=[name_lagged],
+                    join="outer",
+                    attrs={name_lagged: attrs},
+                )
                 if x.contains_item(item, item_class=ItemClass.FEATURE):
                     x_out.add_feature(**dct_add_item)
                 elif x.contains_item(item, item_class=ItemClass.TARGET):
                     x_out.add_target(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
-                item_names_ordered_2d[idx].append(name_lagged)
+
+                items_ordered_2d[idx].append(name_lagged)
+
+            if self.replace:
+                x_out = x_out.drop(item)
+
+            if self.replace:
+                x_out = x_out.drop(item)
 
         if self.grouped_order:
-            x_out = x_out[np.hstack(item_names_ordered_2d)]
+            x_out = x_out[np.hstack(items_ordered_2d)]
         return x_out
 
 
@@ -288,7 +311,6 @@ class FFTHarmonics(LimitedFeatureTransformer):
         peak_distance: int = 200,
         **kwargs,
     ):
-
         self._load_items_and_attr_equals(kwargs)
         self._peak_distance = peak_distance
         self._peak_prominence = peak_prominence
@@ -440,10 +462,13 @@ class Scale(GenericFeatureTransformer):
         self._load_items_and_attr_equals(kwargs)
         self.method = method
 
-        warnings.warn("the 'Scale' transform is deprecated. Use the 'MinMaxScaler'.", DeprecationWarning, stacklevel=2)
+        warnings.warn(
+            "the 'Scale' transform is deprecated. Use the 'MinMaxScaler'.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
     def transform(self, x: Timeseries, **params):
-
         def scale_value(x: float, x_min: float, x_max: float) -> float:
             return (x - x_min) / (x_max - x_min)
 
@@ -587,12 +612,22 @@ class TimeAsFeature(GenericFeatureTransformer):
         ts_out.add_feature(
             ds_time_cos,
             names=[self.item_name_cos],
-            attrs={self.item_name_cos: {"period": self.period, "time_epoch": self.time_epoch}},
+            attrs={
+                self.item_name_cos: {
+                    "period": self.period,
+                    "time_epoch": self.time_epoch,
+                }
+            },
         )
         ts_out.add_feature(
             ds_time_sin,
             names=[self.item_name_sin],
-            attrs={self.item_name_sin: {"period": self.period, "time_epoch": self.time_epoch}},
+            attrs={
+                self.item_name_sin: {
+                    "period": self.period,
+                    "time_epoch": self.time_epoch,
+                }
+            },
         )
 
         return ts_out
@@ -618,7 +653,276 @@ class DropVars(LimitedFeatureTransformer):
         items = self._get_items_to_transform(x)
 
         for item in items:
-
             x_out = x_out.drop(item)
 
         return x_out
+
+
+class _SkScalerWrapper(GenericFeatureTransformer):
+    """
+    While we are technically able to use SkLearn scalers directly,
+    by using this wrapper we are able to fit on a Timeseries of (features, targets)
+    and transform on the features only or targets only.
+
+    """
+
+    def __init__(
+        self,
+        method: Type[
+            sk_scalers.StandardScaler,
+            sk_scalers.MaxAbsScaler,
+            sk_scalers.MinMaxScaler,
+            sk_scalers.PowerTransformer,
+            sk_scalers.QuantileTransformer,
+            sk_scalers.RobustScaler,
+        ],
+        method_args=None,
+        **kwargs,
+    ):
+        self._load_items_and_attr_equals(kwargs)
+        self.method = method
+        self.method_args = method_args
+
+    def fit(self, x: Timeseries, y=None, **params):
+        items = self._get_items_to_transform(x)
+        item_method = {}
+        for item in items:
+            item_method[item] = self.method(**self.method_args)
+            item_method[item].set_output(transform="default")
+            item_method[item].fit(x[item].values.reshape(-1, 1))
+        self.item_method = item_method
+
+    def transform(self, x: Timeseries, **params):
+        # [Timeseries | Timeseries.features | Timeseries.targets] to Timeseries
+        x_out = Timeseries(x)
+        # Fit scaler per item
+        for item in self.item_method:
+            if item in x_out.names:
+                x_out[item].values = self.item_method[item].transform(x[item].values.reshape(-1, 1)).reshape(-1)
+
+        return x_out
+
+    def fit_transform(self, series, y=None, **params):
+        self.fit(series)
+        return self.transform(series)
+
+    def inverse_transform(self, x):
+        x_out = Timeseries(x)
+        for item in self.item_method:
+            if item in x_out.names:
+                x_out[item] = self.item_method[item].inverse_transform(x[item].values.reshape(-1, 1)).reshape(-1)
+
+        return x_out
+
+
+class StandardScaler(_SkScalerWrapper):
+    """Standardize features by removing the mean and scaling to unit variance.
+
+    The standard score of a sample `x` is calculated as:
+
+        z = (x - u) / s
+
+    where `u` is the mean of the training samples or zero if `with_mean=False`,
+    and `s` is the standard deviation of the training samples or one if
+    `with_std=False`.
+
+    Centering and scaling happen independently on each feature by computing
+    the relevant statistics on the samples in the training set. Mean and
+    standard deviation are then stored to be used on later data using
+    :meth:`transform`.
+
+    Standardization of a dataset is a common requirement for many
+    machine learning estimators: they might behave badly if the
+    individual features do not more or less look like standard normally
+    distributed data (e.g. Gaussian with 0 mean and unit variance).
+
+    For instance many elements used in the objective function of
+    a learning algorithm (such as the RBF kernel of Support Vector
+    Machines or the L1 and L2 regularizers of linear models) assume that
+    all features are centered around 0 and have variance in the same
+    order. If a feature has a variance that is orders of magnitude larger
+    than others, it might dominate the objective function and make the
+    estimator unable to learn from other features correctly as expected.
+
+    `StandardScaler` is sensitive to outliers, and the features may scale
+    differently from each other in the presence of outliers.
+
+    """
+
+    def __init__(self, *, copy: bool = True, with_mean: bool = True, with_std: bool = True) -> None:
+        super().__init__(
+            method=sk_scalers.StandardScaler,
+            method_args={"copy": copy, "with_mean": with_mean, "with_std": with_std},
+        )
+        self.copy = copy
+        self.with_mean = with_mean
+        self.with_std = with_std
+
+
+class MaxAbsScaler(_SkScalerWrapper):
+    """Scale each feature by its maximum absolute value.
+
+    This estimator scales and translates each feature individually such
+    that the maximal absolute value of each feature in the
+    training set will be 1.0. It does not shift/center the data, and
+    thus does not destroy any sparsity.
+
+    This scaler can also be applied to sparse CSR or CSC matrices.
+
+    `MaxAbsScaler` doesn't reduce the effect of outliers; it only linearly
+    scales them down.
+
+    """
+
+    def __init__(self, *, copy=True) -> None:
+        super().__init__(method=sk_scalers.MaxAbsScaler, method_args={"copy": copy})
+
+
+class MinMaxScaler(_SkScalerWrapper):
+    """Transform features by scaling each feature to a given range.
+
+    This estimator scales and translates each feature individually such
+    that it is in the given range on the training set, e.g. between
+    zero and one.
+
+    The transformation is given by::
+
+        X_std = (X - X.min(axis=0)) / (X.max(axis=0) - X.min(axis=0))
+        X_scaled = X_std * (max - min) + min
+
+    where min, max = feature_range.
+
+    This transformation is often used as an alternative to zero mean,
+    unit variance scaling.
+
+    `MinMaxScaler` doesn't reduce the effect of outliers, but it linearly
+    scales them down into a fixed range, where the largest occurring data point
+    corresponds to the maximum value and the smallest one corresponds to the
+    minimum value.
+    """
+
+    def __init__(
+        self,
+        feature_range=(0, 1),
+        *,
+        copy=True,
+        clip=False,
+    ) -> None:
+        super().__init__(
+            method=sk_scalers.MinMaxScaler,
+            method_args={"feature_range": feature_range, "copy": copy, "clip": clip},
+        )
+
+
+class PowerTransformer(_SkScalerWrapper):
+    """Apply a power transform featurewise to make data more Gaussian-like.
+
+    Power transforms are a family of parametric, monotonic transformations
+    that are applied to make data more Gaussian-like. This is useful for
+    modeling issues related to heteroscedasticity (non-constant variance),
+    or other situations where normality is desired.
+
+    Currently, PowerTransformer supports the Box-Cox transform and the
+    Yeo-Johnson transform. The optimal parameter for stabilizing variance and
+    minimizing skewness is estimated through maximum likelihood.
+
+    Box-Cox requires input data to be strictly positive, while Yeo-Johnson
+    supports both positive or negative data.
+
+    By default, zero-mean, unit-variance normalization is applied to the
+    transformed data.
+    """
+
+    def __init__(
+        self,
+        method="yeo-johnson",
+        *,
+        standardize=True,
+        copy=True,
+    ) -> None:
+        super().__init__(
+            method=sk_scalers.PowerTransformer,
+            method_args={"method": method, "copy": copy, "standardize": standardize},
+        )
+
+
+class QuantileTransformer(_SkScalerWrapper):
+    """Transform features using quantiles information.
+
+    This method transforms the features to follow a uniform or a normal
+    distribution. Therefore, for a given feature, this transformation tends
+    to spread out the most frequent values. It also reduces the impact of
+    (marginal) outliers: this is therefore a robust preprocessing scheme.
+
+    The transformation is applied on each feature independently. First an
+    estimate of the cumulative distribution function of a feature is
+    used to map the original values to a uniform distribution. The obtained
+    values are then mapped to the desired output distribution using the
+    associated quantile function. Features values of new/unseen data that fall
+    below or above the fitted range will be mapped to the bounds of the output
+    distribution. Note that this transform is non-linear. It may distort linear
+    correlations between variables measured at the same scale but renders
+    variables measured at different scales more directly comparable.
+    """
+
+    def __init__(
+        self,
+        *,
+        n_quantiles=1000,
+        output_distribution="uniform",
+        ignore_implicit_zeros=False,
+        subsample=10000,
+        random_state=None,
+        copy=True,
+    ) -> None:
+        super().__init__(
+            method=sk_scalers.QuantileTransformer,
+            method_args={
+                "n_quantiles": n_quantiles,
+                "output_distribution": output_distribution,
+                "ignore_implicit_zeros": ignore_implicit_zeros,
+                "subsample": subsample,
+                "random_state": random_state,
+                "copy": copy,
+            },
+        )
+
+
+class RobustScaler(_SkScalerWrapper):
+    """Scale features using statistics that are robust to outliers.
+
+    This Scaler removes the median and scales the data according to
+    the quantile range (defaults to IQR: Interquartile Range).
+    The IQR is the range between the 1st quartile (25th quantile)
+    and the 3rd quartile (75th quantile).
+
+    Centering and scaling happen independently on each feature by
+    computing the relevant statistics on the samples in the training
+    set. Median and interquartile range are then stored to be used on
+    later data using the :meth:`transform` method.
+
+    Standardization of a dataset is a common preprocessing for many machine
+    learning estimators. Typically this is done by removing the mean and
+    scaling to unit variance. However, outliers can often influence the sample
+    mean / variance in a negative way. In such cases, using the median and the
+    interquartile range often give better results."""
+
+    def __init__(
+        self,
+        *,
+        with_centering=True,
+        with_scaling=True,
+        quantile_range=(25.0, 75.0),
+        copy=True,
+        unit_variance=False,
+    ) -> None:
+        super().__init__(
+            method=sk_scalers.RobustScaler,
+            method_args={
+                "with_centering": with_centering,
+                "with_scaling": with_scaling,
+                "quantile_range": quantile_range,
+                "unit_variance": unit_variance,
+                "copy": copy,
+            },
+        )

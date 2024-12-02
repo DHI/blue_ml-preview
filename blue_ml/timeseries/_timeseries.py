@@ -29,6 +29,7 @@ else:
 from typing import Dict, List, Literal, Optional, Tuple, Union, Callable
 
 from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
+from blue_ml.io._timeseries import write_ds, read_ds
 
 
 class ItemClass(Enum):
@@ -147,7 +148,9 @@ class _TSDataFormatMapper:
         df.index.name = "time"
         return df.to_xarray()
 
-    def _nd_to_ds(self, data: np.ndarray, index: pd.Index, names: Optional[List[str]] = None):
+    def _nd_to_ds(
+        self, data: np.ndarray, index: pd.Index, names: Optional[List[str]] = None
+    ):
         """np.ndarray to pd.DataFrame to xr.Dataset"""
         df = pd.DataFrame(data, columns=names, index=index)
         return self._df_to_ds(df)
@@ -320,7 +323,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             feature_names = [i for i in key for k in self._feature_names if i == k]
             target_names = [i for i in key for k in self._target_names if i == k]
             ds_sel = self._ds[feature_names + target_names]
-            return Timeseries(ds_sel, _feature_names=feature_names, _target_names=target_names)
+            return Timeseries(
+                ds_sel, _feature_names=feature_names, _target_names=target_names
+            )
 
     def __setitem__(self, key, value):
         if key in self.names:
@@ -376,7 +381,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     # I/O
     @staticmethod
-    def read(filename: str, force_unspecified: Union[None, str] = None, **kwargs) -> Timeseries:
+    def read(
+        filename: str, force_unspecified: Union[None, str] = None, **kwargs
+    ) -> Timeseries:
         """Open and decode a Timeseries from a netcdf file or file-like object.
 
         Will infer target/feature from tags as a _vartype attribute.
@@ -434,16 +441,31 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     # Using pandas resample since xarray's is too slow in the current implementation
     def resample(
-        self, rule: str, method: Literal["mean", "sum", "max", "min", "median", "std", "first", "last"] = "mean"
+        self,
+        rule: str,
+        method: Literal[
+            "mean", "sum", "max", "min", "median", "std", "first", "last"
+        ] = "mean",
     ) -> Self:
-        supported_functions = ["mean", "sum", "max", "min", "median", "std", "first", "last"]
+        supported_functions = [
+            "mean",
+            "sum",
+            "max",
+            "min",
+            "median",
+            "std",
+            "first",
+            "last",
+        ]
 
         df = self.to_dataframe()
 
         if method.lower() in supported_functions:
             df = df.resample(rule).apply(method)
         else:
-            raise ValueError(f"Method '{method}' not supported, Supported methods include: {supported_functions}")
+            raise ValueError(
+                f"Method '{method}' not supported, Supported methods include: {supported_functions}"
+            )
 
         ts = Timeseries.from_index_and_values(
             values=df.values,
@@ -455,7 +477,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         return ts
 
     def contains_item(
-        self, name: str, item_class: Optional[Union[ItemClass, Literal["target", "feature"]]] = None
+        self,
+        name: str,
+        item_class: Optional[Union[ItemClass, Literal["target", "feature"]]] = None,
     ) -> bool:
         if item_class is None:
             return name in self.names
@@ -486,10 +510,14 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     ) -> Self:
         if "__len__" not in dir(target_names):
             target_names = [target_names]
-        data = xr.DataArray(values, coords=[index, column_names], dims=["time", "columns"]).to_dataset("columns")
+        data = xr.DataArray(
+            values, coords=[index, column_names], dims=["time", "columns"]
+        ).to_dataset("columns")
         for name in target_names:
             column_names.remove(name)
-        return cls(data, attrs=attrs, _feature_names=column_names, _target_names=target_names)
+        return cls(
+            data, attrs=attrs, _feature_names=column_names, _target_names=target_names
+        )
 
     @classmethod
     def from_dataframe(
@@ -508,7 +536,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     @classmethod
     def from_dataset(
-        cls, ds: xr.Dataset, force_unspecified: Literal["target", "feature"], drop_tags: bool = True
+        cls,
+        ds: xr.Dataset,
+        force_unspecified: Literal["target", "feature"],
+        drop_tags: bool = True,
     ) -> Self:
         """Convert xarray.Dataset to Timeseries
 
@@ -518,10 +549,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         ----------
         ds : xr.Dataset
             Dataset to convert
-        force_unspecified : None | str
-            If 'feature' or 'target', will force all unspecified variables to be of that type
-        drop_tags : bool
-            If True, will remove the _vartype attribute from the data variables
+        features : List of strings
+            Names of data_vars to be considered as features
+        targets : List of strings
+            Names of data_vars to be considered as targets
 
         Returns
         -------
@@ -532,7 +563,11 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         def classify_features_or_targets(which: ItemClass):
             all_names = ds.data_vars
             item_class = which.name.lower()
-            names_of_matching_class = [name for name in all_names if ds[name].attrs.get("_vartype") == item_class]
+            names_of_matching_class = [
+                name
+                for name in all_names
+                if ds[name].attrs.get("_vartype") == item_class
+            ]
             matching_names = []
             for name in names_of_matching_class:
                 if drop_tags:
@@ -544,11 +579,15 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             return matching_names, other_names
 
         target_names, non_target_names = classify_features_or_targets(ItemClass.TARGET)
-        feature_names, non_feature_names = classify_features_or_targets(ItemClass.FEATURE)
+        feature_names, non_feature_names = classify_features_or_targets(
+            ItemClass.FEATURE
+        )
 
         if force_unspecified is not None:
             force_unspecified = _parse_item_class(force_unspecified)
-            unspecified_names = list(set(non_target_names).symmetric_difference(non_feature_names))
+            unspecified_names = list(
+                set(non_target_names).symmetric_difference(non_feature_names)
+            )
             if force_unspecified == ItemClass.FEATURE:
                 feature_names += unspecified_names
             elif force_unspecified == ItemClass.TARGET:
@@ -614,16 +653,20 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         def renamer_dict(md: Dfs0Dataset) -> Dict:
             variable_names = md.data.names
-            item_names = [BlueItem(varname, write_alias(md.filename)).name for varname in variable_names]
+            item_names = [
+                BlueItem(varname, write_alias(md.filename)).name
+                for varname in variable_names
+            ]
             return {key: value for key, value in zip(variable_names, item_names)}
 
         def set_target_dataset(
             datasets: List[Dfs0Dataset],
         ) -> Tuple[Dfs0Dataset, List[Dfs0Dataset]]:
-
             is_reference = [md.filename == target_filename for md in datasets]
 
-            assert sum(is_reference) == 1, "There needs to be exactly one target dataset"
+            assert (
+                sum(is_reference) == 1
+            ), "There needs to be exactly one target dataset"
             idx_ref = np.where(is_reference)[0][0]
 
             target_ds = datasets[idx_ref]
@@ -634,7 +677,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
             return target_ds, other_ds
 
-        def assemble_timeseries(target_ds: Dfs0Dataset, global_ds: List[Dfs0Dataset]) -> Timeseries:
+        def assemble_timeseries(
+            target_ds: Dfs0Dataset, global_ds: List[Dfs0Dataset]
+        ) -> Timeseries:
             ts = cls(
                 features=global_ds[0].data.rename(renamer_dict(global_ds[0])),
                 targets=target_ds.data,
@@ -664,12 +709,15 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     def to_darts(self) -> DartsTimeSeries:
         def _ds_to_darts(ds: xr.Dataset):
-
             def find_freq(time: np.ndarray) -> str:
-                inferred_freq = pd.infer_freq(time.values)  # returns None if no clear frequency
+                inferred_freq = pd.infer_freq(
+                    time.values
+                )  # returns None if no clear frequency
                 if inferred_freq is None:
                     n_obs = len(time)
-                    step_sizes_in_seconds = time.to_series().diff().dropna().apply(lambda x: x.seconds)
+                    step_sizes_in_seconds = (
+                        time.to_series().diff().dropna().apply(lambda x: x.seconds)
+                    )
                     timestep_counts = step_sizes_in_seconds.value_counts()
                     most_frequent_step_size = timestep_counts.idxmax()
                     n_obs_1 = timestep_counts[most_frequent_step_size]
@@ -695,14 +743,20 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 return inferred_freq
 
             xa_ = ds.to_dataarray("component")
-            xa_ = xa_.expand_dims({"sample": 1}).transpose("time", "component", "sample")  # Correct order
-            inferred_freq = find_freq(xa_["time"])  # If no frequency is found, an error is raised by darts
+            xa_ = xa_.expand_dims({"sample": 1}).transpose(
+                "time", "component", "sample"
+            )  # Correct order
+            inferred_freq = find_freq(
+                xa_["time"]
+            )  # If no frequency is found, an error is raised by darts
 
             return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
 
         return _ds_to_darts(self._ds)
 
-    def fill_missing_values(self, fill: Union[str, float] = "auto", **interpolate_kwargs):
+    def fill_missing_values(
+        self, fill: Union[str, float] = "auto", **interpolate_kwargs
+    ):
         """
         Fills missing values in the provided time series
 
@@ -730,7 +784,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         attrs = {var: self._ds[var].attrs for var in self.names}
         td = self.to_darts()
         td_ = func(td, **kwargs)
-        return Timeseries.from_darts(td_, features=self.features.names, targets=self.targets.names, attrs=attrs)
+        return Timeseries.from_darts(
+            td_, features=self.features.names, targets=self.targets.names, attrs=attrs
+        )
 
     def gaps(self, mode="all"):
         return self.to_darts().gaps(mode=mode)
@@ -790,7 +846,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 names = [names]
             ## QC: Must be same length as length of data
             if len(names) != len(item_names):
-                raise ValueError(f"Length of names ({len(item_names)}) and rename ({len(names)}) must be equal")
+                raise ValueError(
+                    f"Length of names ({len(item_names)}) and rename ({len(names)}) must be equal"
+                )
             item_names = names
             ## Rename dataset Update names in data
             data = data.rename({k: v for k, v in zip(list(data.data_vars), item_names)})
@@ -799,7 +857,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         for itm in item_names_original:
             if itm in self._ds.data_vars:
                 if not override:
-                    raise ValueError(f"Item name '{itm}' already exists in dataset, consider using rename parameter")
+                    raise ValueError(
+                        f"Item name '{itm}' already exists in dataset, consider using rename parameter"
+                    )
                 self._ds[itm] = data[itm]
                 item_names.remove(itm)
 
@@ -815,7 +875,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             join = "outer"
         else:
             if self.n_time != len(data.time):
-                warnings.warn(f"Time length mismatch: {self.n_time} != {len(data.time)}.")
+                warnings.warn(
+                    f"Time length mismatch: {self.n_time} != {len(data.time)}."
+                )
         self._ds = xr.merge([self._ds, data], join=join)
 
         # Re-sort
@@ -827,14 +889,18 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 # Wildcard spec
                 if "*" in k:
                     # Match items
-                    items_match = [item for item in list(self._ds.data_vars) if fnmatch(item, k)]
+                    items_match = [
+                        item for item in list(self._ds.data_vars) if fnmatch(item, k)
+                    ]
                     for item in items_match:
                         if item in item_names_original:
                             self._ds[item].attrs.update(v)
                 # Explicit item spec
                 else:
                     if k not in self._ds.data_vars:
-                        raise ValueError(f"Item '{k}' not found in dataset. Attributes must be mapped to items.")
+                        raise ValueError(
+                            f"Item '{k}' not found in dataset. Attributes must be mapped to items."
+                        )
                     if k in item_names_original:
                         self._ds[k].attrs.update(v)
 
@@ -918,7 +984,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             drop=drop,
             **indexers_kwargs,
         )
-        return Timeseries(ds, _feature_names=self._feature_names, _target_names=self._target_names)
+        return Timeseries(
+            ds, _feature_names=self._feature_names, _target_names=self._target_names
+        )
 
     def isel(
         self,
@@ -927,8 +995,12 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         missing_dims="raise",
         **indexers_kwargs,
     ):
-        ds = self._ds.isel(indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs)
-        return Timeseries(ds, _feature_names=self._feature_names, _target_names=self._target_names)
+        ds = self._ds.isel(
+            indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
+        )
+        return Timeseries(
+            ds, _feature_names=self._feature_names, _target_names=self._target_names
+        )
 
     def split(self, locations=[0.7, 0.9], incl_start=True, incl_end=True):
         """
@@ -959,7 +1031,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             splits.append(self.isel(time=slice(idx1, idx2)))
         if incl_end:
             idx = locations_i[-1]
-            splits.append(self.isel(time=slice(idx, None)))  # the isel is to skip 1 timestep
+            splits.append(
+                self.isel(time=slice(idx, None))
+            )  # the isel is to skip 1 timestep
 
         return splits
 
@@ -967,7 +1041,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         df_out = self._ds.to_dataframe()
         if contains_features_and_targets:
             midx = [("Features", l) for l in self._feature_names] + [  # noqa: E741
-                ("Targets", l) for l in self._target_names  # noqa: E741
+                ("Targets", l)
+                for l in self._target_names  # noqa: E741
             ]
 
             df_out.columns = pd.MultiIndex.from_tuples(midx)
@@ -1005,7 +1080,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     @property
     def _attrs(self):
-        attrs_vars = {v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names}
+        attrs_vars = {
+            v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names
+        }
         return attrs_vars
 
     @property
@@ -1025,7 +1102,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         self._feature_names = value["X"]
         self._target_names = value["Y"]
         value_flat = list(value["X"]) + list(value["Y"])
-        self._ds = self._ds.rename_vars({n0: n1 for n0, n1 in zip(self.names, value_flat)})
+        self._ds = self._ds.rename_vars(
+            {n0: n1 for n0, n1 in zip(self.names, value_flat)}
+        )
 
         if not self._validate_names():
             raise ValueError("Error in renaming")
@@ -1044,7 +1123,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         ts._feature_names = names_["X"]
         ts._target_names = names_["Y"]
         value_flat = list(names_["X"]) + list(names_["Y"])
-        ts._ds = ts._ds.rename_vars({n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), value_flat)})
+        ts._ds = ts._ds.rename_vars(
+            {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), value_flat)}
+        )
 
         return ts
 
@@ -1133,10 +1214,14 @@ class _TimeseriesData(Timeseries):
     """Hidden class for subset of timeseries data (targets or features)"""
 
     def __repr__(self):
-        return self._ds.__repr__().replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
+        return self._ds.__repr__().replace(
+            "xarray.Dataset", f"Timeseries.{self._item_class_}View"
+        )
 
     def _repr_html_(self):
-        return self._ds._repr_html_().replace("xarray.Dataset", f"Timeseries.{self._item_class_}View")
+        return self._ds._repr_html_().replace(
+            "xarray.Dataset", f"Timeseries.{self._item_class_}View"
+        )
 
     def to_dataframe(self) -> pd.DataFrame:
         return super().to_dataframe(contains_features_and_targets=False)

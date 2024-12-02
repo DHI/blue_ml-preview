@@ -1,0 +1,146 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "definitions": {
+      "locationTable": {
+        "type": "string",
+        "enum": ["FC", "MPB", "MPR",  "MLPB", "MLPR"],
+        "description": "In BlueCast, the name of the Table which holds the location, FC, MPB, MPR, MLPB, MLPR."
+      },
+      "locationId": {
+        "type": "integer",
+        "description": "The unique identifier for the location (row ID in table). Prod 1-1M, Dev 1M-2M",
+        "minimum": 1000000,
+        "maximum": 1999999
+      },
+      "sourceType": {
+        "type": "string",
+        "enum": ["FC", "MPB", "MPR", "MLPB", "MLPR", "FCV"],
+        "description": "In BlueCast DataFarm time series, Type of the data source. Often the same as sourceTable. If omitted SourceTable will be used."
+      },
+      "dataType": {
+        "type": "string",
+        "enum": ["Current", "WaterLevel", "Wind", "Pressure", "TotalWave", "WindWave", "Swell"],
+        "description": "BlueCast datatype for the time series - there are a limited number of accepted datatypes."
+      },
+      "depthOrHeight": {
+        "type": "string",
+        "enum": ["NA", "Surface", "Bottom", "MSL", "TenMeter", "TwoMeter"],
+        "description": "The depth or height at which data is measured or relevant."
+      },
+      "distribution": {
+        "type": "string",
+        "enum": ["Meas", "Dtrm", "P05", "P10", "P25", "P50", "P75", "P90", "P95", "Min", "Mean", "Max"],
+        "description": "Distribution type of the data, e.g., Measured (Meas), Deterministic (Dtrm) or Probabilistic (Pxx, min, mean, max)."
+      },
+      "bluecast": {
+        "type": "object",
+        "properties": {
+          "locationTable": {"$ref": "#/definitions/locationTable"},
+          "locationId":{"$ref":"#/definitions/locationId"},
+          "sourceType": {"$ref": "#/definitions/sourceType"},
+          "source": {"type": "string", "description": "Name of the data source or model"},
+          "dataType": {"$ref": "#/definitions/dataType"},
+          "item": {"type": "string", "description": "Specific data item, e.g., Hm0, Speed, Direction. Must match the datatype selected."},
+          "depthOrHeight": {"$ref": "#/definitions/depthOrHeight"},
+          "distribution": {"$ref": "#/definitions/distribution"}
+        },
+        "required": ["locationId", "locationTable", "source", "dataType", "item", "depthOrHeight", "distribution"]
+      },
+      "itemtype": {
+        "type": "string", 
+        "enum": ["Hm0"],
+        "description": "Optional: item (variable) type shorthand to set Mike EUM type and unit."
+      },
+      "dfs0": {
+        "filename": {"type": "string", "description": "Filename where the data is stored (should be dfs0 file)."},
+        "itemname": {"type": "string", "description": "Optional: Name of item in dfs file. Will default to parent id"},
+        "eumtype":  {"type": "string", "description": "Optional: EUM Type given as string. This is for conversions with C# DHI.Generic.MikeZero"},
+        "eumunit":  {"type": "string", "description": "Optional: EUM Unit given as string. This is for conversions with C# DHI.Generic.MikeZero"},
+        "pyeumtype":  {"type": "string", "description": "Optional: EUM Type given as string. Must be able to convert to mikeio.EUMType"},
+        "pyeumunit":  {"type": "string", "description": "Optional: EUM Unit given as string. Must be able to convert to mikeio.EUMUnit"},
+        "itemtype": {"$ref": "#/definitions/itemtype"},
+        "required": ["filename"]
+      },
+      "outputitem": {
+        "type": "object",
+        "description": "Defines the target data from ML model, both as a file output from ML-model and a bluecast interpretation of where to store the data",
+        "properties": {
+          "id": {"type": "string", "description": "Unique identifier for the item, will be used to define item"},
+          "comment": {"type": "string", "description": "Description or comment about the item."},
+          "bluecast": {"$ref": "#/definitions/bluecast"}
+        },
+        "required": ["id", "comment", "dfs0", "bluecast"]
+      },
+      
+      "directional": {
+        "type": "string",
+        "description": "Convert directional/cyclical time series into two time series with sine and cosine. Assumes that timeseries is an angle in degrees, and converts to two components (*_x and *_y) based on the string. Shorthands: 'u,v' and 'current' is short for sin,cos and relates to angle clockwise from north and converting to x and y components. 'wind' and 'wave' are for 'coming from' direction, ie -sin,-cos",
+        "anyOf": [
+          {
+            "pattern": "^(-?cos,-?sin)|(-?sin,-?cos)$"
+          },
+          {
+            "enum": ["u,v","current","wind","wave"]
+          }
+        ]
+      },
+      "inputitem": {
+        "description": "Defines the input data for ML model, both as a file to ML-model and a bluecast interpretation of where to store the data",
+        "allOf": [
+          {"$ref": "#/definitions/outputitem"},
+          {
+            "type": "object",
+            "properties": {
+              "directional": {"$ref": "#/definitions/directional"},
+              "useFeature": {"type": "boolean", "description": "If false, then do not use this input as a direct feature (can still be used for eg scaling other features)"},
+			  "isMeasurement": {"type": "boolean", "description": "If true, use this input as to find latest observation time (in hours)"},
+              "scaleByFeature": {"type": "string", "description": "Identifier of another input by which this should be scaled. Beware that scaling is applied iteratively."},
+              "scaleByFactor": {"type": "number", "description": "Constant with which to scale (multiply) input. This is useful eg for unit changes. Beware that scaling is applied iteratively."}
+            },
+            "required": []
+          }
+        ]
+      },
+    },
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string", 
+            "description": "Unique identifier for the model."
+          },
+          "imin": {
+            "type": "integer", 
+            "description": "First time index to use relative to last observation time, eg -6. This is the first step for both measurement and model (forecast) data."
+          },
+          "imax": {
+            "type": "integer", 
+            "description": "Last time index to use relative to last observation time, eg 72. This is the last step for model (forecast), while measurements always end at i=0"
+          },
+          "addTimeFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["time-of-day", "time-of-year"]
+            },
+            "description": "Optional list of circular features, where each which will be turned into cos- and sin- features. NOTE: First cos, second sin."
+          },
+          "filename": {"type": "string", "description": "Filename with coeficients/layers/etc for the trained model to be loaded."},
+		  "filenamePipeline": {"type": "string", "description": "Filename for feature transformation pipeline"}
+        },
+        "required": ["id", "imin", "imax", "filename"]
+      },
+      "input": {
+        "type": "array",
+        "items": {"$ref": "#/definitions/inputitem"}
+      },
+      "output": {
+        "type": "array",
+        "items": {"$ref": "#/definitions/outputitem"}
+      }
+    },
+    "required": ["model", "input", "output"]
+  }
+  

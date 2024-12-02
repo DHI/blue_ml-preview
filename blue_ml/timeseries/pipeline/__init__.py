@@ -1,5 +1,6 @@
 from ._pipeline import BluePipeline
-read = BluePipeline.read # Make accessible from pipeline.read()
+
+read = BluePipeline.read  # Make accessible from pipeline.read()
 
 
 __all__ = [

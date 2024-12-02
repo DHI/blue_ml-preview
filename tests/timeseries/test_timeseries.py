@@ -51,8 +51,8 @@ class TestAttributeAccess:
 
 
 class TestBasicOperations:
-    def test_add_feature(self, simple_timeseries, arbitrary_series):
-        simple_timeseries.features["d"] = arbitrary_series
+    def test_add_feature(self, simple_timeseries, arbitrary_pd_series):
+        simple_timeseries.features["d"] = arbitrary_pd_series
         assert "d" in simple_timeseries.features.names
 
     def test_remove_feature(self, simple_timeseries):

@@ -258,6 +258,24 @@ def long_targets_as_array() -> np.ndarray:
 
 
 @fixture
+def arbitrary_vector():
+    return np.array(
+        [
+            0.88530871,
+            0.76526098,
+            0.96563537,
+            0.74687934,
+            0.23646222,
+            0.34658094,
+            0.07129607,
+            0.20703913,
+            0.53045704,
+            0.16334841,
+        ]
+    )
+
+
+@fixture
 def features_with_nans(features_as_array) -> np.ndarray:
     features_with_zeros_and_nans = np.where(features_as_array > 0.9, np.nan, features_as_array)
     features_with_zeros_and_nans = np.where(features_as_array < -0.98, 0, features_with_zeros_and_nans)
@@ -279,6 +297,11 @@ def time_index():
 def long_time_index():
     reference_time = pd.date_range(start="1/1/2018", periods=100, freq="D")
     return reference_time
+
+
+@fixture
+def arbitrary_pd_series(arbitrary_vector, time_index):
+    return pd.Series(arbitrary_vector, index=time_index)
 
 
 @fixture

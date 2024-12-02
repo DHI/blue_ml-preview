@@ -109,6 +109,19 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         self.max_n_lags = max_n_lags
         self.include_only_max_corr = include_only_max_corr
 
+    def _lags_to_include(self, max_lag: int) -> List:
+        if self.include_only_max_corr:
+            return [max_lag]
+        else:
+            return list(range(max_lag + 1))
+
+    @staticmethod
+    def _lagged_variable_name(item: BlueItem, lag: int) -> str:
+        if lag > 0:
+            return item.update_name(suffix=f"L{lag}", appendix_sep=".")
+        else:
+            return item.name
+
     def shift_feature(self, y: np.ndarray, feature: pd.Series, feature_attrs: dict) -> pd.DataFrame:
         ccf_as_series = crosscorrelation(x=feature.values, y=y, nlags=self.max_n_lags)
         ccf_as_series.name = feature.name
@@ -118,17 +131,10 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         corr_is_temporally_reasonable = max_lag > 0
         if corr_is_significant and corr_is_temporally_reasonable:
             item = BlueItem.from_name_and_attrs(feature.name, feature_attrs)
-            if self.include_only_max_corr:
-                lags_to_include = [max_lag]
-            else:
-                lags_to_include = range(max_lag + 1)
             shifted_features = {}
-            for lag in lags_to_include:
-                if lag > 0:
-                    newcol = item.update_name(suffix=f"L{lag}", appendix_sep=".")
-                else:
-                    newcol = item.name
-                shifted_features[newcol] = feature.shift(lag)
+            for lag in self._lags_to_include(max_lag):
+                new_name = self._lagged_variable_name(item, lag)
+                shifted_features[new_name] = feature.shift(lag)
             return pd.DataFrame(shifted_features)
         else:
             return feature.to_frame()

@@ -220,66 +220,89 @@ class FFTHarmonics(LimitedFeatureTransformer):
     :class:`scipy.fft`
     """
 
+    _PERIOD = 3600  # in seconds
+
     def __init__(
         self,
-        period: float = 3600,
         peak_prominence: float = 0.01,
         peak_distance: int = 200,
         **kwargs,
     ):
 
         self._load_items_and_attr_equals(kwargs)
-        self.period = period  # in seconds
-        self.peak_distance = peak_distance
-        self.peak_prominence = peak_prominence
+        self._peak_distance = peak_distance
+        self._peak_prominence = peak_prominence
+
+    def _fit(self):
+        self.xf, self.yf, self.yf_n = self.get_frequency_arrays()
+        self._freq_peak_indices = self.get_peak_indices()
+        self.important_frequencies = self.get_important_frequencies()
+        self.important_phases = self.get_important_phases()
+        self.important_amplitudes = self.get_important_amplitudes()
+        self._is_fit = True
+
+    def important_periods(self) -> List[float]:
+        return [1 / f for f in self.important_frequencies]
+
+    def get_frequency_arrays(self, signal: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        def _extract_positive_frequencies(a: np.array) -> np.array:
+            n_steps = len(signal)
+            return a[: n_steps // 2]
+
+        yf = fft(signal)
+        xf = fftfreq(len(yf), self._PERIOD)
+
+        yf_plus = _extract_positive_frequencies(yf)
+        xf_plus = _extract_positive_frequencies(xf)
+
+        yf_plus_n = np.abs(yf_plus) / len(yf_plus)
+
+        return xf_plus, yf_plus, yf_plus_n
+
+    def get_peak_indices(self, yf_n: np.ndarray) -> np.ndarray:
+        # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
+        # we might need a better version to ensure that we capture the peaks
+        peak_indices, _ = find_peaks(yf_n, prominence=self._peak_prominence, distance=self._peak_distance)
+
+        return peak_indices
+
+    def get_important_components(self, signal: np.ndarray) -> np.ndarray:
+        n_steps = len(signal)
+        xf, yf, yf_n = self.get_frequency_arrays(signal)
+        freq_peak_indices = self.get_peak_indices(yf_n)
+        important_freqs = [(xf * self._PERIOD) for xf in xf[freq_peak_indices]]
+        important_phases = [np.angle(yf) for yf in yf[freq_peak_indices]]
+        important_amplitudes = [np.abs(yf) / (n_steps // 2) for yf in yf[freq_peak_indices]]
+
+        return zip(important_freqs, important_phases, important_amplitudes)
 
     def transform(self, x: Timeseries, **params):
-
-        def get_frequency_arrays(signal: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-
-            n = len(signal)
-
-            yf = fft(signal)[0 : n // 2]
-            xf = fftfreq(n, self.period)[: n // 2]
-
-            return xf, yf
 
         x_out = x.copy()
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
-        items = self._get_items_to_transform(x_out)
-        assert all([isinstance(item, str) for item in items]), "For this transformer, items should be strings"
+        item_names = self._get_items_to_transform(x_out)
+        assert all([isinstance(item, str) for item in item_names]), "For this transformer, items should be strings"
 
-        for item in items:
-            signal = x_out._ds[item].values
-            xf, yf = get_frequency_arrays(signal)
-            yf_n = 2.0 / len(signal) * np.abs(yf)
-
-            # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
-            # we might need a better version to ensure that we capture the peaks
-            peak_indexes, peak_details = find_peaks(yf_n, prominence=self.peak_prominence, distance=self.peak_distance)
-            for i in peak_indexes:
-                freq_i = xf[i]
-                amp_i = np.abs(yf[i])
-                t_i = (1 / freq_i) / self.period  # period in hours
-                new_names = [f"{item}_s{int(t_i)}", f"{item}_c{int(t_i)}"]
-                new_values = amp_i * np.array(
-                    [
-                        np.sin((freq_i * self.period) * 2 * np.pi * t),
-                        np.cos((freq_i * self.period) * 2 * np.pi * t),
-                    ]
+        for item_name in item_names:
+            signal = x_out._ds[item_name].values
+            item = BlueItem.from_name_and_attrs(name=item_name, attrs=x_out._ds[item_name].attrs)
+            important_components = self.get_important_components(signal)
+            for i, components_i in enumerate(important_components, start=1):
+                freq_i, phase_i, amp_i = components_i
+                # We only select the cosine columns since they correspond to the real component
+                # after the FFT decomposition
+                new_name = item.update_name(suffix=f"cos{i}")
+                new_data = xr.DataArray(
+                    data=amp_i * np.cos(2 * np.pi * freq_i * t + phase_i),
+                    dims=["time"],
+                    coords=dict(time=x_out.time),
+                    name=new_name,
                 )
-                for name, val in zip(new_names, new_values):
-                    new_data = xr.DataArray(
-                        data=val,
-                        dims=["time"],
-                        coords=dict(time=x_out.time),
-                        name=name,
-                    )
-                    x_out.add_feature(
-                        data=new_data,
-                        names=[name],
-                    )
+                x_out.add_feature(
+                    data=new_data,
+                    names=[new_name],
+                )
 
         return x_out
 

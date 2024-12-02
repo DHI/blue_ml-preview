@@ -75,7 +75,17 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
 
 
 class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
-    # TODO: Add docstring
+    """Transformer that finds relevant cross correlations and include
+    lagged variables accordingly
+
+    Parameters
+    ----------
+    cc_threshold : float, optional
+        _description_, by default 0.5
+    max_n_lags : int, optional
+        _description_, by default 48
+    """
+
     def __init__(
         self,
         cc_threshold: float = 0.5,
@@ -88,49 +98,57 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
 
     def transform(self, x: Timeseries, **params):
 
-        datavars = x.names
-        attributes = {var: x._ds[var].attrs for var in datavars}
-
         features_as_df = x.features.to_dataframe().copy()
-        targets_as_df = x.targets.to_dataframe()
+        targets_as_df = x.targets.to_dataframe().copy()
+
         # TODO: Improve, this only works if there is only one target
-        y = targets_as_df.iloc[:, 0].values
-
-        ccf_results = []
-        for col in x.features.names:
-            ccf_as_series = crosscorrelation(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
-            if ccf_as_series.abs().max() > self.cc_threshold:
-
+        if len(targets_as_df.columns) == 1:
+            y = targets_as_df.iloc[:, 0].values
+            attributes = {var: x._ds[var].attrs for var in x.names}
+            for name in x.features.names:
+                feature_values = features_as_df[name].values
+                ccf_as_series = crosscorrelation(x=feature_values, y=y, nlags=self.max_n_lags)
+                ccf_as_series.name = name
+                corr_is_significant = ccf_as_series.abs().max() > self.cc_threshold
+                # We only include features when their past values impact present target values
                 max_lag = -ccf_as_series.abs().idxmax()
+                corr_is_temporally_reasonable = max_lag > 0
+                if corr_is_significant and corr_is_temporally_reasonable:
+                    item = BlueItem.from_name_and_attrs(name, x[name].attrs)
+                    newcol = item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
+                    features_as_df[newcol] = features_as_df[name].shift(max_lag)
+                    features_as_df.drop(columns=[name], inplace=True)
 
-                ccf_as_series.name = col
-                ccf_results.append(ccf_as_series)
+                    attributes[newcol] = attributes[name]
+                    del attributes[name]
 
-                mood_item = BlueItem.from_name_and_attrs(col, x[col].attrs)
-                if np.abs(max_lag) > 0:
-                    newcol = mood_item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
-                    features_as_df[newcol] = features_as_df[col].shift(max_lag)
-                    features_as_df.drop(columns=[col], inplace=True)
+            features_as_df = features_as_df.dropna()
+            targets_as_df = targets_as_df.loc[features_as_df.index].copy()
 
-                    attributes[newcol] = attributes[col]
-                    del attributes[col]
+            features_with_lags = xr.Dataset.from_dataframe(features_as_df)
+            targets_with_lags = xr.Dataset.from_dataframe(targets_as_df)
 
-        features_as_df = features_as_df.dropna()
-        targets_as_df = targets_as_df.loc[features_as_df.index].copy()
+            for name, attrs in attributes.items():
+                try:
+                    features_with_lags[name].attrs = attrs
+                except KeyError:
+                    targets_with_lags[name].attrs = attrs
 
-        features_with_lags = xr.Dataset.from_dataframe(features_as_df)
-        targets_with_lags = xr.Dataset.from_dataframe(targets_as_df)
-        for var in attributes.keys():
-            try:
-                features_with_lags[var].attrs = attributes[var]
-            except KeyError:
-                targets_with_lags[var].attrs = attributes[var]
-
-        return Timeseries(targets=targets_with_lags, features=features_with_lags)
+            return Timeseries(targets=targets_with_lags, features=features_with_lags)
+        else:
+            raise ValueError("Transformer only works with single targets")
 
 
 class IncludeLaggedFeatures(LimitedFeatureTransformer):
-    # TODO: Add docstring
+    """Transformer that lags passed features
+
+    Parameters
+    ----------
+    lags : Union[int, List[int]], optional
+        Range of lags to look for correlations, by default -6
+    grouped_order : bool, optional
+        _description_, by default False
+    """
 
     def __init__(
         self,
@@ -146,15 +164,18 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
         self.lags = lags
         self.grouped_order = grouped_order
 
+    def look_for_correlations():
+        pass
+
     def transform(self, x: Timeseries, **params):
 
         x_out = x.copy()
 
         items = self._get_items_to_transform(x)
-        items_ordered = x.names
-        items_ordered_2d = [[i] for i in items_ordered]
+        item_names_ordered = x.names
+        item_names_ordered_2d = [[i] for i in item_names_ordered]
         for item in items:
-            idx = items_ordered.index(item)
+            idx = item_names_ordered.index(item)
             for lag in self.lags:
                 ds_lagged = x[item].to_series().shift(-lag)
                 name_lagged = BlueItem.from_name_and_attrs(item, x[item].attrs).update_name(suffix=f"T{lag}")
@@ -169,15 +190,22 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                     x_out.add_target(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
-                items_ordered_2d[idx].append(name_lagged)
+                item_names_ordered_2d[idx].append(name_lagged)
 
         if self.grouped_order:
-            x_out = x_out[np.hstack(items_ordered_2d)]
+            x_out = x_out[np.hstack(item_names_ordered_2d)]
         return x_out
 
 
 class ReplaceZerosWithValue(GenericFeatureTransformer):
-    # TODO: Add docstring
+    """Replace exact zeros with a value. By default, zeros will
+    be replaced by a small positive number
+
+    Parameters
+    ----------
+    value : float, optional
+            small alue to replace zeros with, by default 1e-8
+    """
 
     def __init__(self, value: float = 1e-8, **kwargs):
         self._load_items_and_attr_equals(kwargs)

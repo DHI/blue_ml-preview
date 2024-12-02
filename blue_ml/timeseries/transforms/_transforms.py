@@ -204,8 +204,6 @@ class FFTHarmonics(LimitedFeatureTransformer):
     ----------
     item : str
         Item from which to extract the harmonics
-    period : int, optional
-        Sample spacing of time series in seconds (inverse of the sampling rate), by default 3600
     peak_prominence : float, optional
         Required prominence of peaks, by default 0.01
         `scipy.signal.find_peaks` kwarg
@@ -222,6 +220,8 @@ class FFTHarmonics(LimitedFeatureTransformer):
 
     _PERIOD = 3600  # in seconds
 
+    # TODO: the parameters of peak_prominence and peak_distance were included ad-hoc
+    # by trial and error. We might need a better version to ensure that we capture the peaks
     def __init__(
         self,
         peak_prominence: float = 0.01,
@@ -260,8 +260,6 @@ class FFTHarmonics(LimitedFeatureTransformer):
         return xf_plus, yf_plus, yf_plus_n
 
     def get_peak_indices(self, yf_n: np.ndarray) -> np.ndarray:
-        # TODO: the parameters of find_peaks were included ad-hoc with trial and error.
-        # we might need a better version to ensure that we capture the peaks
         peak_indices, _ = find_peaks(yf_n, prominence=self._peak_prominence, distance=self._peak_distance)
 
         return peak_indices

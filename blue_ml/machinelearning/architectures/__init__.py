@@ -15,6 +15,4 @@ __all__ = [
     "BlueDense",
     "BlueLSTM",
     "read",
-    "BlueDense",
-    "BlueLSTM",
 ]

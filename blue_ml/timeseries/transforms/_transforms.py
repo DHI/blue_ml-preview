@@ -609,8 +609,9 @@ class _SkScalerWrapper(GenericFeatureTransformer):
         self.item_method = item_method
 
     def transform(self, x: Timeseries, **params):
-        # If the input is Timeseires.features or.targets ...
+        # [Timeseries | Timeseries.features | Timeseries.targets] to Timeseries
         x_out = Timeseries(x)
+        # Fit scaler per item
         for item in self.item_method:
             if item in x_out.names:
                 x_out[item].values = (

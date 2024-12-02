@@ -1,3 +1,9 @@
+"""
+This module contains functions to serialize and deserialize objects to and from json format.
+The files are then packed in zip file, including some meta data.
+
+"""
+
 import json
 import pickle
 import sys
@@ -13,8 +19,6 @@ from keras.src.models.functional import Functional
 from keras.src.saving import saving_lib, serialization_lib
 from sklearn.base import BaseEstimator
 from tensorflow.keras.models import model_from_json
-
-# from blue_ml.machinelearning.architectures.keras.keras import BlueDense
 
 
 def get_version():
@@ -59,15 +63,13 @@ class _RestrictedUnpickler(pickle.Unpickler):
         raise pickle.UnpicklingError("global '%s.%s' is forbidden" % (module, name))
 
 
-"""
-This module contains functions to serialize and deserialize objects to and from json format.
-The files are then packed in zip file, including some meta data.
-
-
-"""
-
-
 class _EncodeDecode(ABC):
+    OBJNAME = "__obj__.__name__"
+    OBJMODULE = "__obj__.__module__"
+    TYPENAME = "__type__.__name__"
+    TYPEMODULE = "__type__.__module__"
+    KERASMODEL = "__keras__model__"
+    MODELPATH = "FILEPATH:"
 
     _safe_modules = {
         "blue_ml.timeseries.transforms._transforms",
@@ -85,6 +87,7 @@ class _EncodeDecode(ABC):
         "sklearn.preprocessing._data",
         "_io",
     }
+
     @abstractmethod
     def encode(obj): ...
 
@@ -96,15 +99,15 @@ class SerializeObject(_EncodeDecode):
     def encode(obj):
         """Serialize object to json dict"""
         dct_props = {}
-        dct_props["__obj__.__name__"] = obj.__class__.__name__
-        dct_props["__obj__.__module__"] = obj.__class__.__module__
+        dct_props[_EncodeDecode.OBJNAME] = obj.__class__.__name__
+        dct_props[_EncodeDecode.OBJMODULE] = obj.__class__.__module__
         dct_props["__dict__"] = obj.__dict__.copy()
 
         return dct_props
 
     def decode(dct):
-        module = dct["__obj__.__module__"]
-        name = dct["__obj__.__name__"]
+        module = dct[_EncodeDecode.OBJMODULE]
+        name = dct[_EncodeDecode.OBJNAME]
         if module in _EncodeDecode._safe_modules:
             cls = getattr(sys.modules[module], name)
             obj = cls.__new__(cls)
@@ -120,14 +123,14 @@ class SerializeType(_EncodeDecode):
     def encode(obj):
         """Serialize object type to json dict"""
         dct_props = {}
-        dct_props["__type__.__name__"] = obj.__name__
-        dct_props["__type__.__module__"] = obj.__module__
+        dct_props[_EncodeDecode.TYPENAME] = obj.__name__
+        dct_props[_EncodeDecode.TYPEMODULE] = obj.__module__
 
         return dct_props
 
     def decode(dct):
-        module = dct["__type__.__module__"]
-        name = dct["__type__.__name__"]
+        module = dct[_EncodeDecode.TYPEMODULE]
+        name = dct[_EncodeDecode.TYPENAME]
         if module in _EncodeDecode._safe_modules:
             cls = getattr(sys.modules[module], name)
             return cls
@@ -139,12 +142,12 @@ class SerializeKerasModel(_EncodeDecode):
     def encode(obj, model_stream):
         model_name = obj.name
         filepath = f"{model_name}.keras"
-        model_stream["__keras__model__"] = {"model": obj, "filepath": filepath}
-        obj = {"__keras__model__": f"FILEPATH:{filepath}"}
+        model_stream[_EncodeDecode.KERASMODEL] = {"model": obj, "filepath": filepath}
+        obj = {_EncodeDecode.KERASMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
         return obj
 
     def decode(dct, zipf):
-        filepath = dct.pop("__keras__model__").split("FILEPATH:")[1]
+        filepath = dct.pop(_EncodeDecode.KERASMODEL).split(_EncodeDecode.MODELPATH)[1]
         with zipf.open(filepath, "r") as fopen:
             byte_io = BytesIO(fopen.read())
 
@@ -155,92 +158,50 @@ class SerializeKerasModel(_EncodeDecode):
         return model
 
 
-class JsonIO:
+class BlueEncoder(json.JSONEncoder):
     """
-    Class to handle json files."""
+    Subclass to extend JSONEncoder to handle more types
+    """
 
-    class BlueEncoder(json.JSONEncoder):
-        model_stream = {}
+    model_stream = {}
 
-        def __init__(self, *params, **kwargs) -> None:
-            super().__init__(*params, **kwargs)
-            self.model_stream = {}
+    def __init__(self, *params, **kwargs) -> None:
+        super().__init__(*params, **kwargs)
+        self.model_stream = {}
 
-        def default(self, obj):
-            if isinstance(obj, range):
-                return list(obj)
-            # Handling for numpy types
-            if isinstance(obj, np.integer):
-                return int(obj)
-            if isinstance(obj, np.floating):
-                return float(obj)
-            if isinstance(obj, np.ndarray):
-                return obj.tolist()
+    def default(self, obj):
+        if isinstance(obj, range):
+            return list(obj)
+        # Handling for numpy types
+        if isinstance(obj, np.integer):
+            return int(obj)
+        if isinstance(obj, np.floating):
+            return float(obj)
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
 
-            # Handling for custom classes
-            if BaseEstimator in obj.__class__.__mro__:
-                return SerializeObject.encode(obj)
+        # Handling for custom classes
+        if BaseEstimator in obj.__class__.__mro__:
+            return SerializeObject.encode(obj)
 
-            if (
-                "blue_ml.machinelearning.architectures.keras.keras"
-                in obj.__class__.__module__
-            ):
-                return SerializeObject.encode(obj)
+        if (
+            "blue_ml.machinelearning.architectures.keras.keras"
+            in obj.__class__.__module__
+        ):
+            return SerializeObject.encode(obj)
 
-            if Functional in obj.__class__.__mro__:
-                return SerializeKerasModel.encode(obj, self.model_stream)
+        if Functional in obj.__class__.__mro__:
+            return SerializeKerasModel.encode(obj, self.model_stream)
 
-            if isinstance(obj, type):
-                return SerializeType.encode(obj)
+        if isinstance(obj, type):
+            return SerializeType.encode(obj)
 
-            return super(JsonIO.BlueEncoder, self).default(obj)
+        return super(BlueEncoder, self).default(obj)
 
-        def encode(self, obj):
-            return super().encode(self.wrap_obj(obj)), self.model_stream
+    def encode(self, obj):
+        return super().encode(self.wrap_obj(obj)), self.model_stream
 
-        # Wrap and unwrap objects to store and read meta data associated with object
-        def wrap_obj(self, obj: Any, **metakwargs) -> Dict:
-            """Wrap object in a dictionary with meta data"""
-            dct_obj = {}
-            # Automatically add version
-            dct_obj["__version__"] = get_version()
-            # Add meta kwargs
-            dct_obj.update(metakwargs)
-            # The object is the main
-            dct_obj["__object__"] = obj
-            return dct_obj
-
-    class BlueDecoder(json.JSONDecoder):
-        def __init__(self, zipf=None, *args, **kwargs):
-            self.model_stream = {}
-            self.zipf = zipf
-            super().__init__(object_hook=self.deserialize_json, *args, **kwargs)
-
-        def deserialize_json(self, dct):
-            if "__type__.__name__" and "__type__.__module__" in dct:
-                cls = SerializeType.decode(dct)
-                return cls
-
-            # Generic object
-            if "__obj__.__name__" and "__obj__.__module__" in dct:
-                obj = SerializeObject.decode(dct)
-                return obj
-
-            if "__keras__model__" in dct:
-                dct = SerializeKerasModel.decode(dct, self.zipf)
-                return dct
-
-            return dct
-
-        def decode(self, s, zipf=NotImplemented):
-            obj = super().decode(s)
-            if "model" in obj:
-                return self.model_stream[obj["model"]]
-            return obj
-
-    # Wrap and unwrap objects to store and read meta data associated with object
-    @staticmethod
-    def wrap_obj(obj: Any, **metakwargs) -> Dict:
+    def wrap_obj(self, obj: Any, **metakwargs) -> Dict:
         """Wrap object in a dictionary with meta data"""
         dct_obj = {}
         # Automatically add version
@@ -251,11 +212,38 @@ class JsonIO:
         dct_obj["__object__"] = obj
         return dct_obj
 
-    @staticmethod
-    def unwrap_obj(dct: Dict) -> Any:
-        """Unwrap object from dictionary"""
-        return dct["__object__"]
 
+class BlueDecoder(json.JSONDecoder):
+    """
+    Subclass to extend JSONDecoder to handle more types
+    """
+
+    def __init__(self, zipf=None, *args, **kwargs):
+        self.model_stream = {}
+        self.zipf = zipf
+        super().__init__(object_hook=self.deserialize_json, *args, **kwargs)
+
+    def deserialize_json(self, dct):
+        if _EncodeDecode.TYPENAME and _EncodeDecode.TYPEMODULE in dct:
+            cls = SerializeType.decode(dct)
+            return cls
+
+        # Generic object
+        if _EncodeDecode.OBJNAME and _EncodeDecode.OBJMODULE in dct:
+            obj = SerializeObject.decode(dct)
+            return obj
+
+        if _EncodeDecode.KERASMODEL in dct:
+            dct = SerializeKerasModel.decode(dct, self.zipf)
+            return dct
+
+        return dct
+
+    def decode(self, s, zipf=NotImplemented):
+        obj = super().decode(s)
+        if "model" in obj:
+            return self.model_stream[obj["model"]]
+        return obj
 
 
 class ZipIO:
@@ -268,7 +256,7 @@ class ZipIO:
             raise ValueError("Not a bmf object")
 
     @staticmethod
-    def write_zip(filepath:str, objects:Dict[str,Any])->None:
+    def write_zip(filepath: str, objects: Dict[str, Any]) -> None:
         meta = {
             "blue_ml.__version__": get_version(),
             "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -286,9 +274,7 @@ class ZipIO:
 
             # Write a file directly into the zip file
             for key, value in objects.items():
-                json_obj, model_dct = json.dumps(
-                    value, indent=4, cls=JsonIO.BlueEncoder
-                )
+                json_obj, model_dct = json.dumps(value, indent=4, cls=BlueEncoder)
 
                 # Serialize object to json
 
@@ -296,10 +282,10 @@ class ZipIO:
                     # Save to zip file
                     fwrite.write(json_obj.encode("utf-8"))
 
-                if "__keras__model__" in model_dct:
+                if _EncodeDecode.KERASMODEL in model_dct:
                     # Serialize object to json
-                    model = model_dct["__keras__model__"]["model"]
-                    filepath = model_dct["__keras__model__"]["filepath"]
+                    model = model_dct[_EncodeDecode.KERASMODEL]["model"]
+                    filepath = model_dct[_EncodeDecode.KERASMODEL]["filepath"]
                     byte_io = BytesIO()
                     saving_lib._save_model_to_fileobj(
                         model, byte_io, weights_format="h5"
@@ -309,7 +295,7 @@ class ZipIO:
                         fwrite.write(byte_io.getvalue())
 
     @staticmethod
-    def read_zip(filepath:str)->Dict:
+    def read_zip(filepath: str) -> Dict:
         with zipfile.ZipFile(filepath, "r") as zipf:
             # Ensure that the zip file is a blue_ml file (.bmf) object
             ZipIO.verify_zip(zipf)
@@ -324,7 +310,7 @@ class ZipIO:
                 if filename_json not in filelist:
                     raise ValueError(f"Object {name} not found in zip file")
 
-                data = JsonIO.BlueDecoder(zipf=zipf).decode(
+                data = BlueDecoder(zipf=zipf).decode(
                     zipf.read(filename_json).decode("utf-8")
                 )
 

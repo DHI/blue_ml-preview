@@ -8,14 +8,6 @@ from blue_ml.io._io import ZipIO
 from .._timeseries import Timeseries, _TimeseriesData
 
 
-def read(filename: str):
-    """Read a pipeline from a file"""
-    obj = ZipIO.read_zip(filename)["blue_ml_pipeline"]
-    if not isinstance(obj, (Pipeline, BluePipeline)):
-        raise ValueError(f"Object loaded from {filename} is not a valid Pipeline.")
-    return obj
-
-
 class BlueAdapter:
     """Adapter for BlueML containers. Unstable, but works for proof of concept."""
 
@@ -193,8 +185,7 @@ class BluePipeline(Pipeline):
     @staticmethod
     def read(filename: str) -> "BluePipeline":
         """Read a pipeline from a file"""
-        with open(filename, "rb") as f:
-            obj = _RestrictedUnpickler(f).load()
+        obj = ZipIO.read_zip(filename)["blue_ml_pipeline"]
         if not isinstance(obj, (Pipeline, BluePipeline)):
             raise ValueError(f"Object loaded from {filename} is not a valid Pipeline.")
         return obj

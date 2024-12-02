@@ -145,6 +145,8 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         features_as_df = x.features.to_dataframe().copy()
         targets_as_df = x.targets.to_dataframe().copy()
 
+        assert x.n_time > self.max_n_lags, "Timeseries is too short for the max_n_lags"
+
         # TODO: Improve, this only works if there is only one target
         if len(targets_as_df.columns) == 1:
             y = targets_as_df.iloc[:, 0].values

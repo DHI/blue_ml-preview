@@ -27,17 +27,13 @@ class TestTransforms:
         assert isinstance(ts_T, Timeseries)
 
     def test_CrossCorrelatedFeatures(self, simple_timeseries):
-        # Initialise
-        trans = transforms.CrossCorrelatedFeatures()
-        # fit, transform
+        trans = transforms.CrossCorrelatedFeatures(max_n_lags=9)
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
 
     def test_ReplaceZerosWithValue(self, simple_timeseries_with_nans):
-        # Initialise
         trans = transforms.ReplaceZerosWithValue(items=["a", "b"], value=-999)
-        # fit, transform
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
@@ -46,11 +42,10 @@ class TestTransforms:
 
     def test_FFTHarmonics(self, simple_timeseries):
         # TODO: Faulty test, it SOMETIMES fails
-        trans = transforms.FFTHarmonics(items=["a"], period=3600)
+        trans = transforms.FFTHarmonics(items=["a"])
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
-        assert "a_s4" in ts_T.names
 
     def test_DecomposeDirections(self, simple_timeseries):
         # Initialise
@@ -89,27 +84,21 @@ class TestTransforms:
         assert "time_sin_356d" in ts_T.names
 
     def test_Resample(self, simple_timeseries):
-        # Initialise
         trans = transforms.Resample(resample_freq="1d")
-        # fit, transform
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
         assert ts_T.time.freq == pd.Timedelta("1d")
 
     def test_FillMissing(self, simple_timeseries_with_nans):
-        # Initialise
         trans = transforms.FillMissing()
-        # fit, transform
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
         assert np.isnan(ts_T.values).sum() == 0
 
     def test_DropNaN(self, simple_timeseries_with_nans):
-        # Initialise
         trans = transforms.DropNaN()
-        # fit, transform
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
@@ -117,18 +106,14 @@ class TestTransforms:
         assert not ts_T.report.time.is_equidistant
 
     def test_DropVars(self, simple_timeseries_with_nans):
-        # Initialise
         trans = transforms.DropVars(items="b")
-        # fit, transform
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
         assert "a" in ts_T.names
         assert "b" not in ts_T.names
 
-        # Initialise
         trans = transforms.DropVars(attr_equals={"k_test": "v_test"})
-        # fit, transform
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)

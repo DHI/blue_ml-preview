@@ -112,8 +112,8 @@ def simple_timeseries(features_as_df, targets_as_df):
 
 
 @fixture
-def simple_timeseries_with_nans(features_with_nans, targets_as_df):
-    return Timeseries(features=features_with_nans, targets=targets_as_df, attrs={"a": {"k_test": "v_test"}})
+def simple_timeseries_with_nans(features_with_nans_as_df, targets_as_df):
+    return Timeseries(features=features_with_nans_as_df, targets=targets_as_df, attrs={"a": {"k_test": "v_test"}})
 
 
 @fixture

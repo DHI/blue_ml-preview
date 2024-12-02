@@ -7,11 +7,10 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 from blue_ml.timeseries import Timeseries
-from blue_ml.io._io import _RestrictedUnpickler
+from blue_ml.io._io import ZipIO
 
 
 class BlueMLModel(ABC):
-
     @abstractmethod
     def __init__(self, params: Optional[dict] = None):
         self.model = None
@@ -20,7 +19,6 @@ class BlueMLModel(ABC):
         self,
         series: Timeseries,
     ):
-
         X_ = series.features.values
         y_ = series.targets.values
         if y_.shape[1] == 1:
@@ -32,7 +30,6 @@ class BlueMLModel(ABC):
         self,
         series: Timeseries,
     ) -> Timeseries:
-
         X_ = series.features.values
         # TODO: This step should not be necessary. There is a problem
         # when sklearn calls a transform method, that could be overwriting
@@ -61,8 +58,9 @@ class BlueMLModel(ABC):
         return ts
 
     @staticmethod
-    def _convert_numpy_to_dataarray(x: np.ndarray, time_index: pd.Index) -> xr.DataArray:
-
+    def _convert_numpy_to_dataarray(
+        x: np.ndarray, time_index: pd.Index
+    ) -> xr.DataArray:
         dim0, dim1 = "time", "lead_time"
         coords = {dim0: time_index}
         output_shape = x.shape
@@ -95,7 +93,7 @@ class BlueMLModel(ABC):
         """
 
         with open(filename, "rb") as f:
-            obj = _RestrictedUnpickler(f).load()
+            obj = ZipIO.read_zip(filename)["blue_ml_model"]
         if not isinstance(obj, (BlueMLModel)):
             raise ValueError(f"Object loaded from {filename} is not a valid Model.")
 
@@ -116,5 +114,4 @@ class BlueMLModel(ABC):
         -------
         None
         """
-        with open(filename, "wb") as f:
-            pickle.dump(self, f)
+        ZipIO.write_zip(filename, {"blue_ml_model": self})

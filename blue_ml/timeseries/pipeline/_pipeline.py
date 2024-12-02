@@ -3,7 +3,7 @@ import pickle
 from sklearn.pipeline import Pipeline
 from sklearn.utils._set_output import ADAPTERS_MANAGER, _wrap_method_output, get_columns
 
-from blue_ml.io._io import _RestrictedUnpickler
+from blue_ml.io._io import ZipIO
 
 from .._timeseries import Timeseries, _TimeseriesData
 
@@ -177,19 +177,19 @@ class BluePipeline(Pipeline):
             # Only wrap methods defined by cls itself
             if "inverse_transform" not in step.__class__.__dict__:
                 continue
-            wrapped_method = _wrap_method_output(getattr(step.__class__, "inverse_transform"), "transform")
+            wrapped_method = _wrap_method_output(
+                getattr(step.__class__, "inverse_transform"), "transform"
+            )
             setattr(step.__class__, "inverse_transform", wrapped_method)
 
     @staticmethod
     def read(filename: str) -> "BluePipeline":
         """Read a pipeline from a file"""
-        with open(filename, "rb") as f:
-            obj = _RestrictedUnpickler(f).load()
+        obj = ZipIO.read_zip(filename)["blue_ml_pipeline"]
         if not isinstance(obj, (Pipeline, BluePipeline)):
             raise ValueError(f"Object loaded from {filename} is not a valid Pipeline.")
         return obj
 
     def write(self, filename: str) -> None:
         """Write a pipeline to a file"""
-        with open(filename, "wb") as f:
-            pickle.dump(self, f)
+        ZipIO.write_zip(filename, {"blue_ml_pipeline": self})

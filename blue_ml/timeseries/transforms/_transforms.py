@@ -52,7 +52,14 @@ class AppliedFunction(GenericFeatureTransformer):
 
 
 class IncludeTemporalDifference(GenericFeatureTransformer):
-    # TODO: Add docstring
+    """Transformer that adds the temporal differences of the passed features
+
+    Parameters
+    ----------
+    order : int, optional
+        Order of differencing, by default 1
+    """
+
     def __init__(self, order: int = 1, **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.order = order
@@ -81,9 +88,12 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
     Parameters
     ----------
     cc_threshold : float, optional
-        _description_, by default 0.5
+        Threshold to identify significant crosscorrelations, by default 0.5
     max_n_lags : int, optional
-        _description_, by default 48
+        Max number of lags to look for significant crosscorrelation, by default 48
+    include_only_max_corr: bool optional
+        Parameter indicating whether to include only the lagged feature that corresponds to the max
+        correlation
     """
 
     def __init__(

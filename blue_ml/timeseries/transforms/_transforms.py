@@ -96,6 +96,30 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
         self.cc_threshold = cc_threshold
         self.max_n_lags = max_n_lags
 
+    def shift_feature(self, y: np.ndarray, feature: pd.Series, feature_attrs: dict) -> pd.Series:
+        ccf_as_series = crosscorrelation(x=feature.values, y=y, nlags=self.max_n_lags)
+        ccf_as_series.name = feature.name
+        corr_is_significant = ccf_as_series.abs().max() > self.cc_threshold
+        # We only include features when their past values impact present target values
+        max_lag = -ccf_as_series.abs().idxmax()
+        corr_is_temporally_reasonable = max_lag > 0
+        if corr_is_significant and corr_is_temporally_reasonable:
+            item = BlueItem.from_name_and_attrs(feature.name, feature_attrs)
+            newcol = item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
+            shifted_feature = feature.shift(max_lag)
+            shifted_feature.name = newcol
+            return shifted_feature
+        else:
+            return feature
+
+    @staticmethod
+    def _set_dataset_with_attributes(data_as_df: pd.DataFrame, attributes: dict) -> xr.Dataset:
+        data_as_ds = xr.Dataset.from_dataframe(data_as_df)
+        for name, attrs in attributes.items():
+            if name in data_as_ds.variables:
+                data_as_ds[name].attrs = attrs
+        return data_as_ds
+
     def transform(self, x: Timeseries, **params):
 
         features_as_df = x.features.to_dataframe().copy()
@@ -106,33 +130,18 @@ class IncludeCorrelatedLaggedFeatures(GenericFeatureTransformer):
             y = targets_as_df.iloc[:, 0].values
             attributes = {var: x._ds[var].attrs for var in x.names}
             for name in x.features.names:
-                feature_values = features_as_df[name].values
-                ccf_as_series = crosscorrelation(x=feature_values, y=y, nlags=self.max_n_lags)
-                ccf_as_series.name = name
-                corr_is_significant = ccf_as_series.abs().max() > self.cc_threshold
-                # We only include features when their past values impact present target values
-                max_lag = -ccf_as_series.abs().idxmax()
-                corr_is_temporally_reasonable = max_lag > 0
-                if corr_is_significant and corr_is_temporally_reasonable:
-                    item = BlueItem.from_name_and_attrs(name, x[name].attrs)
-                    newcol = item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
-                    features_as_df[newcol] = features_as_df[name].shift(max_lag)
+                feature = features_as_df[name].copy()
+                new_feature = self.shift_feature(y, feature, x[name].attrs)
+                if new_feature.name != name:
+                    features_as_df[new_feature.name] = new_feature
                     features_as_df.drop(columns=[name], inplace=True)
-
-                    attributes[newcol] = attributes[name]
+                    attributes[new_feature.name] = attributes[name]
                     del attributes[name]
 
             features_as_df = features_as_df.dropna()
             targets_as_df = targets_as_df.loc[features_as_df.index].copy()
-
-            features_with_lags = xr.Dataset.from_dataframe(features_as_df)
-            targets_with_lags = xr.Dataset.from_dataframe(targets_as_df)
-
-            for name, attrs in attributes.items():
-                try:
-                    features_with_lags[name].attrs = attrs
-                except KeyError:
-                    targets_with_lags[name].attrs = attrs
+            features_with_lags = self._set_dataset_with_attributes(features_as_df, attributes)
+            targets_with_lags = self._set_dataset_with_attributes(targets_as_df, attributes)
 
             return Timeseries(targets=targets_with_lags, features=features_with_lags)
         else:

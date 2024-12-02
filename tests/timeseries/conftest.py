@@ -6,7 +6,7 @@ from blue_ml import Timeseries
 
 
 @fixture
-def features_as_array():
+def features_as_array() -> np.ndarray:
     features = np.array(
         [
             [-1.49796895, -0.82252252, 0.56092472],
@@ -25,7 +25,7 @@ def features_as_array():
 
 
 @fixture
-def targets_as_array():
+def targets_as_array() -> np.ndarray:
     targets = np.array(
         [
             [0.71877297],
@@ -44,7 +44,14 @@ def targets_as_array():
 
 
 @fixture
-def features_and_targets_as_array(features_as_array, targets_as_array):
+def features_with_nans(features_as_array) -> np.ndarray:
+    features_with_zeros_and_nans = np.where(features_as_array > 0.9, np.nan, features_as_array)
+    features_with_zeros_and_nans = np.where(features_as_array < -0.98, 0, features_with_zeros_and_nans)
+    return features_with_zeros_and_nans
+
+
+@fixture
+def features_and_targets_as_array(features_as_array, targets_as_array) -> np.ndarray:
     return np.concatenate([features_as_array, targets_as_array], axis=1)
 
 
@@ -67,6 +74,11 @@ def simple_target_names():
 @fixture
 def features_as_df(features_as_array, time_index, simple_feature_names):
     return pd.DataFrame(features_as_array, index=time_index, columns=simple_feature_names)
+
+
+@fixture
+def features_with_nans_as_df(features_with_nans, time_index, simple_feature_names):
+    return pd.DataFrame(features_with_nans, index=time_index, columns=simple_feature_names)
 
 
 @fixture
@@ -97,6 +109,11 @@ def target_as_dataarray(targets_as_array, simple_target_names):
 @fixture
 def simple_timeseries(features_as_df, targets_as_df):
     return Timeseries(features=features_as_df, targets=targets_as_df, attrs={"a": {"k_test": "v_test"}})
+
+
+@fixture
+def simple_timeseries_with_nans(features_with_nans, targets_as_df):
+    return Timeseries(features=features_with_nans, targets=targets_as_df, attrs={"a": {"k_test": "v_test"}})
 
 
 @fixture

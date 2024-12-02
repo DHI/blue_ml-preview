@@ -48,9 +48,7 @@ class TestTransforms:
         assert isinstance(ts_T, Timeseries)
 
     def test_DecomposeDirections(self, simple_timeseries):
-        # Initialise
         trans = transforms.DecomposeDirections(items=["a"])
-        # fit, transform
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
@@ -58,25 +56,19 @@ class TestTransforms:
         assert "a_Y" in ts_T.names
 
     def test_AssertNames(self, simple_timeseries):
-        # Initialise
         trans = transforms.AssertNames(feature_names=["a", "b", "c"], target_names=["z"])
-        # fit, transform
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
 
         with pytest.raises(Exception) as e_info:
-            # Initialise
             trans = transforms.AssertNames(feature_names=["this", "should", "fail"], target_names=["z"])
-            # fit, transform
             ts_T = trans.fit_transform(simple_timeseries)
 
             assert isinstance(ts_T, Timeseries)
 
     def test_TimeAsFeature(self, simple_timeseries):
-        # Initialise
         trans = transforms.TimeAsFeature(period="356d")
-        # fit, transform
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)

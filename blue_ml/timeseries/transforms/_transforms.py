@@ -386,6 +386,8 @@ class FFTHarmonics(LimitedFeatureTransformer):
                     data=new_data,
                     names=[new_name],
                 )
+            
+            x_out = x_out.drop(item_name)
 
         return x_out
 

@@ -274,6 +274,22 @@ def arbitrary_vector():
         ]
     )
 
+@fixture
+def arbitrary_periodic_series(long_time_index):
+    freq1 = 0.0001
+    freq2 = 0.00005
+    amplitude1 = 1.0
+    amplitude2 = 3.0
+
+    time_in_seconds = (long_time_index - long_time_index[0]).total_seconds()
+
+    signal1 = amplitude1 * np.sin(2 * np.pi * freq1 * time_in_seconds)
+    signal2 = amplitude2 * np.sin(2 * np.pi * freq2 * time_in_seconds)
+
+    signal = signal1 + signal2
+
+    return pd.Series(signal, index=long_time_index, name="d")
+
 
 @fixture
 def features_with_nans(features_as_array) -> np.ndarray:
@@ -348,7 +364,7 @@ def long_targets_as_df(long_targets_as_array, long_time_index, simple_target_nam
 
 
 @fixture
-def features_as_dataarray(features_as_array, simple_feature_names):
+def features_as_dataarray(features_as_array, simple_feature_names, time_index):
     return xr.DataArray(
         features_as_array,
         coords={"time": time_index, "variable": simple_feature_names},
@@ -358,7 +374,7 @@ def features_as_dataarray(features_as_array, simple_feature_names):
 
 
 @fixture
-def target_as_dataarray(targets_as_array, simple_target_names):
+def target_as_dataarray(targets_as_array, simple_target_names, time_index):
     return xr.DataArray(
         targets_as_array,
         coords={"time": time_index, "variable": simple_target_names},

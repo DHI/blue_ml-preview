@@ -28,7 +28,7 @@ def initialized_zero_replacing_transformer():
 
 @fixture
 def initialized_fft_harmonics_transformer():
-    return FFTHarmonics(items=["a"])
+    return FFTHarmonics(items=["d"])
 
 @fixture
 def initialized_temporal_difference_transformer():

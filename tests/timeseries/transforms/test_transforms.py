@@ -10,30 +10,39 @@ CONFIG.strict_source_seperator = False
 class TestAppliedFunction:
 
     def test_returns_timeseries(self, simple_timeseries, initialized_applied_fun_transformer):
-        ts_T = initialized_applied_fun_transformer.fit_transform(simple_timeseries)
-        assert isinstance(ts_T, Timeseries)
+        transformed_ts = initialized_applied_fun_transformer.fit_transform(simple_timeseries)
+        assert isinstance(transformed_ts, Timeseries)
 
     def test_transformation(self, simple_timeseries, initialized_applied_fun_transformer):
-        ts_T = initialized_applied_fun_transformer.fit_transform(simple_timeseries)
-        assert np.allclose(ts_T.values * -1 - simple_timeseries.values, 0)
+        transformed_ts = initialized_applied_fun_transformer.fit_transform(simple_timeseries)
+        assert np.allclose(transformed_ts.values * -1 - simple_timeseries.values, 0)
 
 
 class TestReplaceZeroWithValue:
 
     def test_returns_timeseries(self, simple_timeseries, initialized_zero_replacing_transformer):
-        ts_T = initialized_zero_replacing_transformer.fit_transform(simple_timeseries)
-        assert isinstance(ts_T, Timeseries)
+        transformed_ts = initialized_zero_replacing_transformer.fit_transform(simple_timeseries)
+        assert isinstance(transformed_ts, Timeseries)
 
     def test_transformation(self, simple_timeseries_with_zeros, initialized_zero_replacing_transformer):
-        ts_T = initialized_zero_replacing_transformer.fit_transform(simple_timeseries_with_zeros)
-        assert -999 in ts_T["b"].values
-        assert -999 not in ts_T["c"].values
+        transformed_ts = initialized_zero_replacing_transformer.fit_transform(simple_timeseries_with_zeros)
+        assert -999 in transformed_ts["b"].values
+        assert -999 not in transformed_ts["c"].values
 
 class TestFFTHarmonics:
 
-    def test_returns_timeseries(self, simple_timeseries, initialized_fft_harmonics_transformer):
-        ts_T = initialized_fft_harmonics_transformer.fit_transform(simple_timeseries)
-        assert isinstance(ts_T, Timeseries)
+    def test_returns_timeseries(self, long_timeseries, arbitrary_periodic_series, initialized_fft_harmonics_transformer):
+        long_timeseries.add_feature(arbitrary_periodic_series)
+        transformed_ts = initialized_fft_harmonics_transformer.fit_transform(long_timeseries)
+        assert isinstance(transformed_ts, Timeseries)
+
+    def test_transformation(self, long_timeseries, arbitrary_periodic_series, initialized_fft_harmonics_transformer):
+        long_timeseries.add_feature(arbitrary_periodic_series)
+        transformed_ts = initialized_fft_harmonics_transformer.fit_transform(long_timeseries)
+
+        assert "d_cos1" in transformed_ts.names
+        assert "d" not in transformed_ts.names
+
 
 class TestIncludeTemporalDifference:
 

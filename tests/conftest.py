@@ -277,9 +277,13 @@ def arbitrary_vector():
 
 @fixture
 def features_with_nans(features_as_array) -> np.ndarray:
-    features_with_zeros_and_nans = np.where(features_as_array > 0.9, np.nan, features_as_array)
-    features_with_zeros_and_nans = np.where(features_as_array < -0.98, 0, features_with_zeros_and_nans)
-    return features_with_zeros_and_nans
+    features_with_nans = np.where(features_as_array > 0.9, np.nan, features_as_array)
+    return features_with_nans
+
+@fixture
+def features_with_zeros(features_as_array) -> np.ndarray:
+    features_with_zeros = np.where(features_as_array < -0.98, 0, features_as_array)
+    return features_with_zeros
 
 
 @fixture
@@ -322,6 +326,10 @@ def features_as_df(features_as_array, time_index, simple_feature_names):
 @fixture
 def features_with_nans_as_df(features_with_nans, time_index, simple_feature_names):
     return pd.DataFrame(features_with_nans, index=time_index, columns=simple_feature_names)
+
+@fixture
+def features_with_zeros_as_df(features_with_zeros, time_index, simple_feature_names):
+    return pd.DataFrame(features_with_zeros, index=time_index, columns=simple_feature_names)
 
 
 @fixture
@@ -372,6 +380,10 @@ def simple_timeseries(features_as_df, targets_as_df, simple_attributes):
 @fixture
 def simple_timeseries_with_nans(features_with_nans_as_df, targets_as_df, simple_attributes):
     return Timeseries(features=features_with_nans_as_df, targets=targets_as_df, attrs=simple_attributes)
+
+@fixture
+def simple_timeseries_with_zeros(features_with_zeros_as_df, targets_as_df, simple_attributes):
+    return Timeseries(features=features_with_zeros_as_df, targets=targets_as_df, attrs=simple_attributes)
 
 
 @fixture

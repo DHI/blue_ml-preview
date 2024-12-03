@@ -7,53 +7,60 @@ from blue_ml import Timeseries, transforms, CONFIG
 CONFIG.strict_source_seperator = False
 
 
-class TestTransforms:
+class TestAppliedFunction:
 
-    def test_AppliedFunction(self, simple_timeseries):
-
-        def func(x):
-            return x * -1
-
-        trans = transforms.AppliedFunction(func)
-        ts_T = trans.fit_transform(simple_timeseries)
-
+    def test_returns_timeseries(self, simple_timeseries, initialized_applied_fun_transformer):
+        ts_T = initialized_applied_fun_transformer.fit_transform(simple_timeseries)
         assert isinstance(ts_T, Timeseries)
+
+    def test_transformation(self, simple_timeseries, initialized_applied_fun_transformer):
+        ts_T = initialized_applied_fun_transformer.fit_transform(simple_timeseries)
         assert np.allclose(ts_T.values * -1 - simple_timeseries.values, 0)
 
-    def test_IncludeTemporalDifference(self, simple_timeseries):
-        trans = transforms.IncludeTemporalDifference()
-        ts_T = trans.fit_transform(simple_timeseries)
 
+class TestReplaceZeroWithValue:
+
+    def test_returns_timeseries(self, simple_timeseries, initialized_zero_replacing_transformer):
+        ts_T = initialized_zero_replacing_transformer.fit_transform(simple_timeseries)
         assert isinstance(ts_T, Timeseries)
 
-    def test_CrossCorrelatedFeatures(self, simple_timeseries):
-        trans = transforms.CrossCorrelatedFeatures(max_n_lags=9)
-        ts_T = trans.fit_transform(simple_timeseries)
-
-        assert isinstance(ts_T, Timeseries)
-
-    def test_ReplaceZerosWithValue(self, simple_timeseries_with_nans):
-        trans = transforms.ReplaceZerosWithValue(items=["a", "b"], value=-999)
-        ts_T = trans.fit_transform(simple_timeseries_with_nans)
-
-        assert isinstance(ts_T, Timeseries)
+    def test_transformation(self, simple_timeseries_with_zeros, initialized_zero_replacing_transformer):
+        ts_T = initialized_zero_replacing_transformer.fit_transform(simple_timeseries_with_zeros)
         assert -999 in ts_T["b"].values
         assert -999 not in ts_T["c"].values
 
-    def test_FFTHarmonics(self, simple_timeseries):
-        # TODO: Faulty test, it SOMETIMES fails
-        trans = transforms.FFTHarmonics(items=["a"])
-        ts_T = trans.fit_transform(simple_timeseries)
+class TestFFTHarmonics:
 
+    def test_returns_timeseries(self, simple_timeseries, initialized_fft_harmonics_transformer):
+        ts_T = initialized_fft_harmonics_transformer.fit_transform(simple_timeseries)
         assert isinstance(ts_T, Timeseries)
 
-    def test_DecomposeDirections(self, simple_timeseries):
-        trans = transforms.DecomposeDirections(items=["a"])
-        ts_T = trans.fit_transform(simple_timeseries)
+class TestIncludeTemporalDifference:
 
+    def test_returns_timeseries(self, simple_timeseries, initialized_temporal_difference_transformer):
+        ts_T = initialized_temporal_difference_transformer.fit_transform(simple_timeseries)
         assert isinstance(ts_T, Timeseries)
+
+class TestCrossCorrelatedFeatures:
+
+    def test_returns_timeseries(self, simple_timeseries, initialized_cross_correlated_features_transformer):
+        ts_T = initialized_cross_correlated_features_transformer.fit_transform(simple_timeseries)
+        assert isinstance(ts_T, Timeseries)
+
+
+class TestDecomposeDirections:
+
+    def test_returns_timeseries(self, simple_timeseries, initialized_decompose_directions_transformer):
+        ts_T = initialized_decompose_directions_transformer.fit_transform(simple_timeseries)
+        assert isinstance(ts_T, Timeseries)
+
+    def test_transformation(self, simple_timeseries, initialized_decompose_directions_transformer):
+        ts_T = initialized_decompose_directions_transformer.fit_transform(simple_timeseries)
         assert "a_X" in ts_T.names
         assert "a_Y" in ts_T.names
+
+
+class TestOtherTransforms:
 
     def test_AssertNames(self, simple_timeseries):
         trans = transforms.AssertNames(feature_names=["a", "b", "c"], target_names=["z"])

@@ -214,9 +214,6 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
         self.grouped_order = grouped_order
         self.replace = replace
 
-    def look_for_correlations():
-        pass
-
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
 

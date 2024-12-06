@@ -199,6 +199,8 @@ class _TSDataFormatMapper:
             return self._mikeiods_to_ds(data)
         elif isinstance(data, mikeio.DataArray):
             return self._mikeioda_to_ds(data)
+        elif isinstance(data, _TimeseriesData):
+            return data._ds
         else:
             raise ValueError(f"Cannot set item from data type {type(data)}")
 
@@ -262,33 +264,30 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             self._feature_names = []
             self._target_names = []
 
-        def load_data_from_similar_class():
+        def load_data_from_similar_class(data):
             if data is not None:
                 if isinstance(data, xr.Dataset):
-                    self._ds = data
-                if isinstance(data, Timeseries):
-                    self._ds = data._ds.copy()
-                    self._feature_names = data._feature_names.copy()
-                    self._target_names = data._target_names.copy()
-                if isinstance(data, _TimeseriesData):
-                    self._ds = data._ds.copy()
-                    if data._item_class_ == ItemClass.FEATURE:
-                        self._feature_names = data.ts._feature_names.copy()
-                    if data._item_class_ == ItemClass.TARGET:
-                        self._target_names = data.ts._target_names.copy()
+                    ds = data.copy()
+                elif isinstance(data, Timeseries):
+                    ds = data._ds.copy()
+                elif isinstance(data, _TimeseriesData):
+                    ds = data._ds.copy()
+                elif isinstance(data, pd.DataFrame):
+                    ds = data.to_xarray()
+                elif isinstance(data, pd.Series):
+                    ds = data.to_frame().to_xarray()
 
-        def initialize_features_and_targets():
+                self._ds = ds
+
+        def initialize_features_and_targets(features, targets):
+            if isinstance(data, Timeseries):
+                features = data.features
+                targets = data.targets
+
             if features is not None:
                 self.add_feature(features, join=join)
-
             if targets is not None:
                 self.add_target(targets, join=join)
-
-            # TODO: smelly method with the kwargs, need to make it more robust
-            if "_feature_names" in kwargs:
-                self._feature_names = kwargs["_feature_names"]
-            if "_target_names" in kwargs:
-                self._target_names = kwargs["_target_names"]
 
             self.features = TimeseriesFeatures(self)
             self.targets = TimeseriesTargets(self)
@@ -304,8 +303,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             self.plot = Timeseries.plotter(self)
 
         initialize_empty_elements()
-        load_data_from_similar_class()
-        initialize_features_and_targets()
+        load_data_from_similar_class(data)
+        initialize_features_and_targets(features, targets)
         add_attrs()
         initialize_report()
         initialize_plotter()
@@ -523,9 +522,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         ).to_dataset("columns")
         for name in target_names:
             column_names.remove(name)
-        return cls(
-            data, attrs=attrs, _feature_names=column_names, _target_names=target_names
-        )
+        return cls(features=data[column_names], targets=data[target_names], attrs=attrs)
 
     @classmethod
     def from_dataframe(
@@ -858,9 +855,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         def include_new_names(item_names: List[str]):
             if feature_or_target == ItemClass.FEATURE:
-                [self._feature_names.append(name) for name in item_names]
+                self._feature_names.extend(item_names)
             elif feature_or_target == ItemClass.TARGET:
-                [self._target_names.append(name) for name in item_names]
+                self._target_names.extend(item_names)
 
         def merge_new_data_and_store(data: xr.Dataset, join: str):
             if self.n_time == 0:
@@ -871,7 +868,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
             self._ds = xr.merge([self._ds, data], join=join)
-            self._ds = self._ds[self._feature_names + self._target_names]
+            self._ds = self._ds[self.names]
 
         def update_attributes(item_names: List[str]):
             if attrs is not None:
@@ -905,6 +902,22 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         update_attributes(original_item_names)
         if not self._validate_names():
             raise ValueError("Names do not match")
+
+    @staticmethod
+    def _get_data_names(
+        data: mikeio.DataArray | pd.DataFrame | pd.Series | xr.Dataset | Timeseries,
+    ) -> List[str]:
+        if isinstance(data, mikeio.DataArray):
+            # TODO: how to select names in a mikeio DataArray?
+            return [data.name]
+        elif isinstance(data, pd.DataFrame):
+            return list(data.columns)
+        elif isinstance(data, pd.Series):
+            return [data.name]
+        elif isinstance(data, xr.Dataset):
+            return list(data.data_vars)
+        elif isinstance(data, Timeseries):
+            return data.names
 
     def add_feature(
         self,

@@ -332,7 +332,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             target_names = [i for i in key for k in self._target_names if i == k]
             ds_sel = self._ds[feature_names + target_names]
             return Timeseries(
-                ds_sel, _feature_names=feature_names, _target_names=target_names
+                features=ds_sel[feature_names], targets=ds_sel[target_names]
             )
 
     def __setitem__(self, key, value):
@@ -600,7 +600,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             else:
                 raise ValueError("Unsupported item class")
 
-        return cls(data=ds, _feature_names=feature_names, _target_names=target_names)
+        return cls(features=ds[feature_names], targets=ds[target_names])
 
     @classmethod
     def from_darts(
@@ -963,18 +963,18 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         ts._ds = ts._ds.drop_vars(value)
 
         # Can't iterate and remove at the same time
-        _feature_names = ts._feature_names.copy()
+        feature_names = ts._feature_names.copy()
         for v in ts._feature_names:
             if v not in ts._ds.data_vars:
-                _feature_names.remove(v)
+                feature_names.remove(v)
 
-        _target_names = ts._target_names.copy()
+        target_names = ts._target_names.copy()
         for v in ts._target_names:
             if v not in ts._ds.data_vars:
-                _target_names.remove(v)
+                target_names.remove(v)
 
-        ts._feature_names = _feature_names
-        ts._target_names = _target_names
+        ts._feature_names = feature_names
+        ts._target_names = target_names
 
         return ts
 
@@ -994,7 +994,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             **indexers_kwargs,
         )
         return Timeseries(
-            ds, _feature_names=self._feature_names, _target_names=self._target_names
+            features=ds[self._feature_names], targets=ds[self._target_names]
         )
 
     def isel(
@@ -1008,7 +1008,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
         return Timeseries(
-            ds, _feature_names=self._feature_names, _target_names=self._target_names
+            features=ds[self._feature_names], targets=ds[self._target_names]
         )
 
     def split(self, locations=[0.7, 0.9], incl_start=True, incl_end=True):

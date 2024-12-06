@@ -1246,12 +1246,12 @@ class _TimeseriesData(Timeseries):
 
     def __repr__(self):
         return self._ds.__repr__().replace(
-            "xarray.Dataset", f"Timeseries.{self._item_class_}View"
+            "xarray.Dataset", f"Timeseries.{self._item_class}View"
         )
 
     def _repr_html_(self):
         return self._ds._repr_html_().replace(
-            "xarray.Dataset", f"Timeseries.{self._item_class_}View"
+            "xarray.Dataset", f"Timeseries.{self._item_class}View"
         )
 
     def to_dataframe(self) -> pd.DataFrame:
@@ -1261,36 +1261,10 @@ class _TimeseriesData(Timeseries):
     def _ds(self):
         return self.ts._ds[self.names]
 
-    @property
-    def _feature_names(self):
-        if self._item_class_ == ItemClass.FEATURE:
-            return self.ts._feature_names
-        else:
-            return []
-
-    @property
-    def _target_names(self):
-        if self._item_class_ == ItemClass.TARGET:
-            return self.ts._target_names
-        else:
-            return []
-
-    def drop(self, value):
-        fv = self.copy()
-        ts = self.ts.copy()
-        ts._ds = ts._ds.drop_vars(value)
-        if ts.is_feature(value):
-            ts._feature_names.remove(value)
-        if ts.is_target(value):
-            ts._target_names.remove(value)
-        fv.ts = ts
-        return fv
-
 
 class TimeseriesFeatures(_TimeseriesData):
     def __init__(self, ts: Timeseries):
         self.ts = ts
-        self._item_class_ = ItemClass.FEATURE
 
     def __setitem__(self, key, value):
         if key in self._feature_names:
@@ -1299,7 +1273,19 @@ class TimeseriesFeatures(_TimeseriesData):
             self.add_feature(value, names=[key])
 
     def contains_item(self, name: str):
-        return super().contains_item(name, item_class=ItemClass.FEATURE)
+        return super().contains_item(name, item_class=self._item_class)
+
+    @property
+    def _item_class(self):
+        return ItemClass.FEATURE
+
+    @property
+    def _feature_names(self):
+        return self.ts._feature_names
+
+    @property
+    def _target_names(self):
+        return []
 
     def add_feature(
         self,
@@ -1322,7 +1308,6 @@ class TimeseriesFeatures(_TimeseriesData):
 class TimeseriesTargets(_TimeseriesData):
     def __init__(self, ts: Timeseries):
         self.ts = ts
-        self._item_class_ = ItemClass.TARGET
 
     def __setitem__(self, key, value):
         if key in self._target_names:
@@ -1331,7 +1316,19 @@ class TimeseriesTargets(_TimeseriesData):
             self.add_target(value, names=[key])
 
     def contains_item(self, name: str):
-        return super().contains_item(name, item_class=ItemClass.TARGET)
+        return super().contains_item(name, item_class=self._item_class)
+
+    @property
+    def _item_class(self):
+        return ItemClass.TARGET
+
+    @property
+    def _feature_names(self):
+        return []
+
+    @property
+    def _target_names(self):
+        return self.ts._target_names
 
     def add_target(
         self,

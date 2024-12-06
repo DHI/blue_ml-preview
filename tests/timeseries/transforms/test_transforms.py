@@ -8,77 +8,122 @@ CONFIG.strict_source_seperator = False
 
 
 class TestAppliedFunction:
-
-    def test_returns_timeseries(self, simple_timeseries, initialized_applied_fun_transformer):
-        transformed_ts = initialized_applied_fun_transformer.fit_transform(simple_timeseries)
+    def test_returns_timeseries(
+        self, simple_timeseries, initialized_applied_fun_transformer
+    ):
+        transformed_ts = initialized_applied_fun_transformer.fit_transform(
+            simple_timeseries
+        )
         assert isinstance(transformed_ts, Timeseries)
 
-    def test_transformation(self, simple_timeseries, initialized_applied_fun_transformer):
-        transformed_ts = initialized_applied_fun_transformer.fit_transform(simple_timeseries)
+    def test_transformation(
+        self, simple_timeseries, initialized_applied_fun_transformer
+    ):
+        transformed_ts = initialized_applied_fun_transformer.fit_transform(
+            simple_timeseries
+        )
         assert np.allclose(transformed_ts.values * -1 - simple_timeseries.values, 0)
 
 
 class TestReplaceZeroWithValue:
-
-    def test_returns_timeseries(self, simple_timeseries, initialized_zero_replacing_transformer):
-        transformed_ts = initialized_zero_replacing_transformer.fit_transform(simple_timeseries)
+    def test_returns_timeseries(
+        self, simple_timeseries, initialized_zero_replacing_transformer
+    ):
+        transformed_ts = initialized_zero_replacing_transformer.fit_transform(
+            simple_timeseries
+        )
         assert isinstance(transformed_ts, Timeseries)
 
-    def test_transformation(self, simple_timeseries_with_zeros, initialized_zero_replacing_transformer):
-        transformed_ts = initialized_zero_replacing_transformer.fit_transform(simple_timeseries_with_zeros)
+    def test_transformation(
+        self, simple_timeseries_with_zeros, initialized_zero_replacing_transformer
+    ):
+        transformed_ts = initialized_zero_replacing_transformer.fit_transform(
+            simple_timeseries_with_zeros
+        )
         assert -999 in transformed_ts["b"].values
         assert -999 not in transformed_ts["c"].values
 
-class TestFFTHarmonics:
 
-    def test_returns_timeseries(self, long_timeseries, arbitrary_periodic_series, initialized_fft_harmonics_transformer):
+class TestFFTHarmonics:
+    def test_returns_timeseries(
+        self,
+        long_timeseries,
+        arbitrary_periodic_series,
+        initialized_fft_harmonics_transformer,
+    ):
         long_timeseries.add_feature(arbitrary_periodic_series)
-        transformed_ts = initialized_fft_harmonics_transformer.fit_transform(long_timeseries)
+        transformed_ts = initialized_fft_harmonics_transformer.fit_transform(
+            long_timeseries
+        )
         assert isinstance(transformed_ts, Timeseries)
 
-    def test_transformation(self, long_timeseries, arbitrary_periodic_series, initialized_fft_harmonics_transformer):
+    def test_transformation(
+        self,
+        long_timeseries,
+        arbitrary_periodic_series,
+        initialized_fft_harmonics_transformer,
+    ):
         long_timeseries.add_feature(arbitrary_periodic_series)
-        transformed_ts = initialized_fft_harmonics_transformer.fit_transform(long_timeseries)
+        transformed_ts = initialized_fft_harmonics_transformer.fit_transform(
+            long_timeseries
+        )
 
         assert "d_cos1" in transformed_ts.names
         assert "d" not in transformed_ts.names
 
 
 class TestIncludeTemporalDifference:
-
-    def test_returns_timeseries(self, simple_timeseries, initialized_temporal_difference_transformer):
-        ts_T = initialized_temporal_difference_transformer.fit_transform(simple_timeseries)
+    def test_returns_timeseries(
+        self, simple_timeseries, initialized_temporal_difference_transformer
+    ):
+        ts_T = initialized_temporal_difference_transformer.fit_transform(
+            simple_timeseries
+        )
         assert isinstance(ts_T, Timeseries)
 
-class TestCrossCorrelatedFeatures:
 
-    def test_returns_timeseries(self, simple_timeseries, initialized_cross_correlated_features_transformer):
-        ts_T = initialized_cross_correlated_features_transformer.fit_transform(simple_timeseries)
+class TestCrossCorrelatedFeatures:
+    def test_returns_timeseries(
+        self, simple_timeseries, initialized_cross_correlated_features_transformer
+    ):
+        ts_T = initialized_cross_correlated_features_transformer.fit_transform(
+            simple_timeseries
+        )
         assert isinstance(ts_T, Timeseries)
 
 
 class TestDecomposeDirections:
-
-    def test_returns_timeseries(self, simple_timeseries, initialized_decompose_directions_transformer):
-        ts_T = initialized_decompose_directions_transformer.fit_transform(simple_timeseries)
+    def test_returns_timeseries(
+        self, simple_timeseries, initialized_decompose_directions_transformer
+    ):
+        ts_T = initialized_decompose_directions_transformer.fit_transform(
+            simple_timeseries
+        )
         assert isinstance(ts_T, Timeseries)
 
-    def test_transformation(self, simple_timeseries, initialized_decompose_directions_transformer):
-        ts_T = initialized_decompose_directions_transformer.fit_transform(simple_timeseries)
+    def test_transformation(
+        self, simple_timeseries, initialized_decompose_directions_transformer
+    ):
+        ts_T = initialized_decompose_directions_transformer.fit_transform(
+            simple_timeseries
+        )
         assert "a_X" in ts_T.names
         assert "a_Y" in ts_T.names
 
 
 class TestOtherTransforms:
-
     def test_AssertNames(self, simple_timeseries):
-        trans = transforms.AssertNames(feature_names=["a", "b", "c"], target_names=["z"])
+        trans = transforms.AssertNames(
+            feature_names=["a", "b", "c"], target_names=["z"]
+        )
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
 
-        with pytest.raises(Exception) as e_info:
-            trans = transforms.AssertNames(feature_names=["this", "should", "fail"], target_names=["z"])
+        with pytest.raises(Exception):
+            trans = transforms.AssertNames(
+                feature_names=["this", "should", "fail"], target_names=["z"]
+            )
             ts_T = trans.fit_transform(simple_timeseries)
 
             assert isinstance(ts_T, Timeseries)
@@ -130,9 +175,7 @@ class TestOtherTransforms:
 
 
 class TestScalers:
-
     def test_fit_transform(self, simple_timeseries):
-
         trans_lst = [
             transforms.StandardScaler(),
             transforms.MinMaxScaler(),
@@ -143,7 +186,6 @@ class TestScalers:
         ]
 
         for trans in trans_lst:
-
             ts_T = trans.fit_transform(simple_timeseries)
             ts_iT = trans.inverse_transform(ts_T)
 

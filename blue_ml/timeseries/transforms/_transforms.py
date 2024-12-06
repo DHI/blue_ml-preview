@@ -70,12 +70,17 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
 
         item_names = self._get_items_to_transform(x)
         for item in item_names:
-            x_out._ds[item].values = x_out._ds[item].to_dataframe().diff(self.order).values.ravel()
+            x_out._ds[item].values = (
+                x_out._ds[item].to_dataframe().diff(self.order).values.ravel()
+            )
 
         x_out._ds = x_out._ds.dropna(dim="time", how="any")
 
         renamer_dict = {
-            name: BlueItem.from_name_and_attrs(name, x_out[name].attrs).update_name(preffix="d") for name in item_names
+            name: BlueItem.from_name_and_attrs(name, x_out[name].attrs).update_name(
+                preffix="d"
+            )
+            for name in item_names
         }
         x_out = x_out.rename(renamer_dict)
 
@@ -122,7 +127,9 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         else:
             return item.name
 
-    def shift_feature(self, y: np.ndarray, feature: pd.Series, feature_attrs: dict) -> pd.DataFrame:
+    def shift_feature(
+        self, y: np.ndarray, feature: pd.Series, feature_attrs: dict
+    ) -> pd.DataFrame:
         ccf_as_series = crosscorrelation(x=feature.values, y=y, nlags=self.max_n_lags)
         ccf_as_series.name = feature.name
         corr_is_significant = ccf_as_series.abs().max() > self.cc_threshold
@@ -140,7 +147,9 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
             return feature.to_frame()
 
     @staticmethod
-    def _set_dataset_with_attributes(data_as_df: pd.DataFrame, attributes: dict) -> xr.Dataset:
+    def _set_dataset_with_attributes(
+        data_as_df: pd.DataFrame, attributes: dict
+    ) -> xr.Dataset:
         data_as_ds = xr.Dataset.from_dataframe(data_as_df)
         for name, attrs in attributes.items():
             if name in data_as_ds.variables:
@@ -161,7 +170,9 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
 
         ccf_results = []
         for col in x.features.names:
-            ccf_as_series = crosscorrelation(x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags)
+            ccf_as_series = crosscorrelation(
+                x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags
+            )
             if ccf_as_series.abs().max() > self.cc_threshold:
                 max_lag = -ccf_as_series.abs().idxmax()
 
@@ -170,7 +181,9 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
 
                 mood_item = BlueItem.from_name_and_attrs(col, x[col].attrs)
                 if np.abs(max_lag) > 0:
-                    newcol = mood_item.update_name(suffix=f"L{max_lag}", appendix_sep=".")
+                    newcol = mood_item.update_name(
+                        suffix=f"L{max_lag}", appendix_sep="."
+                    )
                     features_as_df[newcol] = features_as_df[col].shift(max_lag)
                     features_as_df.drop(columns=[col], inplace=True)
 
@@ -179,8 +192,12 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
 
             features_as_df = features_as_df.dropna()
             targets_as_df = targets_as_df.loc[features_as_df.index].copy()
-            features_with_lags = self._set_dataset_with_attributes(features_as_df, attributes)
-            targets_with_lags = self._set_dataset_with_attributes(targets_as_df, attributes)
+            features_with_lags = self._set_dataset_with_attributes(
+                features_as_df, attributes
+            )
+            targets_with_lags = self._set_dataset_with_attributes(
+                targets_as_df, attributes
+            )
 
             return Timeseries(targets=targets_with_lags, features=features_with_lags)
         else:
@@ -224,7 +241,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
             idx = items_ordered.index(item)
             for lag in self.lags:
                 ds_lagged = x[item].to_series().shift(-lag)
-                name_lagged = BlueItem.from_name_and_attrs(item, x[item].attrs).update_name(suffix=f"T{lag}")
+                name_lagged = BlueItem.from_name_and_attrs(
+                    item, x[item].attrs
+                ).update_name(suffix=f"T{lag}")
                 # Load and udpate attrs per item
                 attrs = x[item].attrs
                 attrs.update({"lag": lag})
@@ -269,7 +288,9 @@ class ReplaceZerosWithValue(GenericFeatureTransformer):
         self._load_items_and_attr_equals(kwargs)
         self._new_value = value
 
-    def replace_zero_with_value(self, x: Union[pd.Series, np.array]) -> Union[pd.Series, np.array]:
+    def replace_zero_with_value(
+        self, x: Union[pd.Series, np.array]
+    ) -> Union[pd.Series, np.array]:
         x_out = x.copy()
         x_out[x_out == 0] = self._new_value
         return x_out
@@ -279,7 +300,9 @@ class ReplaceZerosWithValue(GenericFeatureTransformer):
 
         items = self._get_items_to_transform(x)
         for item in items:
-            x_out._ds[item].values = self.replace_zero_with_value(x_out._ds[item].values)
+            x_out._ds[item].values = self.replace_zero_with_value(
+                x_out._ds[item].values
+            )
         return x_out
 
 
@@ -329,7 +352,9 @@ class FFTHarmonics(LimitedFeatureTransformer):
     def important_periods(self) -> List[float]:
         return [1 / f for f in self.important_frequencies]
 
-    def get_frequency_arrays(self, signal: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def get_frequency_arrays(
+        self, signal: np.ndarray
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         def _extract_positive_frequencies(a: np.array) -> np.array:
             n_steps = len(signal)
             return a[: n_steps // 2]
@@ -345,7 +370,9 @@ class FFTHarmonics(LimitedFeatureTransformer):
         return xf_plus, yf_plus, yf_plus_n
 
     def get_peak_indices(self, yf_n: np.ndarray) -> np.ndarray:
-        peak_indices, _ = find_peaks(yf_n, prominence=self._peak_prominence, distance=self._peak_distance)
+        peak_indices, _ = find_peaks(
+            yf_n, prominence=self._peak_prominence, distance=self._peak_distance
+        )
 
         return peak_indices
 
@@ -355,21 +382,26 @@ class FFTHarmonics(LimitedFeatureTransformer):
         freq_peak_indices = self.get_peak_indices(yf_n)
         important_freqs = [(xf * self._PERIOD) for xf in xf[freq_peak_indices]]
         important_phases = [np.angle(yf) for yf in yf[freq_peak_indices]]
-        important_amplitudes = [np.abs(yf) / (n_steps // 2) for yf in yf[freq_peak_indices]]
+        important_amplitudes = [
+            np.abs(yf) / (n_steps // 2) for yf in yf[freq_peak_indices]
+        ]
 
         return zip(important_freqs, important_phases, important_amplitudes)
 
     def transform(self, x: Timeseries, **params):
-
         x_out = x.copy()
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
         item_names = self._get_items_to_transform(x_out)
-        assert all([isinstance(item, str) for item in item_names]), "For this transformer, items should be strings"
+        assert all(
+            [isinstance(item, str) for item in item_names]
+        ), "For this transformer, items should be strings"
 
         for item_name in item_names:
             signal = x_out._ds[item_name].values
-            item = BlueItem.from_name_and_attrs(name=item_name, attrs=x_out._ds[item_name].attrs)
+            item = BlueItem.from_name_and_attrs(
+                name=item_name, attrs=x_out._ds[item_name].attrs
+            )
             important_components = self.get_important_components(signal)
             for i, components_i in enumerate(important_components, start=1):
                 freq_i, phase_i, amp_i = components_i
@@ -386,7 +418,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
                     data=new_data,
                     names=[new_name],
                 )
-            
+
             x_out = x_out.drop(item_name)
 
         return x_out
@@ -402,8 +434,6 @@ class DecomposeDirections(LimitedFeatureTransformer):
     attr_equals : dict of str:str or str:list of str
         All items with attribute attr_equals.key == attr_equals.value will be converted.
         For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-    replace : bool, optional
-        Replace or drop the original item, by default True
     suffix_x : str, optional
         New x item name is `original_name` + `suffix_x`, by default "_X"
     suffix_y : str, optional
@@ -416,12 +446,11 @@ class DecomposeDirections(LimitedFeatureTransformer):
         If `items` and `attr_equals` are provided at the same time
     """
 
-    def __init__(self, replace: bool = True, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
+    def __init__(self, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         # Need to have all kwargs as self.attrs, otherwise sklearn's checks will fail
         self.suffix_x = suffix_x
         self.suffix_y = suffix_y
-        self.replace = replace
 
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
@@ -430,22 +459,24 @@ class DecomposeDirections(LimitedFeatureTransformer):
         for name in item_names:
             transform_data = x_out._ds[name]
 
-            transform_data_x = np.cos(transform_data)
-            transform_data_y = np.sin(transform_data)
-
             mood_item = BlueItem.from_name_and_attrs(name, attrs=x_out[name].attrs)
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
-            if x_out.contains_item(name, item_class=ItemClass.FEATURE):
-                x_out.add_feature(transform_data_x, names=[new_item_name_x])
-                x_out.add_feature(transform_data_y, names=[new_item_name_y])
-            if x_out.contains_item(name, item_class=ItemClass.TARGET):
-                x_out.add_target(transform_data_x, names=[new_item_name_x])
-                x_out.add_target(transform_data_y, names=[new_item_name_y])
+            transformed_data = pd.DataFrame(
+                {
+                    new_item_name_x: np.cos(transform_data),
+                    new_item_name_y: np.sin(transform_data),
+                },
+                index=x_out.time,
+            )
 
-            if self.replace:
-                x_out = x_out.drop(name)
+            if x_out.contains_item(name, item_class=ItemClass.FEATURE):
+                x_out.add_feature(transformed_data)
+            elif x_out.contains_item(name, item_class=ItemClass.TARGET):
+                x_out.add_target(transformed_data)
+
+            x_out = x_out.drop(name)
 
         return x_out
 
@@ -703,7 +734,11 @@ class _SkScalerWrapper(GenericFeatureTransformer):
         # Fit scaler per item
         for item in self.item_method:
             if item in x_out.names:
-                x_out[item].values = self.item_method[item].transform(x[item].values.reshape(-1, 1)).reshape(-1)
+                x_out[item].values = (
+                    self.item_method[item]
+                    .transform(x[item].values.reshape(-1, 1))
+                    .reshape(-1)
+                )
 
         return x_out
 
@@ -715,7 +750,11 @@ class _SkScalerWrapper(GenericFeatureTransformer):
         x_out = Timeseries(x)
         for item in self.item_method:
             if item in x_out.names:
-                x_out[item] = self.item_method[item].inverse_transform(x[item].values.reshape(-1, 1)).reshape(-1)
+                x_out[item] = (
+                    self.item_method[item]
+                    .inverse_transform(x[item].values.reshape(-1, 1))
+                    .reshape(-1)
+                )
 
         return x_out
 
@@ -754,7 +793,9 @@ class StandardScaler(_SkScalerWrapper):
 
     """
 
-    def __init__(self, *, copy: bool = True, with_mean: bool = True, with_std: bool = True) -> None:
+    def __init__(
+        self, *, copy: bool = True, with_mean: bool = True, with_std: bool = True
+    ) -> None:
         super().__init__(
             method=sk_scalers.StandardScaler,
             method_args={"copy": copy, "with_mean": with_mean, "with_std": with_std},

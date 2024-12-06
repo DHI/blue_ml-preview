@@ -29,7 +29,6 @@ else:
 from typing import Dict, List, Literal, Optional, Tuple, Union, Callable
 
 from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
-from blue_ml.io._timeseries import write_ds, read_ds
 
 
 class ItemClass(Enum):
@@ -181,6 +180,16 @@ class _TSDataFormatMapper:
         elif isinstance(data, pd.DataFrame):
             return self._df_to_ds(data)
         elif isinstance(data, pd.Series):
+            empty_names = names is None
+            series_has_name = data.name is not None
+            if not series_has_name:
+                assert (
+                    not empty_names
+                ), "Series has no name, so names arguments should not be empty"
+                assert (
+                    len(names) == 1
+                ), "When passing a series, names should have only one element"
+                data.name = names[0]
             return self._dseries_to_ds(data)
         elif isinstance(data, xr.DataArray):
             return self._xa_to_ds(data)
@@ -379,7 +388,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         df_ = self.to_dataframe()
         return df_.index
 
-    # I/O
     @staticmethod
     def read(
         filename: str, force_unspecified: Union[None, str] = None, **kwargs
@@ -829,95 +837,84 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         ],
         feature_or_target: ItemClass,
         attrs: Optional[Dict] = None,
-        names: Optional[List[str]] = None,
+        names: Optional[Union[List[str], str]] = None,
         time: Optional[pd.Index] = None,
         override: bool = False,
         join: str = "inner",
     ):
         """Non-public method to add features or targets to the dataset"""
 
-        # parse data type. Convert to Xarray.dataset from multiple datatypes
-        data = self._type_to_ds(data, names=names, index=time)
-
-        item_names = list(data.data_vars)
-        ## Rename
-        if names is not None:
-            if not hasattr(names, "__len__") and not isinstance(names, str):
-                names = [names]
-            ## QC: Must be same length as length of data
-            if len(names) != len(item_names):
-                raise ValueError(
-                    f"Length of names ({len(item_names)}) and rename ({len(names)}) must be equal"
-                )
-            item_names = names
-            ## Rename dataset Update names in data
-            data = data.rename({k: v for k, v in zip(list(data.data_vars), item_names)})
-        ## QC Names
-        item_names_original = item_names.copy()  # retain a copy for later
-        for itm in item_names_original:
-            if itm in self._ds.data_vars:
-                if not override:
-                    raise ValueError(
-                        f"Item name '{itm}' already exists in dataset, consider using rename parameter"
-                    )
-                self._ds[itm] = data[itm]
-                item_names.remove(itm)
-
-        # Save names
-        if feature_or_target == ItemClass.FEATURE:
-            [self._feature_names.append(i) for i in item_names]
-        elif feature_or_target == ItemClass.TARGET:
-            [self._target_names.append(i) for i in item_names]
-
-        # Merge with backend data array
-        ##override_join
-        if self.n_time == 0:
-            join = "outer"
-        else:
-            if self.n_time != len(data.time):
-                warnings.warn(
-                    f"Time length mismatch: {self.n_time} != {len(data.time)}."
-                )
-        self._ds = xr.merge([self._ds, data], join=join)
-
-        # Re-sort
-        self._ds = self._ds[self._feature_names + self._target_names]
-
-        # Set attrs
-        if attrs is not None:
-            for k, v in attrs.items():
-                # Wildcard spec
-                if "*" in k:
-                    # Match items
-                    items_match = [
-                        item for item in list(self._ds.data_vars) if fnmatch(item, k)
-                    ]
-                    for item in items_match:
-                        if item in item_names_original:
-                            self._ds[item].attrs.update(v)
-                # Explicit item spec
+        def remove_existing_names(item_names: List[str]) -> List[str]:
+            names_already_present = list(set(self.names).intersection(set(item_names)))
+            for name in names_already_present:
+                if override:
+                    self._ds[name] = data[name]
+                    item_names.remove(name)
                 else:
-                    if k not in self._ds.data_vars:
-                        raise ValueError(
-                            f"Item '{k}' not found in dataset. Attributes must be mapped to items."
-                        )
-                    if k in item_names_original:
-                        self._ds[k].attrs.update(v)
+                    raise ValueError(
+                        f"'{names_already_present}' already exists in dataset, consider using rename parameter"
+                    )
+            return item_names
 
-        # Validate
+        def include_new_names(item_names: List[str]):
+            if feature_or_target == ItemClass.FEATURE:
+                [self._feature_names.append(name) for name in item_names]
+            elif feature_or_target == ItemClass.TARGET:
+                [self._target_names.append(name) for name in item_names]
+
+        def merge_new_data_and_store(data: xr.Dataset, join: str):
+            if self.n_time == 0:
+                join = "outer"
+            else:
+                if self.n_time != len(data.time):
+                    warnings.warn(
+                        f"Time length mismatch: {self.n_time} != {len(data.time)}."
+                    )
+            self._ds = xr.merge([self._ds, data], join=join)
+            self._ds = self._ds[self._feature_names + self._target_names]
+
+        def update_attributes(item_names: List[str]):
+            if attrs is not None:
+                for k, v in attrs.items():
+                    if "*" in k:  # Wildcard spec
+                        items_match = [
+                            item for item in list(self.names) if fnmatch(item, k)
+                        ]
+                        items_to_update = set(items_match).intersection(set(item_names))
+
+                    else:
+                        if k not in self.names:
+                            raise ValueError(
+                                f"Item '{k}' not found in dataset. Attributes must be mapped to items."
+                            )
+                        items_to_update = item_names
+
+                    for item in items_to_update:
+                        self._ds[item].attrs.update(v)
+
+        data = self._type_to_ds(data, names=names, index=time)
+        original_item_names = list(data.data_vars)
+        if names is not None:
+            if not hasattr(names, "__len__"):
+                names = [names]
+            data = data.rename({k: v for k, v in zip(list(data.data_vars), names)})
+
+        item_names = remove_existing_names(original_item_names)
+        include_new_names(item_names)
+        merge_new_data_and_store(data, join)
+        update_attributes(original_item_names)
         if not self._validate_names():
             raise ValueError("Names do not match")
 
     def add_feature(
         self,
-        data,
-        names=None,
+        data: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        names: Optional[List[str]] = None,
         time=None,
         attrs=None,
         override=False,
         join="inner",
     ):
-        # Covnert to XArray
         self._add_items(
             data,
             names=names,
@@ -930,14 +927,13 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     def add_target(
         self,
-        data,
-        names=None,
+        data: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        names: Optional[List[str]] = None,
         time=None,
         attrs=None,
         override=False,
         join="inner",
     ):
-        # Covnert to XArray
         self._add_items(
             data,
             names=names,
@@ -1009,7 +1005,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         if not hasattr(locations, "__len__"):
             locations = np.array([locations])
 
-        # Input data handling
         def _split_idx(i):
             if isinstance(i, int):
                 return i
@@ -1018,7 +1013,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             else:
                 return self.get_time_idx(i)
 
-        # Covnert to time integer index
+        # Convert to time integer index
         locations_i = [_split_idx(i) for i in locations]
 
         splits = []
@@ -1272,8 +1267,8 @@ class TimeseriesFeatures(_TimeseriesData):
 
     def add_feature(
         self,
-        data,
-        names=None,
+        data: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        names: Optional[List[str]] = None,
         time=None,
         attrs=None,
         join="inner",
@@ -1310,7 +1305,6 @@ class TimeseriesTargets(_TimeseriesData):
         attrs=None,
         join="inner",
     ):
-        # Covnert to XArray
         self.ts._add_items(
             data,
             names=names,
@@ -1356,7 +1350,6 @@ class TimeseriesItem(_BaseFunctions):
     def attrs(self, value):
         self.ts._ds[self.key].attrs = value
 
-    # Data conversion
     def to_xarray(self) -> xr.DataArray:
         return self.ts._ds[self.key]
 

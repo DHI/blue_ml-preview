@@ -323,7 +323,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         return data_is_equal and names_are_equal and time_is_equal
 
-    # TODO: should this be a classmethod?
     def __getitem__(self, key: Union[str, Iterable]):
         if isinstance(key, str):
             return TimeseriesItem(self, key)
@@ -368,9 +367,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     def __len__(self):
         return len(self.values)
 
-    # TODO: If it has to do with ML, should be moved to a ML module
     @property
-    def is_valid(self) -> bool:
+    def is_valid_for_ml(self) -> bool:
         """Check if the dataset is valid for ML use
 
         see `self.report` for details
@@ -905,10 +903,19 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     @staticmethod
     def _get_data_names(
-        data: mikeio.DataArray | pd.DataFrame | pd.Series | xr.Dataset | Timeseries,
+        data: Union[
+            np.ndarray,
+            pd.DataFrame,
+            pd.Series,
+            xr.DataArray,
+            xr.Dataset,
+            mikeio.DataArray,
+            mikeio.Dataset,
+        ],
     ) -> List[str]:
+        if isinstance(data, mikeio.Dataset):
+            return data.names
         if isinstance(data, mikeio.DataArray):
-            # TODO: how to select names in a mikeio DataArray?
             return [data.name]
         elif isinstance(data, pd.DataFrame):
             return list(data.columns)
@@ -921,12 +928,20 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     def add_feature(
         self,
-        data: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        data: Union[
+            np.ndarray,
+            pd.DataFrame,
+            pd.Series,
+            xr.DataArray,
+            xr.Dataset,
+            mikeio.DataArray,
+            mikeio.Dataset,
+        ] = None,
         names: Optional[List[str]] = None,
-        time=None,
-        attrs=None,
-        override=False,
-        join="inner",
+        time: Optional[pd.Index] = None,
+        attrs: Optional[Dict] = None,
+        override: bool = False,
+        join: str = "inner",
     ):
         self._add_items(
             data,
@@ -940,12 +955,20 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     def add_target(
         self,
-        data: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        data: Union[
+            np.ndarray,
+            pd.DataFrame,
+            pd.Series,
+            xr.DataArray,
+            xr.Dataset,
+            mikeio.DataArray,
+            mikeio.Dataset,
+        ] = None,
         names: Optional[List[str]] = None,
-        time=None,
-        attrs=None,
-        override=False,
-        join="inner",
+        time: Optional[pd.Index] = None,
+        attrs: Optional[Dict] = None,
+        override: bool = False,
+        join: str = "inner",
     ):
         self._add_items(
             data,

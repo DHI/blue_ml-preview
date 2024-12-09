@@ -1,12 +1,10 @@
-
 from ._base_class import read
-
 
 
 from ._transforms import (
     AppliedFunction,
     IncludeTemporalDifference,
-    IncludeCorrelatedLaggedFeatures,
+    CrossCorrelatedFeatures,
     DecomposeDirections,
     ReplaceZerosWithValue,
     IncludeLaggedFeatures,
@@ -32,7 +30,7 @@ __all__ = [
     "AppliedFunction",
     "DecomposeDirections",
     "ReplaceZerosWithValue",
-    "IncludeCorrelatedLaggedFeatures",
+    "CrossCorrelatedFeatures",
     "IncludeTemporalDifference",
     "IncludeLaggedFeatures",
     "AssertNames",
@@ -51,4 +49,3 @@ __all__ = [
     "QuantileTransformer",
     "RobustScaler",
 ]
-

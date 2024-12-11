@@ -45,6 +45,7 @@ test =  [
         "netCDF4",
         "mypy",
         "darts",
+        "optuna",
         ]
 
 notebooks = [

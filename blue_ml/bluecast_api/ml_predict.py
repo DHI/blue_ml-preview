@@ -295,12 +295,12 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
     # This will be a list of the actual features to use in the ML model.
     # The list will be ordered, and time series for all features will be appended to a single long input vector.
     use_features = []
-    feature_dataframes = {}
+    feature_dataframes = {}  # noqa: F841
     # Read features (input time series) may be scaled by other features and/or constant factors.
     # Initially, we just store the info in lists of dicts feature => scaleby,
     # and the actual scaling is then done in a second loop
-    use_scale_by_feature = []
-    use_scale_by_factor = []
+    use_scale_by_feature = []  # noqa: F841
+    use_scale_by_factor = []  # noqa: F841
     # We will also (for quick reference) assemble a dict of the actual read features, which can be used for scaling:
     available_scaling_features = {}
     # Measurements are "special" in the sense that they are "not forecasts".

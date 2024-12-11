@@ -91,7 +91,7 @@ class BlueMLModel(ABC):
             If the object loaded from the file is not a `BlueMLModel`
         """
 
-        with open(filename, "rb") as f:
+        with open(filename, "rb"):
             obj = ZipIO.read_zip(filename)["blue_ml_model"]
         if not isinstance(obj, (BlueMLModel)):
             raise ValueError(f"Object loaded from {filename} is not a valid Model.")

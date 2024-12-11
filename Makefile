@@ -1,4 +1,4 @@
-LIB = flowcast
+LIB = blue_ml
 
 check: lint typecheck test doctest
 
@@ -13,7 +13,7 @@ format:
 	ruff format $(LIB)
 
 test:
-	pytest -k "test_dense_nn_predict" --disable-warnings
+	pytest --disable-warnings
 
 typecheck:
 	mypy $(LIB)/ --config-file pyproject.toml

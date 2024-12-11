@@ -13,27 +13,14 @@ def ts_for_testing(long_timeseries):
 
 
 @fixture
-def timesteps_width():
-    return 3
-
-
-@fixture
-def lstm_model(timesteps_width):
-    return BlueLSTM(timesteps_width=timesteps_width, units_per_layer=[64, 128])
-
-
-@fixture
-def fit_lstm_model(lstm_model, ts_for_training):
+def fit_lstm_model(ts_for_training):
+    lstm_model = BlueLSTM(timesteps_width=3, units_per_layer=[64, 128])
     lstm_model.fit(ts_for_training)
     return lstm_model
 
 
 @fixture
-def dense_nn_model():
-    return BlueDense(units_per_layer=[64, 128])
-
-
-@fixture
-def fit_dense_nn_model(dense_nn_model, ts_for_training):
+def fit_dense_nn_model(ts_for_training):
+    dense_nn_model = BlueDense(units_per_layer=[64, 128])
     dense_nn_model.fit(ts_for_training)
     return dense_nn_model

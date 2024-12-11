@@ -1,6 +1,5 @@
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Iterable, List, Union
-import pickle
 
 import pandas as pd
 from sklearn.base import (

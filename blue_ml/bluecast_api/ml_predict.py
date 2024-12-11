@@ -13,7 +13,6 @@ import json
 import argparse
 import pandas as pd
 import numpy as np
-import blue_ml
 from blue_ml import Timeseries, BluePipeline, transforms, CONFIG, machinelearning
 
 CONFIG.strict_source_seperator = False
@@ -517,7 +516,7 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
             try:
                 assert_Names = transforms.read(fn_assert)
                 _ = assert_Names.transform(ts)
-            except Exception as e:
+            except Exception:
                 errmsg = f"Failed to assert names in timeseries from {fn_assert}"
                 break
 

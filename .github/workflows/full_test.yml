@@ -12,12 +12,7 @@ jobs:
       image: python:3.10
     steps:
     - uses: actions/checkout@v2
-    - name: Install pipx
-      run: |
-        apt update
-        apt install pipx
-        pipx ensurepath
-    - uses: chartboost/ruff-action@v1 # Fail fast if there are any linting errors
+    - uses: astral-sh/ruff-action@v1 # Fail fast if there are any linting errors
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip

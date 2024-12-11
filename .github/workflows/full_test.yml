@@ -1,7 +1,8 @@
 name: Full test
 
 on:
-  workflow_dispatch:
+  push:
+    branches: ["*"]
 
 jobs:
   build:
@@ -11,12 +12,14 @@ jobs:
       image: python:3.10
     steps:
     - uses: actions/checkout@v2
+    - uses: chartboost/ruff-action@v1 # Fail fast if there are any linting errors
     - name: Install dependencies
       run: |
-        apt update
+        python -m pip install --upgrade pip
+        pip install pytest pytest-cov mypy darts
     - name: Install blue_ml
       run: |
         pip install .[test]
     - name: Test with pytest
-      run: |
-        pytest --cov=blue_ml
+        run: |
+          make test

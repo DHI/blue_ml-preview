@@ -9,9 +9,11 @@ jobs:
 
     runs-on: "ubuntu-latest"
     container: 
-      image: python:3.12
+      image: python:3.10
     steps:
     - uses: actions/checkout@v2
+    - name: Install pipx
+      run: apt install pipx
     - uses: chartboost/ruff-action@v1 # Fail fast if there are any linting errors
     - name: Install dependencies
       run: |

@@ -7,8 +7,12 @@ from scipy.optimize import minimize_scalar
 from blue_ml.analysis import fit_smooth_curve
 
 
-def plot_smooth_curve(results: pd.DataFrame, ref_item_label: str, print_h: bool = False, return_fig: bool = False):
-
+def plot_smooth_curve(
+    results: pd.DataFrame,
+    ref_item_label: str,
+    print_h: bool = False,
+    return_fig: bool = False,
+):
     def rescolname(m):
         return f"residuals_{m}"
 
@@ -20,7 +24,9 @@ def plot_smooth_curve(results: pd.DataFrame, ref_item_label: str, print_h: bool 
         results[rescolname(m)] = results[ref_item_label].values - results[m].values
         rescolumns.append(rescolname(m))
 
-    melted_results = results[[ref_item_label] + rescolumns].melt(id_vars=ref_item_label, value_name="residuals")
+    melted_results = results[[ref_item_label] + rescolumns].melt(
+        id_vars=ref_item_label, value_name="residuals"
+    )
 
     g = sns.jointplot(
         data=melted_results,
@@ -41,7 +47,9 @@ def plot_smooth_curve(results: pd.DataFrame, ref_item_label: str, print_h: bool 
         )
         if print_h:
             print(m, round(h_opt.x, 3))
-        x_loess, y_loess = fit_smooth_curve(h_opt.x, x_vals, y_vals, is_opt=False, n=500)
+        x_loess, y_loess = fit_smooth_curve(
+            h_opt.x, x_vals, y_vals, is_opt=False, n=500
+        )
         g.ax_joint.plot(x_loess, y_loess, lw=3)
 
     g.ax_joint.axhline(y=0, c="lightgrey", ls="dashed", zorder=-1)

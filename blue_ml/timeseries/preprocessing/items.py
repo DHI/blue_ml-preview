@@ -10,9 +10,7 @@ from blue_ml.config import CONFIG
 
 
 class BlueItem:
-
     def __init__(self, variable: str, source: str, attrs: Optional[Dict] = None):
-
         self.variable = variable
         self.source = source
         self.name = self._generate_name(variable, source)
@@ -43,7 +41,6 @@ class BlueItem:
         preffix: Optional[str] = None,
         appendix_sep: str = "_",
     ) -> str:
-
         variable, source = self.get_variable_and_source()
 
         if preffix:

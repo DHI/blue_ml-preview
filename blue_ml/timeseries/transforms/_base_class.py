@@ -8,21 +8,22 @@ from sklearn.base import (
     TransformerMixin,
 )
 
-from blue_ml.io._io import  ZipIO
+from blue_ml.io._io import ZipIO
 
 from .._timeseries import Timeseries, _TimeseriesData
 
 
-def read(filename:str):
+def read(filename: str):
     """Read a transformer from a file"""
     obj = ZipIO.read_zip(filename)
-    return obj['blue_ml_transformer']
+    return obj["blue_ml_transformer"]
+
 
 # Since all our methods inherit from BaseEstimator, we can add a write method to it
 # This also makes it simpler to export stock SkLearn transforms
-def write(cls, filename:str):
+def write(cls, filename: str):
     """Write a transformer to a file
-    
+
     Parameters
     ----------
     cls : BaseEstimator
@@ -30,10 +31,11 @@ def write(cls, filename:str):
     filename : str
         Output filepath
     """
-    ZipIO.write_zip(filename, {'blue_ml_transformer': cls})
+    ZipIO.write_zip(filename, {"blue_ml_transformer": cls})
 
 
 setattr(BaseEstimator, "write", write)
+
 
 def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
     """For a given Timeseries object, select the items that have the specified attributes
@@ -69,7 +71,6 @@ def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, Lis
     return items
 
 
-
 class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
     """Transformer class to be used in the pipeline"""
 
@@ -98,7 +99,9 @@ class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerM
         elif isinstance(x, Timeseries) | isinstance(x, _TimeseriesData):
             self.feature_names_in_ = x.names
         else:
-            raise ValueError("Invalid data format: only pd.Dataframe or blue_ml.Timeseries is accepted")
+            raise ValueError(
+                "Invalid data format: only pd.Dataframe or blue_ml.Timeseries is accepted"
+            )
 
         self.feature_names_out_ = self.feature_names_in_
 
@@ -107,9 +110,6 @@ class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerM
         Check fitted status and return a Boolean value.
         """
         return hasattr(self, "_is_fitted") and self._is_fitted
-    
-    
-
 
 
 class _SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
@@ -120,12 +120,13 @@ class _SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
 
 
 class GenericFeatureTransformer(_FeatureTransformer):
-
     def _load_items_and_attr_equals(self, args: Dict):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
 
-        assert not (items_in_args and attr_equals_in_args), "Define none or only one of {items, attr_equals}. Not both."
+        assert not (
+            items_in_args and attr_equals_in_args
+        ), "Define none or only one of {items, attr_equals}. Not both."
 
         if items_in_args:
             self.items = args["items"]
@@ -157,7 +158,9 @@ class GenericFeatureTransformer(_FeatureTransformer):
                 if isinstance(self.items, str):
                     items = [self.items]
                 else:
-                    assert isinstance(self.items, list), "items must be a string or a list of strings"
+                    assert isinstance(
+                        self.items, list
+                    ), "items must be a string or a list of strings"
                     items = self.items
         else:
             items = x.names
@@ -166,12 +169,13 @@ class GenericFeatureTransformer(_FeatureTransformer):
 
 
 class LimitedFeatureTransformer(_FeatureTransformer):
-
     def _load_items_and_attr_equals(self, args: Dict):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
 
-        assert items_in_args != attr_equals_in_args, "Either items or attr_equals need to be passed, but not both."
+        assert (
+            items_in_args != attr_equals_in_args
+        ), "Either items or attr_equals need to be passed, but not both."
 
         if items_in_args:
             self.items = args["items"]
@@ -190,7 +194,9 @@ class LimitedFeatureTransformer(_FeatureTransformer):
         if (not items_is_none) and isinstance(self.items, list):
             items_is_none = len(self.items) == 0
         attr_equals_is_none = self.attr_equals is None
-        assert items_is_none != attr_equals_is_none, "Either items or attr_equals need to be defined, but not both."
+        assert (
+            items_is_none != attr_equals_is_none
+        ), "Either items or attr_equals need to be defined, but not both."
 
         if items_is_none:
             items = select_items_from_attrs(x, self.attr_equals)
@@ -199,6 +205,8 @@ class LimitedFeatureTransformer(_FeatureTransformer):
                 items = [self.items]
             else:
                 items = self.items
-                assert isinstance(self.items, list), "items must be a string or a list of strings"
+                assert isinstance(
+                    self.items, list
+                ), "items must be a string or a list of strings"
 
         return list(items)

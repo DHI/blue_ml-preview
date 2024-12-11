@@ -16,7 +16,6 @@ from blue_ml.dataprocessing.categories import Magnitude, WindHeight, WaveSource
 def transformation_pipeline(
     data: pd.DataFrame, functions: List[Callable]
 ) -> pd.DataFrame:
-
     f = functions[0]
     new_data, replaced_columns = f(data)
     for f in functions[1:]:
@@ -30,7 +29,6 @@ def transformation_pipeline(
 def replace_zeros_with_offset(
     data: pd.DataFrame, offset: float = 1e-8
 ) -> Tuple[pd.DataFrame, list]:
-
     wave_height_variables = select_variable_names(
         magnitude=[
             Magnitude.SignWaveHeight,
@@ -45,7 +43,6 @@ def replace_zeros_with_offset(
 
 
 def transform_wave_height_to_log(data: pd.DataFrame) -> Tuple[pd.DataFrame, list]:
-
     wave_height_variables = select_variable_names(
         magnitude=[
             Magnitude.SignWaveHeight,
@@ -65,7 +62,6 @@ def transform_wave_height_to_log(data: pd.DataFrame) -> Tuple[pd.DataFrame, list
 def transform_all_directions_to_harmonics(
     data: pd.DataFrame,
 ) -> Tuple[pd.DataFrame, list]:
-
     def transform_to_sin(x):
         return np.sin(2 * np.pi * (x / 360))
 
@@ -97,7 +93,6 @@ def transform_all_directions_to_harmonics(
 def decompose_wind_speed_into_cartesian_coords(
     data: pd.DataFrame,
 ) -> Tuple[pd.DataFrame, list]:
-
     # IMPORTANT: notice that we need to have transformed the directions to harmonics first
     data = data.copy()
 
@@ -123,7 +118,6 @@ def decompose_wind_speed_into_cartesian_coords(
 def include_fft_harmonics_of_current_speed(
     data: pd.DataFrame, plot_results: bool = False
 ) -> Tuple[pd.DataFrame, list]:
-
     data = data.copy()
 
     current_speed_variables = select_variable_names(magnitude=Magnitude.CurrentSpeed)
@@ -177,7 +171,6 @@ def include_fft_harmonics_of_current_speed(
 
 
 def weigh_wave_direction(data) -> Tuple[pd.DataFrame, list]:
-
     def w(x):
         """Weight function for DSD. When DSD = 90 deg, w = 0.05"""
         xi = 0.033285

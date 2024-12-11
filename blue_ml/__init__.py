@@ -1,4 +1,3 @@
-
 from . import machinelearning
 from .config import CONFIG
 from .machinelearning.windowgenerator import WindowGenerator

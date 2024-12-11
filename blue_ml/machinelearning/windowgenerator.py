@@ -14,7 +14,6 @@ class WindowGenerator:
     """
 
     def __init__(self, timesteps_input, timesteps_output=1, shift=0, batchsize=32):
-
         # Some settings
         self.batchsize = batchsize
 
@@ -68,7 +67,9 @@ class WindowGenerator:
 
         return inputs, targets
 
-    def make_dataset(self, data, data_targets=None, shuffle=True, seed=None, batch_size=32):
+    def make_dataset(
+        self, data, data_targets=None, shuffle=True, seed=None, batch_size=32
+    ):
         """This  method will take a time series DataFrame and convert it
         to a tf.data.Dataset of (input_window, label_window) pairs using the
         tf.keras.utils.timeseries_dataset_from_array function

@@ -81,8 +81,12 @@ class _Plotter:
                     axs[j].plot(ts[itm].time, ts[itm].values, label=itm)
                 axs[j].legend()
             unique_groups = ts.attrs_unique(group_by_attr)
-            valid_groups_features = [ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups]
-            valid_group_targets = [ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups]
+            valid_groups_features = [
+                ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups
+            ]
+            valid_group_targets = [
+                ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups
+            ]
             n_features = np.sum(valid_groups_features)
             n_targets = np.sum(valid_group_targets)
             n_items = n_features + n_targets
@@ -142,8 +146,12 @@ class _Plotter:
 
         else:
             unique_groups = ts.attrs_unique(group_by_attr)
-            valid_groups_features = [ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups]
-            valid_group_targets = [ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups]
+            valid_groups_features = [
+                ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups
+            ]
+            valid_group_targets = [
+                ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups
+            ]
             n_features = np.sum(valid_groups_features)
             n_targets = np.sum(valid_group_targets)
             n_items = n_features + n_targets
@@ -243,13 +251,16 @@ class _Plotter:
         gaps = gaps[gaps["gap_size"] >= min_gap_size].copy()
 
         if backend == "plotly":
-
             # Plotly requires traces to be able to render vrect
             two_dummy_points = [0.5, 0.5]
 
             fig = go.Figure()
-            fig.add_trace(go.Scatter(x=[ini_time, end_time], y=two_dummy_points, hoverinfo="skip"))
-            fig.add_vrect(x0=ini_time, x1=end_time, fillcolor=color_background, line=dict(width=0))
+            fig.add_trace(
+                go.Scatter(x=[ini_time, end_time], y=two_dummy_points, hoverinfo="skip")
+            )
+            fig.add_vrect(
+                x0=ini_time, x1=end_time, fillcolor=color_background, line=dict(width=0)
+            )
 
             for i, gap in gaps.iterrows():
                 fig.add_trace(
@@ -286,16 +297,24 @@ class _Plotter:
             )
 
         else:
-            is_ini_year = (self.ts.time.month == 1) & (self.ts.time.day == 1) & (self.ts.time.hour == 0)
+            is_ini_year = (
+                (self.ts.time.month == 1)
+                & (self.ts.time.day == 1)
+                & (self.ts.time.hour == 0)
+            )
             ini_year = self.ts.time[is_ini_year]
 
             fig, ax = plt.subplots(1, 1, figsize=(20, 2))
             ax.axvspan(xmin=ini_time, xmax=end_time, facecolor=color_background)
             for i, gap in gaps.iterrows():
-                ax.axvspan(xmin=gap["gap_start"], xmax=gap["gap_end"], facecolor=color_gaps)
+                ax.axvspan(
+                    xmin=gap["gap_start"], xmax=gap["gap_end"], facecolor=color_gaps
+                )
 
             ax.set_xticks(ini_year)
-            ax.set_xticklabels(ini_year.year, va="center", ha="right", y=0.5, color=color_aux)
+            ax.set_xticklabels(
+                ini_year.year, va="center", ha="right", y=0.5, color=color_aux
+            )
             ax.tick_params(left=False, right=False, labelleft=False, rotation=90)
 
             ax.grid(visible=False, axis="y")

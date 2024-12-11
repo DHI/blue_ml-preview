@@ -18,12 +18,13 @@ def plot_acf_pacf(x, n_lags):
 
 
 def plot_ccf(output, variables, n_lags=30, titles=None, ylim=(-0.9, 1)):
-
     n_subplots = len(variables)
     if not titles:
         titles = ["output"] + ["" for _ in range(n_subplots)]
 
-    fig, axes = plt.subplots(1, n_subplots, figsize=((n_subplots * 3) + 1, 3), sharey=True)
+    fig, axes = plt.subplots(
+        1, n_subplots, figsize=((n_subplots * 3) + 1, 3), sharey=True
+    )
 
     for i, var_title in enumerate(zip(variables, titles[1:])):
         var, title = var_title
@@ -53,7 +54,6 @@ def plot_ccf(output, variables, n_lags=30, titles=None, ylim=(-0.9, 1)):
 
 
 def plot_matched_results_with_plotly(data, modeldict, other_models=[]):
-
     time_index = data.index
 
     y = data[modeldict["colname"]]
@@ -70,7 +70,9 @@ def plot_matched_results_with_plotly(data, modeldict, other_models=[]):
         trace = go.Scatter(x=time_index, y=y, mode="lines", name=name, line=style)
         other_traces.append(trace)
 
-    layout = go.Layout(title="Comparison", xaxis=dict(title="Index"), yaxis=dict(title="Values"))
+    layout = go.Layout(
+        title="Comparison", xaxis=dict(title="Index"), yaxis=dict(title="Values")
+    )
 
     fig = go.Figure(data=[trace1] + other_traces, layout=layout)
     fig.show()

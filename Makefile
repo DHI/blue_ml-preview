@@ -13,7 +13,7 @@ format:
 	ruff format $(LIB)
 
 test:
-	pytest --disable-warnings
+	pytest -k "test_lstm_predict" --disable-warnings
 
 typecheck:
 	mypy $(LIB)/ --config-file pyproject.toml

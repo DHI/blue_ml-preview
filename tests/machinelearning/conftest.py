@@ -3,12 +3,12 @@ from blue_ml.machinelearning.architectures.keras import BlueLSTM, BlueDense
 
 
 @fixture
-def train_ts(long_timeseries):
+def ts_for_training(long_timeseries):
     return long_timeseries.split(0.8)[0]
 
 
 @fixture
-def test_ts(long_timeseries):
+def ts_for_testing(long_timeseries):
     return long_timeseries.split(0.8)[1]
 
 
@@ -23,8 +23,8 @@ def lstm_model(timesteps_width):
 
 
 @fixture
-def fit_lstm_model(lstm_model, train_ts):
-    lstm_model.fit(train_ts)
+def fit_lstm_model(lstm_model, ts_for_training):
+    lstm_model.fit(ts_for_training)
     return lstm_model
 
 
@@ -34,6 +34,6 @@ def dense_nn_model():
 
 
 @fixture
-def fit_dense_nn_model(dense_nn_model, train_ts):
-    dense_nn_model.fit(train_ts)
+def fit_dense_nn_model(dense_nn_model, ts_for_training):
+    dense_nn_model.fit(ts_for_training)
     return dense_nn_model

@@ -16,8 +16,11 @@ jobs:
 
     steps:
     - uses: actions/checkout@v2
-    - uses: psf/black@stable
-    - uses: chartboost/ruff-action@v1 # Fail fast if there are any linting errors
+    - name: Install the latest version of ruff
+      uses: astral-sh/ruff-action@v2 # Fail fast if there are any linting errors
+      with:
+        args: "format --check"
+        version: "latest"
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v4
       with:

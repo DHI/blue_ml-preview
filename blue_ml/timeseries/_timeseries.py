@@ -259,27 +259,25 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         join: Literal["inner"] = "inner",
         **kwargs,
     ):
-        def initialize_empty_elements():
-            self._ds = self._init_empty_ds()
-            self._feature_names = []
-            self._target_names = []
-
-        def load_data_from_similar_class(data):
+        def load_data_from_similar_class(data) -> xr.Dataset:
             if data is not None:
                 if isinstance(data, xr.Dataset):
-                    ds = data.copy()
+                    return data.copy()
                 elif isinstance(data, Timeseries):
-                    ds = data._ds.copy()
+                    return data._ds.copy()
                 elif isinstance(data, _TimeseriesData):
-                    ds = data._ds.copy()
+                    return data._ds.copy()
                 elif isinstance(data, pd.DataFrame):
-                    ds = data.to_xarray()
+                    return data.to_xarray()
                 elif isinstance(data, pd.Series):
-                    ds = data.to_frame().to_xarray()
+                    return data.to_frame().to_xarray()
+            else:
+                arbitrary_time = pd.date_range(start="2000-01-01", periods=0, freq="h")
+                return xr.Dataset(coords={"time": arbitrary_time})
 
-                self._ds = ds
-
-        def initialize_features_and_targets(features, targets):
+        def initialize_features_and_targets(
+            features, targets
+        ) -> Tuple[TimeseriesFeatures, TimeseriesTargets]:
             if isinstance(data, Timeseries):
                 features = data.features
                 targets = data.targets
@@ -289,25 +287,16 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             if targets is not None:
                 self.add_target(targets, join=join)
 
-            self.features = TimeseriesFeatures(self)
-            self.targets = TimeseriesTargets(self)
+            return TimeseriesFeatures(self), TimeseriesTargets(self)
 
-        def initialize_report():
-            self.report = TimeseriesReport(self)
-
-        def add_attrs():
-            if attrs is not None:
-                self.set_attrs_by_item(attrs)
-
-        def initialize_plotter():
-            self.plot = Timeseries.plotter(self)
-
-        initialize_empty_elements()
-        load_data_from_similar_class(data)
-        initialize_features_and_targets(features, targets)
-        add_attrs()
-        initialize_report()
-        initialize_plotter()
+        self._feature_names = []
+        self._target_names = []
+        self._ds = load_data_from_similar_class(data)
+        self.features, self.targets = initialize_features_and_targets(features, targets)
+        if attrs is not None:
+            self.set_attrs_by_item(attrs)
+        self.report = TimeseriesReport(self)
+        self.plot = Timeseries.plotter(self)
 
     def is_compatible(self, other: Timeseries) -> bool:
         data_has_same_shape = self.values.shape == other.values.shape
@@ -496,13 +485,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 return name in self._target_names
             else:
                 raise ValueError("Invalid item class")
-
-    @staticmethod
-    def _init_empty_ds():
-        # Empty ds
-        idx_time = pd.date_range(start="2000-01-01", periods=0, freq="h")
-        ds = xr.Dataset(coords={"time": idx_time})
-        return ds
 
     @classmethod
     def from_index_and_values(
@@ -697,7 +679,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         return ts
 
     def set_attrs_by_item(self, attrs: Dict[str, dict]):
-        """Set arbitrary metadata for variables
+        """Set metadata for variables
 
         Parameters
         ----------

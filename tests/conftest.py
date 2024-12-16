@@ -274,6 +274,7 @@ def arbitrary_vector():
         ]
     )
 
+
 @fixture
 def arbitrary_periodic_series(long_time_index):
     freq1 = 0.0001
@@ -295,6 +296,7 @@ def arbitrary_periodic_series(long_time_index):
 def features_with_nans(features_as_array) -> np.ndarray:
     features_with_nans = np.where(features_as_array > 0.9, np.nan, features_as_array)
     return features_with_nans
+
 
 @fixture
 def features_with_zeros(features_as_array) -> np.ndarray:
@@ -336,21 +338,30 @@ def simple_target_names():
 
 @fixture
 def features_as_df(features_as_array, time_index, simple_feature_names):
-    return pd.DataFrame(features_as_array, index=time_index, columns=simple_feature_names)
+    return pd.DataFrame(
+        features_as_array, index=time_index, columns=simple_feature_names
+    )
 
 
 @fixture
 def features_with_nans_as_df(features_with_nans, time_index, simple_feature_names):
-    return pd.DataFrame(features_with_nans, index=time_index, columns=simple_feature_names)
+    return pd.DataFrame(
+        features_with_nans, index=time_index, columns=simple_feature_names
+    )
+
 
 @fixture
 def features_with_zeros_as_df(features_with_zeros, time_index, simple_feature_names):
-    return pd.DataFrame(features_with_zeros, index=time_index, columns=simple_feature_names)
+    return pd.DataFrame(
+        features_with_zeros, index=time_index, columns=simple_feature_names
+    )
 
 
 @fixture
 def long_features_as_df(long_features_as_array, long_time_index, simple_feature_names):
-    return pd.DataFrame(long_features_as_array, index=long_time_index, columns=simple_feature_names)
+    return pd.DataFrame(
+        long_features_as_array, index=long_time_index, columns=simple_feature_names
+    )
 
 
 @fixture
@@ -360,7 +371,9 @@ def targets_as_df(targets_as_array, time_index, simple_target_names):
 
 @fixture
 def long_targets_as_df(long_targets_as_array, long_time_index, simple_target_names):
-    return pd.DataFrame(long_targets_as_array, index=long_time_index, columns=simple_target_names)
+    return pd.DataFrame(
+        long_targets_as_array, index=long_time_index, columns=simple_target_names
+    )
 
 
 @fixture
@@ -390,18 +403,37 @@ def simple_attributes():
 
 @fixture
 def simple_timeseries(features_as_df, targets_as_df, simple_attributes):
-    return Timeseries(features=features_as_df, targets=targets_as_df, attrs=simple_attributes)
+    return Timeseries(
+        features=features_as_df, targets=targets_as_df, attrs=simple_attributes
+    )
 
 
 @fixture
-def simple_timeseries_with_nans(features_with_nans_as_df, targets_as_df, simple_attributes):
-    return Timeseries(features=features_with_nans_as_df, targets=targets_as_df, attrs=simple_attributes)
+def simple_timeseries_with_nans(
+    features_with_nans_as_df, targets_as_df, simple_attributes
+):
+    return Timeseries(
+        features=features_with_nans_as_df,
+        targets=targets_as_df,
+        attrs=simple_attributes,
+    )
+
 
 @fixture
-def simple_timeseries_with_zeros(features_with_zeros_as_df, targets_as_df, simple_attributes):
-    return Timeseries(features=features_with_zeros_as_df, targets=targets_as_df, attrs=simple_attributes)
+def simple_timeseries_with_zeros(
+    features_with_zeros_as_df, targets_as_df, simple_attributes
+):
+    return Timeseries(
+        features=features_with_zeros_as_df,
+        targets=targets_as_df,
+        attrs=simple_attributes,
+    )
 
 
 @fixture
 def long_timeseries(long_features_as_df, long_targets_as_df, simple_attributes):
-    return Timeseries(features=long_features_as_df, targets=long_targets_as_df, attrs=simple_attributes)
+    return Timeseries(
+        features=long_features_as_df,
+        targets=long_targets_as_df,
+        attrs=simple_attributes,
+    )

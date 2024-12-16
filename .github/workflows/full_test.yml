@@ -1,22 +1,36 @@
 name: Full test
 
 on:
-  workflow_dispatch:
+  push:
+    branches: ["*"]
+  pull_request:
+    branches: [main]
 
 jobs:
   build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12"]
 
-    runs-on: "ubuntu-latest"
-    container: 
-      image: python:3.10
     steps:
     - uses: actions/checkout@v2
-    - name: Install dependencies
+    - name: Install the latest version of ruff
+      uses: astral-sh/ruff-action@v2 # Fail fast if there are any linting errors
+      with:
+        args: "format --check"
+        version: "latest"
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    - name: Upgrade pip
       run: |
-        apt update
-    - name: Install blue_ml
+        python -m pip install --upgrade pip
+    - name: Install test dependencies
       run: |
         pip install .[test]
     - name: Test with pytest
       run: |
-        pytest --cov=blue_ml
+        make test

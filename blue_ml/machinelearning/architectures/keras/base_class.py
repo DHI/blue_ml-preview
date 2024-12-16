@@ -9,7 +9,9 @@ from blue_ml.timeseries import Timeseries
 class BlueKerasSequential(BlueMLModel):
     def __init__(self, seq_model, timesteps_width=1):
         self.model = seq_model
-        self.window = WindowGenerator(timesteps_input=timesteps_width, timesteps_output=1, shift=0)
+        self.window = WindowGenerator(
+            timesteps_input=timesteps_width, timesteps_output=1, shift=0
+        )
         loss = [tf.losses.MeanSquaredError()]
         optimizer = tf.optimizers.Adam()
         metrics = [tf.metrics.MeanAbsoluteError()]
@@ -64,7 +66,9 @@ class BlueKerasSequential(BlueMLModel):
         ts_window = self.window.make_dataset(series.features, shuffle=False)
 
         # Predict
-        nd_pred = self.model.predict(ts_window)  # shape of (batch size, sequence length, targets)
+        nd_pred = self.model.predict(
+            ts_window
+        )  # shape of (batch size, sequence length, targets)
 
         # reshape
         nd_pred = nd_pred.reshape(-1, self.n_targets)
@@ -128,10 +132,15 @@ class BlueKerasFunctional(BlueMLModel):
         else:
             x_train = [series.features.values] * self.n_targets
 
-        y_train = {self.output_names[i]: series.targets.values[:, i] for i in range(self.n_outputs)}
+        y_train = {
+            self.output_names[i]: series.targets.values[:, i]
+            for i in range(self.n_outputs)
+        }
 
         if series_val is not None:
-            raise NotImplementedError("Validation data not implemented for multi-output models")
+            raise NotImplementedError(
+                "Validation data not implemented for multi-output models"
+            )
 
         self.model.fit(
             x_train,
@@ -153,9 +162,13 @@ class BlueKerasFunctional(BlueMLModel):
         else:
             x_pred = [series.features.values] * self.n_targets
         ## Predict
-        nd_pred = np.array(self.model.predict(x_pred))  # shape(n_targets, sequence length, batch size?=1)
+        nd_pred = np.array(
+            self.model.predict(x_pred)
+        )  # shape(n_targets, sequence length, batch size?=1)
         # reshape
-        nd_pred = nd_pred.reshape(self.n_targets, -1).T  # shape(sequence length, n_targets)
+        nd_pred = nd_pred.reshape(
+            self.n_targets, -1
+        ).T  # shape(sequence length, n_targets)
 
         # Crete output timeseries
         ## Column names
@@ -172,5 +185,6 @@ class BlueKerasFunctional(BlueMLModel):
         return ts_pred
 
     def plot_model(self):
-
-        return tf.keras.utils.plot_model(self.model, show_shapes=True, show_layer_names=True, rankdir="TB")
+        return tf.keras.utils.plot_model(
+            self.model, show_shapes=True, show_layer_names=True, rankdir="TB"
+        )

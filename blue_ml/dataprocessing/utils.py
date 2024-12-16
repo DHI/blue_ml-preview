@@ -40,7 +40,11 @@ def select_variable_names(**kwargs) -> List[str]:
         varname
         for varname, vardict in variable_dictionary.items()
         if all(
-            (vardict[arg] == value if not isinstance(value, list) else vardict[arg] in value)
+            (
+                vardict[arg] == value
+                if not isinstance(value, list)
+                else vardict[arg] in value
+            )
             for arg, value in kwargs.items()
         )
     ]
@@ -102,11 +106,21 @@ def select_from_dataset(
     return newds.dropna(dim="variable", how="all")
 
 
-def write_dataset_as_dataframe(ds: xr.Dataset, short_varname: bool = False) -> pd.DataFrame:
-    df = ds.to_dataframe().reorder_levels(["variable", "time"]).reset_index(level=0).pivot(columns="variable")
+def write_dataset_as_dataframe(
+    ds: xr.Dataset, short_varname: bool = False
+) -> pd.DataFrame:
+    df = (
+        ds.to_dataframe()
+        .reorder_levels(["variable", "time"])
+        .reset_index(level=0)
+        .pivot(columns="variable")
+    )
     if short_varname:
         df.columns = pd.MultiIndex.from_tuples(
-            [(model_alias, create_column_shorthand(variable_name)) for model_alias, variable_name in df.columns]
+            [
+                (model_alias, create_column_shorthand(variable_name))
+                for model_alias, variable_name in df.columns
+            ]
         )
 
     df.columns.names = ["model", "variable"]
@@ -122,9 +136,16 @@ def create_column_shorthand(text: str) -> str:
 
 
 def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
-
-    melted_data = pd.DataFrame(df.unstack()).reset_index().set_index("time").rename(columns={0: "value"}).dropna()
-    melted_data["magnitude"] = melted_data["variable"].apply(lambda x: variable_dictionary[x]["magnitude"].name)
+    melted_data = (
+        pd.DataFrame(df.unstack())
+        .reset_index()
+        .set_index("time")
+        .rename(columns={0: "value"})
+        .dropna()
+    )
+    melted_data["magnitude"] = melted_data["variable"].apply(
+        lambda x: variable_dictionary[x]["magnitude"].name
+    )
 
     return melted_data
 
@@ -133,7 +154,10 @@ def column_levels_map(df: pd.DataFrame, how: Literal["var2mod", "mod2var"] = "mo
     assert isinstance(df.columns, pd.MultiIndex), "Only valid for Multiindex Dataframes"
     if how == "var2mod":
         df = df.reorder_levels(order=["variable", "model"], axis=1).sort_index(axis=1)
-    return {col: list(df[col].columns) for col in df.columns.get_level_values(level=0).unique()}
+    return {
+        col: list(df[col].columns)
+        for col in df.columns.get_level_values(level=0).unique()
+    }
 
 
 # TODO: find a way to prioritize the models in priority models (whenever a variable is found in two models)
@@ -204,7 +228,6 @@ def filter_important_variables_by_pca(
     loading_threshold: Optional[float] = 0.05,
     verbose: Optional[bool] = False,
 ):
-
     if isinstance(X, DartsTimeSeries):
         X = X.pd_dataframe()
 
@@ -231,7 +254,9 @@ def filter_important_variables_by_pca(
     return da.coords["variable"].values
 
 
-def replace_short_sequences(regime_list: Union[List, np.ndarray], minimum_sequence_length: int = 1) -> np.ndarray:
+def replace_short_sequences(
+    regime_list: Union[List, np.ndarray], minimum_sequence_length: int = 1
+) -> np.ndarray:
     """Given an array of integers which represent categories, it looks for sequences
     of integers that are shorter than minimum_sequence_length and fills such sequences
     with the value of the previous sequence.
@@ -271,7 +296,9 @@ def replace_short_sequences(regime_list: Union[List, np.ndarray], minimum_sequen
         start_first_regime = start_next_regime
         first_regime = regime_list[start_first_regime]
         start_next_regimes = np.argwhere(np.array(regime_list) != first_regime)
-        start_next_regime = [snr for snr in start_next_regimes if snr[0] > start_first_regime][0][0]
+        start_next_regime = [
+            snr for snr in start_next_regimes if snr[0] > start_first_regime
+        ][0][0]
         first_sublist = regime_list[start_first_regime:start_next_regime]
 
     first_sublist = [first_regime] * start_first_regime + first_sublist
@@ -283,7 +310,9 @@ def replace_short_sequences(regime_list: Union[List, np.ndarray], minimum_sequen
 
     # 2) Fill rest of grouped regimes
     current_regime = [regime_list[start_next_regime]]
-    for i, regime in enumerate(regime_list[start_next_regime + 1 :], start=start_next_regime + 1):
+    for i, regime in enumerate(
+        regime_list[start_next_regime + 1 :], start=start_next_regime + 1
+    ):
         if regime == current_regime[-1]:
             current_regime.append(regime_list[i])
         else:
@@ -299,10 +328,11 @@ def replace_short_sequences(regime_list: Union[List, np.ndarray], minimum_sequen
 
 
 def plot_variables_by_model(df: pd.DataFrame):
-
     models, variables = df.columns.levels
 
-    fig, axes = plt.subplots(len(variables), 1, sharex=True, figsize=(15, 3 * len(variables)))
+    fig, axes = plt.subplots(
+        len(variables), 1, sharex=True, figsize=(15, 3 * len(variables))
+    )
     for i, vn in enumerate(variables):
         df.reorder_levels(["variable", "model"], axis=1)[vn].plot(ax=axes[i])
     plt.tight_layout()

@@ -45,7 +45,9 @@ def _process_kwargs(units, **kwargs):
     return kwargs_out
 
 
-def _sequence_model(layer_type: Layer, list_of_kwargs: List[Dict], add_final_dense: bool = True) -> Sequential:
+def _sequence_model(
+    layer_type: Layer, list_of_kwargs: List[Dict], add_final_dense: bool = True
+) -> Sequential:
     """Create a sequence of keras layers of a given type
 
     Parameters
@@ -69,7 +71,12 @@ def _sequence_model(layer_type: Layer, list_of_kwargs: List[Dict], add_final_den
     return seq_model
 
 
-def _functional_model(list_of_kwargs: List[Dict], tree_branches: List[str], n_targets: int, n_features: int) -> Model:
+def _functional_model(
+    list_of_kwargs: List[Dict],
+    tree_branches: List[str],
+    n_targets: int,
+    n_features: int,
+) -> Model:
     """
     Simplified setup of functional model.
 
@@ -99,11 +106,16 @@ def _functional_model(list_of_kwargs: List[Dict], tree_branches: List[str], n_ta
             return [Input(shape=(n_features,), name="input")]
         # many (N) to many (N)
         elif branch == "N":
-            return [Input(shape=(n_features,), name="input_{0}".format(i)) for i in range(n_targets)]
+            return [
+                Input(shape=(n_features,), name="input_{0}".format(i))
+                for i in range(n_targets)
+            ]
         else:
             raise ValueError("Invalid branch type")
 
-    def intermediate_step(tree_previous, tree_branch, n_targets, layer_args, step_no) -> List[Layer]:
+    def intermediate_step(
+        tree_previous, tree_branch, n_targets, layer_args, step_no
+    ) -> List[Layer]:
         """
         Intermediate layers - there are four paths ([previous step] to [current step])
         - one (1) to many (N) --<==
@@ -161,7 +173,9 @@ def _functional_model(list_of_kwargs: List[Dict], tree_branches: List[str], n_ta
         # Get settings for Dense layer
         tree_branch = tree_branches[step_no + 1]
         # Define branch connection from previous step to current step
-        tree_outputs = intermediate_step(tree_outputs, tree_branch, n_targets, layer_args, step_no)
+        tree_outputs = intermediate_step(
+            tree_outputs, tree_branch, n_targets, layer_args, step_no
+        )
 
     # 3. Create the final set of layers
     tree_outputs = final_step(tree_outputs, n_targets)
@@ -188,7 +202,9 @@ class BlueLSTM(BlueKerasSequential):
         Additional keyword arguments to be passed to the Dense layers
     """
 
-    def __init__(self, timesteps_width=6, units_per_layer=[64, 64], activation="tanh", **kwargs):
+    def __init__(
+        self, timesteps_width=6, units_per_layer=[64, 64], activation="tanh", **kwargs
+    ):
         seq_model_kwargs = _process_kwargs(
             units=units_per_layer,
             activation=activation,
@@ -198,7 +214,9 @@ class BlueLSTM(BlueKerasSequential):
         # Override return_sequences for the last layer (e.g. True, True, False)
         seq_model_kwargs[-1]["return_sequences"] = False
 
-        seq_model = _sequence_model(LSTM, add_final_dense=True, list_of_kwargs=seq_model_kwargs)
+        seq_model = _sequence_model(
+            LSTM, add_final_dense=True, list_of_kwargs=seq_model_kwargs
+        )
 
         super().__init__(seq_model, timesteps_width=timesteps_width)
 
@@ -226,7 +244,9 @@ class _BlueDenseOld(BlueKerasSequential):
             **kwargs,
         )
 
-        seq_model = _sequence_model(Dense, add_final_dense=True, list_of_kwargs=seq_model_kwargs)
+        seq_model = _sequence_model(
+            Dense, add_final_dense=True, list_of_kwargs=seq_model_kwargs
+        )
 
         super().__init__(seq_model, timesteps_width=1)
 
@@ -253,7 +273,13 @@ class BlueDense(BlueKerasFunctional):
         Additional keyword arguments to be passed to the Dense layers
     """
 
-    def __init__(self, units_per_layer=[64, 64], tree=["N", "N", "N"], activation="relu", **kwargs):
+    def __init__(
+        self,
+        units_per_layer=[64, 64],
+        tree=["N", "N", "N"],
+        activation="relu",
+        **kwargs,
+    ):
         self.seq_model_kwargs = _process_kwargs(
             units=units_per_layer,
             activation=activation,
@@ -294,7 +320,6 @@ class BlueDense(BlueKerasFunctional):
         callbacks=None,
         early_stopping_patience=2,
     ):
-
         self.compile(series)
 
         super().fit(

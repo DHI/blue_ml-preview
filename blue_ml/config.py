@@ -13,10 +13,10 @@ class _CONFIG:
 
     def __init__(self):
         for key in self.__conf.keys():
-            setattr(self,key, self.__conf[key])
+            setattr(self, key, self.__conf[key])
 
     def __getitem__(self, name: str):
-        return getattr(self,name)
+        return getattr(self, name)
 
     def __setitem__(self, name: str, value: Any):
         if name in self.__setters:

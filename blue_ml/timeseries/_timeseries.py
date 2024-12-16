@@ -26,7 +26,7 @@ if sys.version_info < (3, 11):  # Self is not available in typing module before 
     from typing_extensions import Self
 else:
     from typing import Self
-from typing import Dict, List, Literal, Optional, Tuple, Union, Callable
+from typing import Dict, List, Literal, Optional, Tuple, Union
 
 from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
 
@@ -692,6 +692,18 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         for k, v in attrs.items():
             self._ds[k].attrs = v
 
+    def to_dataframe(self, contains_features_and_targets: bool = True) -> pd.DataFrame:
+        df_out = self._ds.to_dataframe()
+        if contains_features_and_targets:
+            midx = [("Features", l) for l in self._feature_names] + [  # noqa: E741
+                ("Targets", l)
+                for l in self._target_names  # noqa: E741
+            ]
+
+            df_out.columns = pd.MultiIndex.from_tuples(midx)
+
+        return df_out
+
     def to_darts(self) -> DartsTimeSeries:
         def _ds_to_darts(ds: xr.Dataset):
             def find_freq(time: np.ndarray) -> str:
@@ -763,14 +775,14 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         Timeseries
             A new Timeseries with all missing values filled according to the rules above.
         """
-        return self._darts_wrapper(fill_missing_values, fill=fill, **interpolate_kwargs)
 
-    def _darts_wrapper(self, func: Callable, **kwargs):
         attrs = {var: self._ds[var].attrs for var in self.names}
-        td = self.to_darts()
-        td_ = func(td, **kwargs)
+        darts_ts = self.to_darts()
         return Timeseries.from_darts(
-            td_, features=self.features.names, targets=self.targets.names, attrs=attrs
+            fill_missing_values(darts_ts, fill=fill, **interpolate_kwargs),
+            features=self.features.names,
+            targets=self.targets.names,
+            attrs=attrs,
         )
 
     def gaps(self, mode="all"):
@@ -1049,18 +1061,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             )  # the isel is to skip 1 timestep
 
         return splits
-
-    def to_dataframe(self, contains_features_and_targets: bool = True) -> pd.DataFrame:
-        df_out = self._ds.to_dataframe()
-        if contains_features_and_targets:
-            midx = [("Features", l) for l in self._feature_names] + [  # noqa: E741
-                ("Targets", l)
-                for l in self._target_names  # noqa: E741
-            ]
-
-            df_out.columns = pd.MultiIndex.from_tuples(midx)
-
-        return df_out
 
     @property
     def n_features(self):

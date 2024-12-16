@@ -9,7 +9,6 @@ import warnings
 from collections.abc import Iterable
 from copy import deepcopy
 from enum import Enum
-from fnmatch import fnmatch
 
 import mikeio
 import numpy as np
@@ -862,36 +861,28 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             self._ds = xr.merge([self._ds, data], join=join)
             self._ds = self._ds[self.names]
 
-        def update_attributes(item_names: List[str]):
+        def update_attributes(item_names: List[str], attrs: Dict[str, Dict]):
             if attrs is not None:
-                for k, v in attrs.items():
-                    if "*" in k:  # Wildcard spec
-                        items_match = [
-                            item for item in list(self.names) if fnmatch(item, k)
-                        ]
-                        items_to_update = set(items_match).intersection(set(item_names))
+                for k, attrs_i in attrs.items():
+                    if k not in self.names:
+                        raise ValueError(
+                            f"Item '{k}' not found in dataset. Attributes must be mapped to items."
+                        )
 
-                    else:
-                        if k not in self.names:
-                            raise ValueError(
-                                f"Item '{k}' not found in dataset. Attributes must be mapped to items."
-                            )
-                        items_to_update = item_names
-
-                    for item in items_to_update:
-                        self._ds[item].attrs.update(v)
+                    for item in item_names:
+                        self._ds[item].attrs.update(attrs_i)
 
         data = self._type_to_ds(data, names=names, index=time)
-        original_item_names = list(data.data_vars)
+        incoming_item_names = list(data.data_vars)
         if names is not None:
             if not hasattr(names, "__len__"):
                 names = [names]
             data = data.rename({k: v for k, v in zip(list(data.data_vars), names)})
 
-        item_names = remove_existing_names(original_item_names)
+        item_names = remove_existing_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data, join)
-        update_attributes(original_item_names)
+        update_attributes(incoming_item_names, attrs)
         if not self._validate_names():
             raise ValueError("Names do not match")
 

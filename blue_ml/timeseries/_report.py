@@ -113,7 +113,9 @@ class _PrettyReport:
             Formatted string
         """
         if css_style not in _PrettyReport._css:
-            raise ValueError(f"CSS style '{css_style}' not defined in _PrettyReport._css")
+            raise ValueError(
+                f"CSS style '{css_style}' not defined in _PrettyReport._css"
+            )
 
         if css:
             indent_str = "&nbsp;" * 4 * indent
@@ -265,7 +267,7 @@ class TimeseriesReport(_PrettyReport):
         warnings = self.warnings()
         missing_values = self.missing_values()
         return dict(time=time, missing_values=missing_values, warnings=warnings)
-    
+
     def validate(self, raise_warning=True, raise_exception=False) -> bool:
         """Validate the dataset for ML use
 
@@ -281,12 +283,14 @@ class TimeseriesReport(_PrettyReport):
         List[str]
             List of warnings
         """
-        return self.warnings.validate(raise_warning=raise_warning, raise_exception=raise_exception)
+        return self.warnings.validate(
+            raise_warning=raise_warning, raise_exception=raise_exception
+        )
 
     @property
     def is_valid(self) -> bool:
         """Check if the dataset is valid for ML use
-        
+
         see `self.report` for details
 
         Returns
@@ -294,7 +298,7 @@ class TimeseriesReport(_PrettyReport):
         bool
             True if valid, False otherwise
         """
-        return self.validate(raise_warning=False, raise_exception=False) 
+        return self.validate(raise_warning=False, raise_exception=False)
 
 
 class TimeseriesWarningsReport(_PrettyReport):
@@ -324,7 +328,7 @@ class TimeseriesWarningsReport(_PrettyReport):
         if len(warnings) == 0:
             warnings["noTimeseriesWarningsReport"] = "No warnings"
         return warnings
-    
+
     def validate(self, raise_warning=True, raise_exception=False) -> bool:
         """Validate the dataset for ML use
 
@@ -341,19 +345,21 @@ class TimeseriesWarningsReport(_PrettyReport):
             List of warnings
         """
         warnings = self()
-        if len(warnings) ==1 and 'no_warnings' in warnings:
+        if len(warnings) == 1 and "no_warnings" in warnings:
             return True
         if raise_warning:
             for k, v in warnings.items():
                 warn(f"Warning: {k}: {v}")
         if raise_exception:
-            raise ValueError(f"Dataset is invalid. The following validations failed: {', '.join(list(warnings))}")
+            raise ValueError(
+                f"Dataset is invalid. The following validations failed: {', '.join(list(warnings))}"
+            )
         return False
 
     @property
     def is_valid(self) -> bool:
         """Check if the dataset is valid for ML use
-        
+
         see `self.report` for details
 
         Returns
@@ -361,7 +367,7 @@ class TimeseriesWarningsReport(_PrettyReport):
         bool
             True if valid, False otherwise
         """
-        return self.validate(raise_warning=False, raise_exception=False) 
+        return self.validate(raise_warning=False, raise_exception=False)
 
 
 class TimeseriesMissingValuesReport(_PrettyReport):
@@ -463,7 +469,7 @@ class TimeseriesTimeReport(_PrettyReport):
         -------
         pd.Timestamp
             End time of the Timeseries
-        """        
+        """
         return self.ts.time[-1]
 
     @property
@@ -474,7 +480,7 @@ class TimeseriesTimeReport(_PrettyReport):
         -------
         int
             Number of time steps
-        """        
+        """
         return len(self.ts.time)
 
     @property
@@ -485,7 +491,7 @@ class TimeseriesTimeReport(_PrettyReport):
         -------
         bool
             True if time steps are equidistant
-        """        
+        """
         if self.timestep is None:
             return False
         return True
@@ -498,7 +504,7 @@ class TimeseriesTimeReport(_PrettyReport):
         -------
         bool
             True if time steps are sorted
-        """        
+        """
         return ~np.any(np.diff(self.ts.time) < pd.Timedelta(0))
 
     @property
@@ -509,7 +515,7 @@ class TimeseriesTimeReport(_PrettyReport):
         -------
         Union[pd.Timedelta, None]
             Inferred timestep of the Timeseries
-        """        
+        """
         inferred_freq = self.ts._ds.get_index("time").inferred_freq
         if inferred_freq is None:
             return None
@@ -526,7 +532,7 @@ class TimeseriesTimeReport(_PrettyReport):
         -------
         str
             Duration of the Timeseries
-        """        
+        """
         duration = self.duration
         if duration.years > 0:
             durationstr = f"{duration.years} years, {duration.months} months, {duration.days} days"
@@ -548,5 +554,5 @@ class TimeseriesTimeReport(_PrettyReport):
         -------
         relativedelta
             Duration of the Timeseries
-        """        
+        """
         return relativedelta(self.ts.time[-1], self.ts.time[0])

@@ -40,7 +40,6 @@ def get_index_tuples_for_training(
     """
 
     def get_all_combinations(lst: List[int]) -> List[Tuple[int]]:
-
         def values_are_consecutive(iterator_):
             return all([b - a == 1 for a, b in zip(iterator_[:-1], iterator_[1:])])
 
@@ -51,7 +50,9 @@ def get_index_tuples_for_training(
             # Generate combinations of length r and add them to the all_combinations list
             all_combinations.extend(combinations(lst, r))
 
-        consecutive_combinations = [c for c in all_combinations if values_are_consecutive(c)]
+        consecutive_combinations = [
+            c for c in all_combinations if values_are_consecutive(c)
+        ]
         return consecutive_combinations
 
     def filter_combinations(all_combinations: List[Tuple[int]]) -> List[Tuple[int]]:
@@ -72,7 +73,9 @@ def get_index_tuples_for_training(
 
         filtered_combinations = []
         for length in lengths:
-            combinations_of_length = [comb for comb in all_combinations if len(comb) == length]
+            combinations_of_length = [
+                comb for comb in all_combinations if len(comb) == length
+            ]
             unique_elements = {num for comb in combinations_of_length for num in comb}
             element_count = {num: 0 for num in unique_elements}
 
@@ -87,7 +90,9 @@ def get_index_tuples_for_training(
             filtered_combinations.extend(filtered_combinations_of_length)
 
         # Remove duplicates and sort the final list of filtered combinations
-        filtered_combinations = sorted(set(filtered_combinations), key=lambda x: (len(x), x))
+        filtered_combinations = sorted(
+            set(filtered_combinations), key=lambda x: (len(x), x)
+        )
 
         return filtered_combinations
 
@@ -113,9 +118,13 @@ def get_index_tuples_for_training(
 
 
 class BlueGBoost(BlueRegressionModel):
-
     def _initialize_model(
-        self, gb_params: dict = {}, *, multi_output: bool = False, use_rfecv: bool = False, rfecv_params: dict = {}
+        self,
+        gb_params: dict = {},
+        *,
+        multi_output: bool = False,
+        use_rfecv: bool = False,
+        rfecv_params: dict = {},
     ):
         self._use_rfecv = use_rfecv
         estimator = GradientBoostingRegressor(**gb_params)
@@ -130,7 +139,6 @@ class BlueGBoost(BlueRegressionModel):
 
     @staticmethod
     def _importance(multi_estimator: MultiOutputRegressor) -> float:
-
         feature_importances = []
         for multi_estimator in multi_estimator.estimators_:
             feature_importances.append(multi_estimator.feature_importances_)
@@ -148,7 +156,6 @@ class BlueGBoost(BlueRegressionModel):
             y_ = y_.ravel()
 
         def objective(trial):
-
             # param_space = {
             #     'n_estimators': [50, 100, 200],
             #     'learning_rate': [0.01, 0.1, 0.2],
@@ -176,7 +183,6 @@ class BlueGBoost(BlueRegressionModel):
             train_index_tuples = get_index_tuples_for_training(y_)
             rmses_ = []
             for train_idx, val_idx in train_index_tuples:
-
                 y_i = y_[train_idx].values()
                 X_i = X_[train_idx].values()
 

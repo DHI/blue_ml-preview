@@ -1,5 +1,3 @@
-import pickle
-
 from sklearn.pipeline import Pipeline
 from sklearn.utils._set_output import ADAPTERS_MANAGER, _wrap_method_output, get_columns
 

@@ -1,7 +1,7 @@
 from .base_class import BlueMLModel
 
 
-def read(filename:str)->BlueMLModel:
+def read(filename: str) -> BlueMLModel:
     """Read a `BlueMLModel` from a file
     Parameters
     ----------
@@ -17,6 +17,6 @@ def read(filename:str)->BlueMLModel:
     ------
     ValueError
         If the object loaded from the file is not a `BlueMLModel`
-    """    
+    """
 
     return BlueMLModel.read(filename)

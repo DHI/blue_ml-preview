@@ -270,9 +270,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                     return data.to_xarray()
                 elif isinstance(data, pd.Series):
                     return data.to_frame().to_xarray()
-            else:
-                arbitrary_time = pd.date_range(start="2000-01-01", periods=0, freq="h")
-                return xr.Dataset(coords={"time": arbitrary_time})
 
         def initialize_features_and_targets(
             features, targets
@@ -851,15 +848,15 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 self._target_names.extend(item_names)
 
         def merge_new_data_and_store(data: xr.Dataset, join: str):
-            if self.n_time == 0:
-                join = "outer"
+            if self._ds is None:
+                self._ds = data
             else:
                 if self.n_time != len(data.time):
                     warnings.warn(
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
-            self._ds = xr.merge([self._ds, data], join=join)
-            self._ds = self._ds[self.names]
+                new_data = xr.merge([self._ds, data], join=join)
+                self._ds = new_data[self.names]
 
         def update_attributes(item_names: List[str], attrs: Dict[str, Dict]):
             if attrs is not None:
@@ -1067,7 +1064,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     @property
     def n_time(self):
-        return len(self._ds.time)
+        if self._ds is None:
+            return 0
+        else:
+            return len(self._ds.time)
 
     @property
     def values(self):

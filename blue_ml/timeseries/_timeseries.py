@@ -677,11 +677,11 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         attrs : dictionary, optional
             Mapping of variable:(key:value), by default None
         """
-        if not isinstance(attrs, dict):
+        if isinstance(attrs, dict):
+            for k, v in attrs.items():
+                self._ds[k].attrs = v
+        else:
             raise ValueError("attrs must be a dictionary")
-
-        for k, v in attrs.items():
-            self._ds[k].attrs = v
 
     def to_dataframe(self, contains_features_and_targets: bool = True) -> pd.DataFrame:
         df_out = self._ds.to_dataframe()

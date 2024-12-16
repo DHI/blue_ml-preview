@@ -260,16 +260,11 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     ):
         def load_data_from_similar_class(data) -> xr.Dataset:
             if data is not None:
-                if isinstance(data, xr.Dataset):
-                    return data.copy()
-                elif isinstance(data, Timeseries):
-                    return data._ds.copy()
-                elif isinstance(data, _TimeseriesData):
-                    return data._ds.copy()
-                elif isinstance(data, pd.DataFrame):
-                    return data.to_xarray()
-                elif isinstance(data, pd.Series):
-                    return data.to_frame().to_xarray()
+                try:
+                    return self._type_to_ds(data)
+                except ValueError as e:
+                    if "Timeseries" in str(e):
+                        return data._ds.copy()
 
         def initialize_features_and_targets(
             features, targets

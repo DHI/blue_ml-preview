@@ -1218,22 +1218,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 class _TimeseriesData(Timeseries):
     """Hidden class for subset of timeseries data (targets or features)"""
 
-    def __repr__(self):
-        return self._ds.__repr__().replace(
-            "xarray.Dataset", f"Timeseries.{self._item_class}View"
-        )
-
-    def _repr_html_(self):
-        return self._ds._repr_html_().replace(
-            "xarray.Dataset", f"Timeseries.{self._item_class}View"
-        )
-
     def to_dataframe(self) -> pd.DataFrame:
         return super().to_dataframe(contains_features_and_targets=False)
-
-    @property
-    def _ds(self):
-        return self.ts._ds[self.names]
 
 
 class TimeseriesFeatures(_TimeseriesData):
@@ -1248,6 +1234,20 @@ class TimeseriesFeatures(_TimeseriesData):
 
     def contains_item(self, name: str):
         return super().contains_item(name, item_class=self._item_class)
+
+    def __repr__(self):
+        return self._ds.__repr__().replace(
+            "xarray.Dataset", f"Timeseries.{self._item_class}View"
+        )
+
+    def _repr_html_(self):
+        return self._ds._repr_html_().replace(
+            "xarray.Dataset", f"Timeseries.{self._item_class}View"
+        )
+
+    @property
+    def _ds(self):
+        return self.ts._ds[self.names]
 
     @property
     def _item_class(self):
@@ -1282,19 +1282,31 @@ class TimeseriesFeatures(_TimeseriesData):
 class TimeseriesTargets(_TimeseriesData):
     def __init__(self, ts: Timeseries):
         self.ts = ts
+        self._ds = self.ts._ds[self.names]
+        self._item_class = ItemClass.TARGET
 
     def __setitem__(self, key, value):
         if key in self._target_names:
-            self.ts._ds[key].values = value
+            self._ds[key].values = value
         else:
             self.add_target(value, names=[key])
 
     def contains_item(self, name: str):
-        return super().contains_item(name, item_class=self._item_class)
+        return super().contains_item(name, item_class=self.item_class)
+
+    def __repr__(self):
+        return self._ds.__repr__().replace(
+            "xarray.Dataset", f"Timeseries.{self.item_class}View"
+        )
+
+    def _repr_html_(self):
+        return self._ds._repr_html_().replace(
+            "xarray.Dataset", f"Timeseries.{self.item_class}View"
+        )
 
     @property
-    def _item_class(self):
-        return ItemClass.TARGET
+    def item_class(self):
+        return self._item_class
 
     @property
     def _feature_names(self):
@@ -1316,7 +1328,7 @@ class TimeseriesTargets(_TimeseriesData):
             data,
             names=names,
             time=time,
-            feature_or_target=ItemClass.TARGET,
+            feature_or_target=self.item_class,
             attrs=attrs,
             join=join,
         )

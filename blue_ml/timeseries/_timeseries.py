@@ -813,7 +813,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             attrs=attrs,
         )
 
-    def gaps(self, mode="all"):
+    def gaps(self, mode="all") -> pd.DataFrame:
         return self.to_darts().gaps(mode=mode)
 
     def dropna(self, how: Literal["any", "all"] = "any", thresh: "int | None" = None):
@@ -838,7 +838,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
         return x
 
-    def _validate_names(self):
+    def _validate_names(self) -> bool:
         return list(self._ds.data_vars) == self.names
 
     def _add_items(
@@ -969,7 +969,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             join=join,
         )
 
-    def drop(self, value):
+    def drop(self, value: str) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data
         ts = self.copy()
         ts._ds = ts._ds.drop_vars(value)
@@ -997,7 +997,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         tolerance: "int | float | Iterable[int | float] | None" = None,
         drop: "bool" = False,
         **indexers_kwargs,
-    ):
+    ) -> Timeseries:
         ds = self._ds.sel(
             indexers=indexers,
             method=method,
@@ -1015,7 +1015,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         drop: "bool" = False,
         missing_dims="raise",
         **indexers_kwargs,
-    ):
+    ) -> Timeseries:
         ds = self._ds.isel(
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
@@ -1023,7 +1023,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             features=ds[self._feature_names], targets=ds[self._target_names]
         )
 
-    def split(self, locations=[0.7, 0.9], incl_start=True, incl_end=True):
+    def split(
+        self, locations=[0.7, 0.9], incl_start=True, incl_end=True
+    ) -> List[Timeseries]:
         """
         Split data into subsets, e.g. train, val and test
         """
@@ -1058,33 +1060,36 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         return splits
 
     @property
-    def n_features(self):
+    def n_features(self) -> int:
         return len(self._feature_names)
 
     @property
-    def n_targets(self):
+    def n_targets(self) -> int:
         return len(self._target_names)
 
     @property
-    def n_items(self):
+    def n_items(self) -> int:
         return len(self.names)
 
     @property
-    def n_time(self):
+    def n_time(self) -> int:
         return len(self._ds.time)
 
     @property
-    def values(self):
+    def values(self) -> np.ndarray:
         return self.to_dataframe().values
 
     @property
-    def names(self):
+    def names(self) -> List[str]:
         return list(self._feature_names) + list(self._target_names)
 
-    # _names is different to names as it is a mapped property, allowing setting as well
     @property
     def _names(self):
-        return {"X": list(self._feature_names), "Y": list(self._target_names)}
+        # _names is different to names as it is a mapped property, allowing setting as well
+        return {
+            ItemClass.FEATURE.name: list(self._feature_names),
+            ItemClass.TARGET.name: list(self._target_names),
+        }
 
     @property
     def _attrs(self):
@@ -1105,34 +1110,18 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         for i, key in enumerate(self.names):
             self._ds[key].values = other[:, i]
 
-    @_names.setter
-    def _names(self, value):
-        self._feature_names = value["X"]
-        self._target_names = value["Y"]
-        value_flat = list(value["X"]) + list(value["Y"])
-        self._ds = self._ds.rename_vars(
-            {n0: n1 for n0, n1 in zip(self.names, value_flat)}
-        )
-
-        if not self._validate_names():
-            raise ValueError("Error in renaming")
-
-    def rename(self, rename_dict):
+    def rename(self, renamer_dict: Dict[str, str]) -> Timeseries:
         ts = self.copy()
-        names_ = ts._names.copy()
-        for x in ts._names["X"]:
-            if x in rename_dict:
-                names_["X"][names_["X"].index(x)] = rename_dict[x]
-
-        for y in ts._names["Y"]:
-            if y in rename_dict:
-                names_["Y"][names_["Y"].index(y)] = rename_dict[y]
-
-        ts._feature_names = names_["X"]
-        ts._target_names = names_["Y"]
-        value_flat = list(names_["X"]) + list(names_["Y"])
+        # If name exists as a key in renamer_dict, get(...) returns the corresponding value.
+        # Otherwise, it returns the original name as a fallback.
+        ts._feature_names = [
+            renamer_dict.get(name, name) for name in ts._names[ItemClass.FEATURE.name]
+        ]
+        ts._target_names = [
+            renamer_dict.get(name, name) for name in ts._names[ItemClass.TARGET.name]
+        ]
         ts._ds = ts._ds.rename_vars(
-            {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), value_flat)}
+            {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), ts.names)}
         )
 
         return ts
@@ -1150,7 +1139,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     def attrs(self, value):
         self._ds.attrs = dict(value) if value else None
 
-    def get_item_names_from_attrs(self, **attr_equals):
+    def get_item_names_from_attrs(self, **attr_equals) -> List[str]:
         """For a given Timeseries object, select the items that have the specified attributes
 
         Parameters
@@ -1182,11 +1171,11 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         attrs = self._ds[item_name].attrs
         return BlueItem.from_name_and_attrs(name=item_name, attrs=attrs)
 
-    def sel_from_attrs(self, **attr_equals):
+    def sel_from_attrs(self, **attr_equals) -> Timeseries:
         name_list = self.get_item_names_from_attrs(**attr_equals)
         return self[name_list]
 
-    def copy(self):
+    def copy(self) -> Timeseries:
         return deepcopy(self)
 
     def copy_item_attributes(
@@ -1241,7 +1230,7 @@ class TimeseriesData(Timeseries):
         else:
             self.add_item(value, names=[key])
 
-    def contains_item(self, name: str):
+    def contains_item(self, name: str) -> bool:
         return super().contains_item(name, item_class=self.item_class)
 
     def __repr__(self):
@@ -1255,15 +1244,15 @@ class TimeseriesData(Timeseries):
         )
 
     @property
-    def item_class(self):
+    def item_class(self) -> ItemClass:
         return self._item_class
 
     @property
-    def feature_names(self):
+    def feature_names(self) -> List[str]:
         return self._feature_names
 
     @property
-    def target_names(self):
+    def target_names(self) -> List[str]:
         return self._target_names
 
     def to_dataframe(self) -> pd.DataFrame:
@@ -1273,7 +1262,7 @@ class TimeseriesData(Timeseries):
 class TimeseriesItem(_BaseFunctions):
     """Non-public xr.DataArray view class for item based operations"""
 
-    def __init__(self, ts: Timeseries, key):
+    def __init__(self, ts: Timeseries, key: str):
         self.ts = ts
         self.key = key
 

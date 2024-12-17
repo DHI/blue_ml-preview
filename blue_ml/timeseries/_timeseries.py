@@ -717,9 +717,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         if isinstance(attrs, dict):
             for item_name_i, attrs_i in attrs.items():
                 self._ds[item_name_i].attrs = attrs_i
-                if item_name_i in self._feature_names:
+                if self.contains_item(item_name_i, ItemClass.FEATURE):
                     self.features._ds[item_name_i].attrs = attrs_i
-                elif item_name_i in self._target_names:
+                elif self.contains_item(item_name_i, ItemClass.TARGET):
                     self.targets._ds[item_name_i].attrs = attrs_i
         else:
             raise ValueError("attrs must be a dictionary")

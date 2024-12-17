@@ -247,6 +247,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     plotter = _Plotter
     transform = None
+    _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
 
     def __init__(
         self,
@@ -265,6 +266,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 except ValueError as e:
                     if "Timeseries" in str(e):
                         return data._ds.copy()
+                    else:
+                        raise e
+            else:
+                return self._empty_ds
 
         def initialize_features_and_targets(
             features, targets
@@ -359,6 +364,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             True if valid, False otherwise
         """
         return self.report.warnings.is_valid
+
+    @property
+    def is_empty(self) -> bool:
+        return self._ds.equals(self._empty_ds)
 
     @property
     def time(self):
@@ -843,7 +852,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 self._target_names.extend(item_names)
 
         def merge_new_data_and_store(data: xr.Dataset, join: str):
-            if self._ds is None:
+            if self.is_empty:
                 self._ds = data
             else:
                 if self.n_time != len(data.time):
@@ -1059,10 +1068,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     @property
     def n_time(self):
-        if self._ds is None:
-            return 0
-        else:
-            return len(self._ds.time)
+        return len(self._ds.time)
 
     @property
     def values(self):

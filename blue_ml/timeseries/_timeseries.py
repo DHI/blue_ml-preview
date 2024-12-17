@@ -204,6 +204,31 @@ class _TSDataFormatMapper:
         else:
             raise ValueError(f"Cannot set item from data type {type(data)}")
 
+    @staticmethod
+    def _get_data_names(
+        data: Union[
+            np.ndarray,
+            pd.DataFrame,
+            pd.Series,
+            xr.DataArray,
+            xr.Dataset,
+            mikeio.DataArray,
+            mikeio.Dataset,
+        ],
+    ) -> List[str]:
+        if isinstance(data, mikeio.Dataset):
+            return data.names
+        if isinstance(data, mikeio.DataArray):
+            return [data.name]
+        elif isinstance(data, pd.DataFrame):
+            return list(data.columns)
+        elif isinstance(data, pd.Series):
+            return [data.name]
+        elif isinstance(data, xr.Dataset):
+            return list(data.data_vars)
+        elif isinstance(data, Timeseries):
+            return data.names
+
 
 class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     """Xarray based timeseries data structure with features and targets
@@ -282,7 +307,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             if features is not None:
                 self.add_feature(features, join=join)
             if targets is not None:
-                self.add_item(targets, join=join)
+                self.add_target(targets, join=join)
 
             return TimeseriesData(self, ItemClass.FEATURE), TimeseriesData(
                 self, ItemClass.TARGET
@@ -436,7 +461,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         # Write
         ds.to_netcdf(filename)
 
-    # Using pandas resample since xarray's is too slow in the current implementation
     def resample(
         self,
         rule: str,
@@ -458,6 +482,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         df = self.to_dataframe()
 
         if method.lower() in supported_functions:
+            # Using pandas resample since xarray's is too slow in the current implementation
             df = df.resample(rule).apply(method)
         else:
             raise ValueError(
@@ -682,16 +707,16 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         return ts
 
     def set_attrs_by_item(self, attrs: Dict[str, dict]):
-        """Set metadata for variables
+        """Set metadata for items in Timeseries.
 
         Parameters
         ----------
-        attrs : dictionary, optional
-            Mapping of variable:(key:value), by default None
+        attrs : dictionary
+            Mapping between item (str) to attr_dict (dict)
         """
         if isinstance(attrs, dict):
-            for k, v in attrs.items():
-                self._ds[k].attrs = v
+            for item_name_i, attrs_i in attrs.items():
+                self._ds[item_name_i].attrs = attrs_i
         else:
             raise ValueError("attrs must be a dictionary")
 
@@ -844,7 +869,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                     item_names.remove(name)
                 else:
                     raise ValueError(
-                        f"'{names_already_present}' already exists in dataset, consider using rename parameter"
+                        f"'{names_already_present}' already exists in dataset, and override is set to {override}. Consider using rename parameter"
                     )
             return item_names
 
@@ -890,31 +915,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         if not self._validate_names():
             raise ValueError("Names do not match")
 
-    @staticmethod
-    def _get_data_names(
-        data: Union[
-            np.ndarray,
-            pd.DataFrame,
-            pd.Series,
-            xr.DataArray,
-            xr.Dataset,
-            mikeio.DataArray,
-            mikeio.Dataset,
-        ],
-    ) -> List[str]:
-        if isinstance(data, mikeio.Dataset):
-            return data.names
-        if isinstance(data, mikeio.DataArray):
-            return [data.name]
-        elif isinstance(data, pd.DataFrame):
-            return list(data.columns)
-        elif isinstance(data, pd.Series):
-            return [data.name]
-        elif isinstance(data, xr.Dataset):
-            return list(data.data_vars)
-        elif isinstance(data, Timeseries):
-            return data.names
-
     def add_feature(
         self,
         data: Union[
@@ -942,7 +942,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             join=join,
         )
 
-    def add_item(
+    def add_target(
         self,
         data: Union[
             np.ndarray,

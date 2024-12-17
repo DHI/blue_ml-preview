@@ -439,7 +439,7 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
                     break
 
             # Store in a Timeseries
-            ts.add_feature(fdataframe, attrs={id: inputcfg}, join="outer")
+            ts.add_features(fdataframe, attrs={id: inputcfg}, join="outer")
 
         # Bail out of unifying loop if error is detected:
         if errmsg:

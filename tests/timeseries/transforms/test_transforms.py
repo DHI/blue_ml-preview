@@ -51,7 +51,7 @@ class TestFFTHarmonics:
         arbitrary_periodic_series,
         initialized_fft_harmonics_transformer,
     ):
-        long_timeseries.add_feature(arbitrary_periodic_series)
+        long_timeseries.add_features(arbitrary_periodic_series)
         transformed_ts = initialized_fft_harmonics_transformer.fit_transform(
             long_timeseries
         )
@@ -63,7 +63,7 @@ class TestFFTHarmonics:
         arbitrary_periodic_series,
         initialized_fft_harmonics_transformer,
     ):
-        long_timeseries.add_feature(arbitrary_periodic_series)
+        long_timeseries.add_features(arbitrary_periodic_series)
         transformed_ts = initialized_fft_harmonics_transformer.fit_transform(
             long_timeseries
         )

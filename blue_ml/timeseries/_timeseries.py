@@ -9,6 +9,7 @@ import warnings
 from collections.abc import Iterable
 from copy import deepcopy
 from enum import Enum
+from functools import partial
 
 import mikeio
 import numpy as np
@@ -281,7 +282,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             if features is not None:
                 self.add_feature(features, join=join)
             if targets is not None:
-                self.add_target(targets, join=join)
+                self.add_item(targets, join=join)
 
             return TimeseriesData(self, ItemClass.FEATURE), TimeseriesData(
                 self, ItemClass.TARGET
@@ -941,7 +942,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             join=join,
         )
 
-    def add_target(
+    def add_item(
         self,
         data: Union[
             np.ndarray,
@@ -1231,13 +1232,14 @@ class TimeseriesData(Timeseries):
             self._feature_names = ts._feature_names
             self._target_names = []
 
-        self._ds = self.ts._ds[self.names]
+        self._ds = ts._ds[self.names]
+        self.add_item = partial(ts._add_items, feature_or_target=item_class)
 
     def __setitem__(self, key, value):
         if key in self._target_names:
             self._ds[key].values = value
         else:
-            self.add_target(value, names=[key])
+            self.add_item(value, names=[key])
 
     def contains_item(self, name: str):
         return super().contains_item(name, item_class=self.item_class)
@@ -1263,23 +1265,6 @@ class TimeseriesData(Timeseries):
     @property
     def target_names(self):
         return self._target_names
-
-    def add_target(
-        self,
-        data,
-        names=None,
-        time=None,
-        attrs=None,
-        join="inner",
-    ):
-        self.ts._add_items(
-            data,
-            names=names,
-            time=time,
-            feature_or_target=self.item_class,
-            attrs=attrs,
-            join=join,
-        )
 
     def to_dataframe(self) -> pd.DataFrame:
         return super().to_dataframe(contains_features_and_targets=False)

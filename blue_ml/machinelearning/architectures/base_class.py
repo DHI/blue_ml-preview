@@ -49,10 +49,10 @@ class BlueMLModel(ABC):
             for i, name in enumerate(prediction["lead_time"].values):
                 pred_i = prediction.sel(lead_time=name)
                 pred_i.name = series.targets.names[i]
-                ts.add_target(pred_i.drop_vars("lead_time"))
+                ts.add_item(pred_i.drop_vars("lead_time"))
         else:
             prediction.name = series.targets.names[0]
-            ts.add_target(prediction)
+            ts.add_item(prediction)
 
         return ts
 

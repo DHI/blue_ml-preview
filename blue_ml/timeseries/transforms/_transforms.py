@@ -257,7 +257,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                 if x.contains_item(item, item_class=ItemClass.FEATURE):
                     x_out.add_feature(**dct_add_item)
                 elif x.contains_item(item, item_class=ItemClass.TARGET):
-                    x_out.add_target(**dct_add_item)
+                    x_out.add_item(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
 
@@ -474,7 +474,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
             if x_out.contains_item(name, item_class=ItemClass.FEATURE):
                 x_out.add_feature(transformed_data)
             elif x_out.contains_item(name, item_class=ItemClass.TARGET):
-                x_out.add_target(transformed_data)
+                x_out.add_item(transformed_data)
 
             x_out = x_out.drop(name)
 

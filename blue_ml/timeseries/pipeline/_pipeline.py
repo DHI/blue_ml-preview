@@ -3,7 +3,7 @@ from sklearn.utils._set_output import ADAPTERS_MANAGER, _wrap_method_output, get
 
 from blue_ml.io._io import ZipIO
 
-from .._timeseries import Timeseries, _TimeseriesData
+from .._timeseries import Timeseries, TimeseriesData
 
 
 class BlueAdapter:
@@ -41,7 +41,7 @@ class BlueAdapter:
         columns = get_columns(columns)
 
         if not inplace or not isinstance(X_output, Timeseries):
-            if isinstance(X_output, _TimeseriesData):
+            if isinstance(X_output, TimeseriesData):
                 return Timeseries(X_output)
 
             if isinstance(X_output, Timeseries):

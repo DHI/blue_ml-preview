@@ -255,9 +255,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                     attrs={name_lagged: attrs},
                 )
                 if x.contains_item(item, item_class=ItemClass.FEATURE):
-                    x_out.add_feature(**dct_add_item)
+                    x_out.add_features(**dct_add_item)
                 elif x.contains_item(item, item_class=ItemClass.TARGET):
-                    x_out.add_target(**dct_add_item)
+                    x_out.add_targets(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
 
@@ -414,7 +414,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
                     coords=dict(time=x_out.time),
                     name=new_name,
                 )
-                x_out.add_feature(
+                x_out.add_features(
                     data=new_data,
                     names=[new_name],
                 )
@@ -472,9 +472,9 @@ class DecomposeDirections(LimitedFeatureTransformer):
             )
 
             if x_out.contains_item(name, item_class=ItemClass.FEATURE):
-                x_out.add_feature(transformed_data)
+                x_out.add_features(transformed_data)
             elif x_out.contains_item(name, item_class=ItemClass.TARGET):
-                x_out.add_target(transformed_data)
+                x_out.add_targets(transformed_data)
 
             x_out = x_out.drop(name)
 
@@ -645,7 +645,7 @@ class TimeAsFeature(GenericFeatureTransformer):
         ds_time_sin = pd.Series(time_sin, index=x.time, name=self.item_name_sin)
 
         # Finally, add to the dataset
-        ts_out.add_feature(
+        ts_out.add_features(
             ds_time_cos,
             names=[self.item_name_cos],
             attrs={
@@ -655,7 +655,7 @@ class TimeAsFeature(GenericFeatureTransformer):
                 }
             },
         )
-        ts_out.add_feature(
+        ts_out.add_features(
             ds_time_sin,
             names=[self.item_name_sin],
             attrs={

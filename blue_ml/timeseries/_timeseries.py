@@ -279,15 +279,15 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 targets = data.targets
 
             if features is not None:
-                self.add_feature(features, join=join)
+                self.add_features(features, join=join)
             if targets is not None:
-                self.add_target(targets, join=join)
+                self.add_targets(targets, join=join)
 
             return TimeseriesFeatures(self), TimeseriesTargets(self)
 
+        self._ds = load_data_from_similar_class(data)
         self._feature_names = []
         self._target_names = []
-        self._ds = load_data_from_similar_class(data)
         self.features, self.targets = initialize_features_and_targets(features, targets)
         if attrs is not None:
             self.set_attrs_by_item(attrs)
@@ -670,7 +670,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 targets=target_ds.data,
             )
             for md in global_ds[1:]:
-                ts.add_feature(md.data.rename(renamer_dict(md)))
+                ts.add_features(md.data.rename(renamer_dict(md)))
             return ts
 
         target_ds, other_ds = set_target_dataset(collection.datasets)
@@ -912,7 +912,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         elif isinstance(data, Timeseries):
             return data.names
 
-    def add_feature(
+    def add_features(
         self,
         data: Union[
             np.ndarray,
@@ -939,7 +939,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             join=join,
         )
 
-    def add_target(
+    def add_targets(
         self,
         data: Union[
             np.ndarray,
@@ -1244,7 +1244,7 @@ class TimeseriesFeatures(_TimeseriesData):
         if key in self._feature_names:
             self.ts._ds[key].values = value
         else:
-            self.add_feature(value, names=[key])
+            self.add_features(value, names=[key])
 
     def contains_item(self, name: str):
         return super().contains_item(name, item_class=self._item_class)
@@ -1261,7 +1261,7 @@ class TimeseriesFeatures(_TimeseriesData):
     def _target_names(self):
         return []
 
-    def add_feature(
+    def add_features(
         self,
         data: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
         names: Optional[List[str]] = None,
@@ -1287,7 +1287,7 @@ class TimeseriesTargets(_TimeseriesData):
         if key in self._target_names:
             self.ts._ds[key].values = value
         else:
-            self.add_target(value, names=[key])
+            self.add_targets(value, names=[key])
 
     def contains_item(self, name: str):
         return super().contains_item(name, item_class=self._item_class)
@@ -1304,7 +1304,7 @@ class TimeseriesTargets(_TimeseriesData):
     def _target_names(self):
         return self.ts._target_names
 
-    def add_target(
+    def add_targets(
         self,
         data,
         names=None,

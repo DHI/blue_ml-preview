@@ -973,10 +973,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             join=join,
         )
 
-    def drop(self, value: str) -> Timeseries:
+    def drop(self, values: Union[str, List[str]]) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data
         ts = self.copy()
-        ts._ds = ts._ds.drop_vars(value)
+        ts._ds = ts._ds.drop_vars(values)
 
         # Can't iterate and remove at the same time
         feature_names = ts._feature_names.copy()

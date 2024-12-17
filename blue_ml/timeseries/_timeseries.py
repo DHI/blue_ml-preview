@@ -1282,8 +1282,16 @@ class TimeseriesFeatures(_TimeseriesData):
 class TimeseriesTargets(_TimeseriesData):
     def __init__(self, ts: Timeseries):
         self.ts = ts
-        self._ds = self.ts._ds[self.names]
         self._item_class = ItemClass.TARGET
+
+        if self._item_class == ItemClass.TARGET:
+            self._feature_names = []
+            self._target_names = ts._target_names
+        elif self._item_class == ItemClass.FEATURE:
+            self._feature_names = ts._feature_names
+            self._target_names = []
+
+        self._ds = self.ts._ds[self.names]
 
     def __setitem__(self, key, value):
         if key in self._target_names:
@@ -1309,12 +1317,12 @@ class TimeseriesTargets(_TimeseriesData):
         return self._item_class
 
     @property
-    def _feature_names(self):
-        return []
+    def feature_names(self):
+        return self._feature_names
 
     @property
-    def _target_names(self):
-        return self.ts._target_names
+    def target_names(self):
+        return self._target_names
 
     def add_target(
         self,

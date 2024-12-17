@@ -1211,7 +1211,7 @@ class TimeseriesData(Timeseries):
     """Class for subset of timeseries data (targets or features)"""
 
     def __init__(self, ts: Timeseries, item_class: ItemClass):
-        self.ts = ts
+        self.ts = ts.copy()
         self._item_class = item_class
 
         if self._item_class == ItemClass.TARGET:
@@ -1221,7 +1221,7 @@ class TimeseriesData(Timeseries):
             self._feature_names = ts._feature_names
             self._target_names = []
 
-        self._ds = ts._ds[self.names]
+        self._ds = ts._ds[self.names].copy()
         self.add_item = partial(ts._add_items, feature_or_target=item_class)
 
     def __setitem__(self, key, value):

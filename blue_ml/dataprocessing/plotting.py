@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
 
-from blue_ml.machinelearning.utils import ccf_
+from blue_ml.analysis.utils import crosscorrelation
 
 
 def plot_acf_pacf(x, n_lags):
@@ -29,7 +29,7 @@ def plot_ccf(output, variables, n_lags=30, titles=None, ylim=(-0.9, 1)):
     for i, var_title in enumerate(zip(variables, titles[1:])):
         var, title = var_title
 
-        ccf_i = ccf_(output, var, nlags=n_lags)
+        ccf_i = crosscorrelation(output, var, nlags=n_lags)
 
         idx_max_corr = np.argmax(np.abs(ccf_i))
         idx_in_series = ccf_i.index[idx_max_corr]

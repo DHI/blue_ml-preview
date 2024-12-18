@@ -24,16 +24,15 @@ class NumericalModelResults(BlueMLModel):
         pass
 
     def predict(self, series: Timeseries) -> Timeseries:
-        assert self._reference_item in series.names, "Reference variable not found"
-
-        if len(series._target_names) == 1:
+        if self._reference_item in series.names:
             ts = series.copy()
             prediction = ts._ds[self._reference_item]
             prediction.name = series._target_names[0]
             ts = ts.drop(series._target_names)
             ts.add_targets(prediction)
+            horizon = len(series._target_names) - 1
+            if horizon > 0:
+                ts = ts.set_multihorizon_target(horizon)
             return ts
         else:
-            raise NotImplementedError(
-                "Currently, the baseline model only works with one-dimensional targets"
-            )
+            raise ValueError("Reference variable not found")

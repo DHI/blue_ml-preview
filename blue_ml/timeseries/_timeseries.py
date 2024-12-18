@@ -334,16 +334,31 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         return data_is_equal and names_are_equal and time_is_equal
 
-    def __getitem__(self, key: Union[str, Iterable]):
+    def __getitem__(
+        self, key: Union[str, Iterable]
+    ) -> Union[Timeseries, TimeseriesItem]:
         if isinstance(key, str):
             return TimeseriesItem(self, key)
         elif isinstance(key, Iterable):
-            feature_names = [i for i in key for k in self._feature_names if i == k]
-            target_names = [i for i in key for k in self._target_names if i == k]
-            ds_sel = self._ds[feature_names + target_names]
-            return Timeseries(
-                features=ds_sel[feature_names], targets=ds_sel[target_names]
-            )
+            ts = self.copy()
+
+            feature_names = list(set(self._feature_names).intersection(set(key)))
+            target_names = list(set(self._target_names).intersection(set(key)))
+
+            if len(feature_names) > 0 and len(target_names) > 0:
+                ts.features._ds = ts.features._ds[feature_names]
+                ts.targets._ds = ts.targets._ds[feature_names]
+            elif len(feature_names) > 0 and len(target_names) == 0:
+                ts.features._ds = ts.features._ds[feature_names]
+                ts = ts.drop(ts._target_names)
+            elif len(feature_names) == 0 and len(target_names) > 0:
+                ts = ts.drop(ts._feature_names)
+                ts.targets._ds = ts.targets._ds[feature_names]
+            else:
+                raise ValueError("The passed variables are not found in Timeseries")
+
+            ts._ds = ts._ds[feature_names + target_names]
+            return ts
 
     def __setitem__(self, key, value):
         if key in self.names:
@@ -946,6 +961,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         if self.features is None:
             self.features = TimeseriesData(self, ItemClass.FEATURE)
+        else:
+            raise NotImplementedError()
 
     def add_targets(
         self,
@@ -976,6 +993,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         if self.targets is None:
             self.targets = TimeseriesData(self, ItemClass.TARGET)
+        else:
+            raise NotImplementedError()
 
     def drop(self, values: Union[str, List[str]]) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data
@@ -984,14 +1003,16 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         # Can't iterate and remove at the same time
         feature_names = ts._feature_names.copy()
-        for v in ts._feature_names:
-            if v not in ts._ds.data_vars:
-                feature_names.remove(v)
+        for varname in ts._feature_names:
+            if varname not in ts._ds.data_vars:
+                feature_names.remove(varname)
+                ts.features._ds = ts.features._ds.drop_vars(varname)
 
         target_names = ts._target_names.copy()
-        for v in ts._target_names:
-            if v not in ts._ds.data_vars:
-                target_names.remove(v)
+        for varname in ts._target_names:
+            if varname not in ts._ds.data_vars:
+                target_names.remove(varname)
+                ts.targets._ds = ts.targets._ds.drop_vars(varname)
 
         ts._feature_names = feature_names
         ts._target_names = target_names

@@ -1247,6 +1247,40 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         self.set_attrs_by_item({to_item.name: new_attributes})
 
+    def set_multihorizon_target(self, horizon: int):
+        horizon += 1
+        n_timesteps = self.n_time
+
+        if self.n_targets > 1:
+            # Currently, we can only expand from a single variable output
+            return self
+        else:
+            target_name = self._target_names[0]
+            target_attrs = self[target_name].attrs
+            target_item = BlueItem.from_name_and_attrs(
+                name=target_name, attrs=target_attrs
+            )
+
+            original_targets = self.targets.to_dataframe().copy()[target_name]
+
+            next_elements = [
+                original_targets.iloc[i : i + horizon].tolist()
+                for i in range(n_timesteps - horizon)
+            ]
+            column_names = [
+                target_item.update_name(suffix=f"F{n}", appendix_sep=".")
+                for n in range(horizon)
+            ]
+            dfcast = pd.DataFrame(
+                next_elements,
+                columns=column_names,
+                index=original_targets.index[:-horizon],
+            )
+
+            ts = self.sel(time=dfcast.index).copy()
+            ts.add_targets(data=dfcast.iloc[:, 1:])
+            return ts
+
 
 class TimeseriesData(Timeseries):
     """Class for subset of timeseries data (targets or features)"""

@@ -408,7 +408,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     @property
     def is_empty(self) -> bool:
-        return self._ds.equals(self._empty_ds)
+        equals_default_empty_ds = self._ds.equals(self._empty_ds)
+        has_no_variables = len(self._ds.data_vars) == 0
+        return equals_default_empty_ds or has_no_variables
 
     @property
     def time(self):
@@ -962,9 +964,12 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         if self.features is None:
             self.features = TimeseriesData(self, ItemClass.FEATURE)
         else:
-            self.features._ds = xr.merge(
-                [self.features._ds, self._type_to_ds(data)], join=join
-            )
+            if self.features.is_empty:
+                self.features = TimeseriesData(self, ItemClass.FEATURE)
+            else:
+                self.features._ds = xr.merge(
+                    [self.features._ds, self._type_to_ds(data)], join=join
+                )
 
     def add_targets(
         self,
@@ -996,9 +1001,12 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         if self.targets is None:
             self.targets = TimeseriesData(self, ItemClass.TARGET)
         else:
-            self.targets._ds = xr.merge(
-                [self.targets._ds, self._type_to_ds(data)], join=join
-            )
+            if self.targets.is_empty:
+                self.targets = TimeseriesData(self, ItemClass.TARGET)
+            else:
+                self.targets._ds = xr.merge(
+                    [self.targets._ds, self._type_to_ds(data)], join=join
+                )
 
     def drop(self, values: Union[str, List[str]]) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data

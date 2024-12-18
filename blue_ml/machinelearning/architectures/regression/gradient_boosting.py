@@ -2,7 +2,7 @@ import optuna
 import numpy as np
 
 from itertools import combinations
-from typing import List, Tuple
+from typing import List, Tuple, Union
 
 from darts import TimeSeries as DartsTimeSeries
 from darts.utils.model_selection import train_test_split
@@ -138,12 +138,19 @@ class BlueGBoost(BlueRegressionModel):
             self.model = estimator
 
     @staticmethod
-    def _importance(multi_estimator: MultiOutputRegressor) -> float:
-        feature_importances = []
-        for multi_estimator in multi_estimator.estimators_:
-            feature_importances.append(multi_estimator.feature_importances_)
+    def _importance(
+        estimator: Union[GradientBoostingRegressor, MultiOutputRegressor],
+    ) -> np.ndarray:
+        if isinstance(estimator, MultiOutputRegressor):
+            feature_importances = []
+            for estimator in estimator.estimators_:
+                feature_importances.append(estimator.feature_importances_)
 
-        return np.mean(feature_importances, axis=0)
+            return np.mean(feature_importances, axis=0)
+        elif isinstance(estimator, GradientBoostingRegressor):
+            return estimator.feature_importances_
+        else:
+            raise ValueError("Invalid estimator type")
 
     def finetune(
         self,

@@ -297,9 +297,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             else:
                 return self._empty_ds
 
-        def initialize_features_and_targets(
-            features, targets
-        ) -> Tuple[TimeseriesData, TimeseriesData]:
+        def add_features_and_targets(features, targets):
             if isinstance(data, Timeseries):
                 features = data.features
                 targets = data.targets
@@ -309,14 +307,14 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             if targets is not None:
                 self.add_targets(targets, join=join)
 
-            return TimeseriesData(self, ItemClass.FEATURE), TimeseriesData(
-                self, ItemClass.TARGET
-            )
-
         self._ds = load_data_from_similar_class(data)
+
+        self.features = None
         self._feature_names = []
+        self.targets = None
         self._target_names = []
-        self.features, self.targets = initialize_features_and_targets(features, targets)
+        add_features_and_targets(features, targets)
+
         if attrs is not None:
             self.set_attrs_by_item(attrs)
         self.report = TimeseriesReport(self)
@@ -946,6 +944,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             join=join,
         )
 
+        if self.features is None:
+            self.features = TimeseriesData(self, ItemClass.FEATURE)
+
     def add_targets(
         self,
         data: Union[
@@ -972,6 +973,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             override=override,
             join=join,
         )
+
+        if self.targets is None:
+            self.targets = TimeseriesData(self, ItemClass.TARGET)
 
     def drop(self, values: Union[str, List[str]]) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data

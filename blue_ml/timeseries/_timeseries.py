@@ -886,7 +886,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                     item_names.remove(name)
                 else:
                     raise ValueError(
-                        f"'{names_already_present}' already exists in dataset, and override is set to {override}. Consider using rename parameter"
+                        f"'{names_already_present}' already exists in dataset, and override is set to {override}. Consider using rename parameter."
                     )
             return item_names
 
@@ -962,7 +962,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         if self.features is None:
             self.features = TimeseriesData(self, ItemClass.FEATURE)
         else:
-            raise NotImplementedError()
+            self.features._ds = xr.merge(
+                [self.features._ds, self._type_to_ds(data)], join=join
+            )
 
     def add_targets(
         self,
@@ -994,7 +996,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         if self.targets is None:
             self.targets = TimeseriesData(self, ItemClass.TARGET)
         else:
-            raise NotImplementedError()
+            self.targets._ds = xr.merge(
+                [self.targets._ds, self._type_to_ds(data)], join=join
+            )
 
     def drop(self, values: Union[str, List[str]]) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data

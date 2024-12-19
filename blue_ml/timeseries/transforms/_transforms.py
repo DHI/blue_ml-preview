@@ -163,45 +163,39 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         features_as_df = x.features.to_dataframe().copy()
         targets_as_df = x.targets.to_dataframe().copy()
 
-        assert x.n_time > self.max_n_lags, "Timeseries is too short for the max_n_lags"
+        if x.n_time > self.max_n_lags:
+            if x.n_targets == 1:
+                list_of_lagged_features = []
+                y = targets_as_df.iloc[:, 0].values
+                for name in x._feature_names:
+                    x_i = x.features.to_dataframe()[name]
+                    attrs_i = x.features[name].attrs
+                    shifted_feature = self.shift_feature(y, x_i, attrs_i)
+                    new_name = shifted_feature.columns[0]
+                    if name != new_name:
+                        attributes[new_name] = attributes[name]
+                        attributes[new_name]["name"] = new_name
+                        del attributes[name]
 
-        # TODO: Improve, this only works if there is only one target
-        y = targets_as_df.iloc[:, 0].values
+                    list_of_lagged_features.append(shifted_feature)
+                features_as_df = pd.concat(list_of_lagged_features, axis=1).dropna()
+                targets_as_df = targets_as_df.loc[features_as_df.index].copy()
+                features_with_lags = self._set_dataset_with_attributes(
+                    features_as_df, attributes
+                )
+                targets_with_attrs = self._set_dataset_with_attributes(
+                    targets_as_df, attributes
+                )
 
-        ccf_results = []
-        for col in x.features.names:
-            ccf_as_series = crosscorrelation(
-                x=x.features.to_dataframe()[col], y=y, nlags=self.max_n_lags
-            )
-            if ccf_as_series.abs().max() > self.cc_threshold:
-                max_lag = -ccf_as_series.abs().idxmax()
+                return Timeseries(
+                    targets=targets_with_attrs, features=features_with_lags
+                )
 
-                ccf_as_series.name = col
-                ccf_results.append(ccf_as_series)
-
-                mood_item = BlueItem.from_name_and_attrs(col, x[col].attrs)
-                if np.abs(max_lag) > 0:
-                    newcol = mood_item.update_name(
-                        suffix=f"L{max_lag}", appendix_sep="."
-                    )
-                    features_as_df[newcol] = features_as_df[col].shift(max_lag)
-                    features_as_df.drop(columns=[col], inplace=True)
-
-                    attributes[newcol] = attributes[col]
-                    del attributes[col]
-
-            features_as_df = features_as_df.dropna()
-            targets_as_df = targets_as_df.loc[features_as_df.index].copy()
-            features_with_lags = self._set_dataset_with_attributes(
-                features_as_df, attributes
-            )
-            targets_with_lags = self._set_dataset_with_attributes(
-                targets_as_df, attributes
-            )
-
-            return Timeseries(targets=targets_with_lags, features=features_with_lags)
+            else:
+                # TODO: Improve, this only works if there is only one target
+                raise NotImplementedError("Transformer only works with single targets")
         else:
-            raise ValueError("Transformer only works with single targets")
+            raise ValueError("Timeseries is too short for the max_n_lags")
 
 
 class IncludeLaggedFeatures(LimitedFeatureTransformer):
@@ -262,9 +256,6 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                     raise ValueError("Item is neither feature nor target")
 
                 items_ordered_2d[idx].append(name_lagged)
-
-            if self.replace:
-                x_out = x_out.drop(item)
 
             if self.replace:
                 x_out = x_out.drop(item)
@@ -341,14 +332,6 @@ class FFTHarmonics(LimitedFeatureTransformer):
         self._peak_distance = peak_distance
         self._peak_prominence = peak_prominence
 
-    def _fit(self):
-        self.xf, self.yf, self.yf_n = self.get_frequency_arrays()
-        self._freq_peak_indices = self.get_peak_indices()
-        self.important_frequencies = self.get_important_frequencies()
-        self.important_phases = self.get_important_phases()
-        self.important_amplitudes = self.get_important_amplitudes()
-        self._is_fit = True
-
     def important_periods(self) -> List[float]:
         return [1 / f for f in self.important_frequencies]
 
@@ -397,6 +380,8 @@ class FFTHarmonics(LimitedFeatureTransformer):
             [isinstance(item, str) for item in item_names]
         ), "For this transformer, items should be strings"
 
+        attributes = {}
+        new_data = []
         for item_name in item_names:
             signal = x_out._ds[item_name].values
             item = BlueItem.from_name_and_attrs(
@@ -408,19 +393,22 @@ class FFTHarmonics(LimitedFeatureTransformer):
                 # We only select the cosine columns since they correspond to the real component
                 # after the FFT decomposition
                 new_name = item.update_name(suffix=f"cos{i}")
-                new_data = xr.DataArray(
-                    data=amp_i * np.cos(2 * np.pi * freq_i * t + phase_i),
-                    dims=["time"],
-                    coords=dict(time=x_out.time),
-                    name=new_name,
-                )
-                x_out.add_features(
-                    data=new_data,
-                    names=[new_name],
+                attributes[new_name] = x_out[item_name].attrs
+                attributes[new_name]["name"] = new_name
+
+                new_data.append(
+                    xr.DataArray(
+                        data=amp_i * np.cos(2 * np.pi * freq_i * t + phase_i),
+                        dims=["time"],
+                        coords=dict(time=x_out.time),
+                        name=new_name,
+                    )
                 )
 
             x_out = x_out.drop(item_name)
 
+        new_data = xr.merge(new_data)
+        x_out.add_features(data=new_data, attrs=attributes)
         return x_out
 
 

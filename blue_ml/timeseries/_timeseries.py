@@ -909,16 +909,16 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 new_data = xr.merge([self._ds, data], join=join)
                 self._ds = new_data[self.names]
 
-        def update_attributes(item_names: List[str], attrs: Dict[str, Dict]):
+        def update_attributes(attrs: Dict[str, Dict]):
             if attrs is not None:
-                for k, attrs_i in attrs.items():
-                    if k not in self.names:
+                for item_name, attrs_i in attrs.items():
+                    if item_name not in self.names:
                         raise ValueError(
-                            f"Item '{k}' not found in dataset. Attributes must be mapped to items."
+                            f"Item '{item_name}' not found in dataset. Attributes must be mapped to items."
                         )
-
-                    for item in item_names:
-                        self._ds[item].attrs.update(attrs_i)
+                    else:
+                        # TODO: This only updates the main _ds and not the features and targets
+                        self._ds[item_name].attrs.update(attrs_i)
 
         data = self._type_to_ds(data, names=names, index=time)
         incoming_item_names = list(data.data_vars)
@@ -930,7 +930,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         item_names = remove_existing_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data, join)
-        update_attributes(incoming_item_names, attrs)
+        update_attributes(attrs)
         if not self._validate_names():
             raise ValueError("Names do not match")
 

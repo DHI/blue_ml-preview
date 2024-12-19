@@ -276,7 +276,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     def __init__(
         self,
-        data: Optional[Union[Timeseries, xr.Dataset, TimeseriesData]] = None,
+        data: Optional[Union[Timeseries, xr.Dataset]] = None,
         *,
         features: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
         targets: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
@@ -297,22 +297,24 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 return self._empty_ds
 
         def add_features_and_targets(features, targets):
-            if isinstance(data, Timeseries):
-                features = data.features
-                targets = data.targets
-
             if features is not None:
-                self.add_features(features, join=join)
+                self.add_features(features, join=join, override=True)
             if targets is not None:
-                self.add_targets(targets, join=join)
+                self.add_targets(targets, join=join, override=True)
 
         self._ds = load_data_from_similar_class(data)
-
-        self.features = None
-        self._feature_names = []
-        self.targets = None
-        self._target_names = []
-        add_features_and_targets(features, targets)
+        if isinstance(data, Timeseries):
+            self.features = data.features
+            self.targets = data.targets
+            self._feature_names = data._feature_names
+            self._target_names = data._target_names
+            self.set_attrs_by_item(data.attrs)
+        else:
+            self.features = None
+            self.targets = None
+            self._feature_names = []
+            self._target_names = []
+            add_features_and_targets(features, targets)
 
         if attrs is not None:
             self.set_attrs_by_item(attrs)
@@ -508,7 +510,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             index=df.index,
             column_names=self.names,
             target_names=self._target_names,
-            attrs=self._attrs,
+            attrs=self.attrs,
         )
         return ts
 
@@ -856,14 +858,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
         return x
 
-    def _validate_names(self):
-        # A ts might not contain data that is not classified as feature or target. So,
-        # this validation step only makes sense when both features and targets are defined.
-        if self.is_classified:
-            assert list(self.names) == list(self._feature_names) + list(
-                self._target_names
-            ), "Names do not match"
-
     def _validate_data(self):
         ts_data = self._ds.copy()
         features_data = self._ds.copy()
@@ -893,17 +887,16 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     ):
         """Non-public method to add features or targets to the dataset"""
 
-        def remove_existing_names(item_names: List[str]) -> List[str]:
-            names_already_present = list(set(self.names).intersection(set(item_names)))
+        def overwrite_existing_names(item_names: List[str]) -> List[str]:
+            names_already_present = set(self.names).intersection(set(item_names))
             for name in names_already_present:
                 if override:
                     self._ds[name] = data[name]
-                    item_names.remove(name)
                 else:
                     raise ValueError(
                         f"'{names_already_present}' already exists in dataset, and override is set to {override}. Consider using rename parameter."
                     )
-            return item_names
+            return list(set(item_names).symmetric_difference(names_already_present))
 
         def include_new_names(item_names: List[str]):
             if feature_or_target == ItemClass.FEATURE:
@@ -919,20 +912,22 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                     warnings.warn(
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
-                new_data = xr.merge([self._ds, data], join=join)
-                self._ds = new_data[self.names]
+                self._ds = xr.merge([self._ds, data], join=join)
 
         def update_timeseries_data(data: xr.Dataset, join: str):
             item_is_target = feature_or_target == ItemClass.TARGET
             item_is_feature = feature_or_target == ItemClass.FEATURE
 
+            ts_data = None
             if item_is_target:
                 ts_data = self.targets
             elif item_is_feature:
                 ts_data = self.features
 
             if ts_data is None or ts_data.is_empty:
-                ts_data = TimeseriesData(self, feature_or_target)
+                # TODO: FIX!
+                data_as_ts = Timeseries(data)
+                ts_data = TimeseriesData(data_as_ts, feature_or_target)
             else:
                 ts_data._ds = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
 
@@ -959,12 +954,11 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 names = [names]
             data = data.rename({k: v for k, v in zip(list(data.data_vars), names)})
 
-        item_names = remove_existing_names(incoming_item_names)
+        item_names = overwrite_existing_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data, join)
         update_timeseries_data(data, join)
         update_attributes(attrs)
-        self._validate_names()
         self._validate_data()
 
     def add_features(
@@ -1307,14 +1301,8 @@ class TimeseriesData(Timeseries):
             self._feature_names = ts._feature_names
             self._target_names = []
 
-        self._ds = ts._ds[self.names].copy()
+        self._ds = ts._ds[self.ts.names].copy()
         self.add_item = partial(ts._add_items, feature_or_target=item_class)
-
-    def __setitem__(self, key, value):
-        if key in self._target_names:
-            self._ds[key].values = value
-        else:
-            self.add_item(value, names=[key])
 
     def contains_item(self, name: str) -> bool:
         return super().contains_item(name, item_class=self.item_class)

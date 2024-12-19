@@ -151,9 +151,9 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         data_as_df: pd.DataFrame, attributes: dict
     ) -> xr.Dataset:
         data_as_ds = xr.Dataset.from_dataframe(data_as_df)
-        for name, attrs in attributes.items():
-            if name in data_as_ds.variables:
-                data_as_ds[name].attrs = attrs
+        names_to_update = set(data_as_ds.variables).intersection(set(attributes.keys()))
+        for name in names_to_update:
+            data_as_ds[name].attrs = attributes[name]
         return data_as_ds
 
     def transform(self, x: Timeseries, **params):
@@ -171,11 +171,10 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
                     x_i = x.features.to_dataframe()[name]
                     attrs_i = x.features[name].attrs
                     shifted_feature = self.shift_feature(y, x_i, attrs_i)
-                    new_name = shifted_feature.columns[0]
-                    if name != new_name:
-                        attributes[new_name] = attributes[name]
-                        attributes[new_name]["name"] = new_name
-                        del attributes[name]
+                    for new_name in shifted_feature.columns:
+                        if name != new_name:
+                            attributes[new_name] = attributes[name]
+                            attributes[new_name]["name"] = new_name
 
                     list_of_lagged_features.append(shifted_feature)
                 features_as_df = pd.concat(list_of_lagged_features, axis=1).dropna()

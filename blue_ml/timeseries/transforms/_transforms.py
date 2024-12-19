@@ -540,16 +540,20 @@ class AssertNames(GenericFeatureTransformer):
         self.target_names = target_names
 
     def transform(self, x, **params):
-        # Check features
         if self.feature_names is not None:
-            for item_in, item_out in zip(self.feature_names, x._feature_names):
-                if item_in != item_out:
-                    raise ValueError(f"Item assertion fail on feature:{item_in}")
-        # Check targets
+            same_features = set(self.feature_names) == set(x._feature_names)
+            if not same_features:
+                different_features = set(self.feature_names).symmetric_difference(
+                    set(x._feature_names)
+                )
+                raise ValueError(f"Mismatch in features: '{different_features}'")
         if self.target_names is not None:
-            for item_in, item_out in zip(self.target_names, x._target_names):
-                if item_in != item_out:
-                    raise ValueError(f"Item assertion fail on target:{item_in}")
+            same_targets = set(self.target_names) == set(x._target_names)
+            if not same_targets:
+                different_targets = set(self.target_names).symmetric_difference(
+                    set(x._target_names)
+                )
+                raise ValueError(f"Mismatch in targets: '{different_targets}'")
 
         return x
 

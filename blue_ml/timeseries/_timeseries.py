@@ -123,7 +123,6 @@ class _TSDataFormatMapper:
     @staticmethod
     def _ds_to_ds(ds: xr.Dataset):
         """xr.Dataset to xr.Dataset"""
-        # QC
         if len(ds.dims) > 1:
             raise ValueError("Only 1D data is supported")
 
@@ -857,10 +856,15 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
         return x
 
-    def _validate_names(self) -> bool:
-        assert list(self._ds.data_vars) == self.names, "Names do not match"
+    def _validate_names(self):
+        # A ts might not contain data that is not classified as feature or target. So,
+        # this validation step only makes sense when both features and targets are defined.
+        if self.is_classified:
+            assert list(self.names) == list(self._feature_names) + list(
+                self._target_names
+            ), "Names do not match"
 
-    def _validate_data(self) -> bool:
+    def _validate_data(self):
         ts_data = self._ds.copy()
         features_data = self._ds.copy()
         targets_data = self._ds.copy()
@@ -1133,11 +1137,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     @property
     def names(self) -> List[str]:
-        return list(self._feature_names) + list(self._target_names)
+        return list(self._ds.data_vars)
 
     @property
-    def _names(self):
-        # _names is different to names as it is a mapped property, allowing setting as well
+    def _names_by_class(self):
         return {
             ItemClass.FEATURE.name: list(self._feature_names),
             ItemClass.TARGET.name: list(self._target_names),
@@ -1147,10 +1150,20 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
     def attrs(self) -> Dict:
         """Dictionary of global attributes on this dataset"""
         current_attrs = {v: self._ds[v].attrs for v in self.names}
-        if len(current_attrs) == 0:
+        combined_attrs = {k: v for d in current_attrs.values() for k, v in d.items()}
+        if len(combined_attrs) == 0:
             return None
         else:
             return current_attrs
+
+    @property
+    def is_classified(self) -> bool:
+        features_are_defined = self.features is not None
+        targets_are_defined = self.targets is not None
+        assert features_are_defined, "Features are not defined"
+        assert targets_are_defined, "Targets are not defined"
+        self._validate_data()
+        return targets_are_defined and features_are_defined
 
     @values.setter
     def values(self, other: Timeseries):
@@ -1162,10 +1175,12 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         # If name exists as a key in renamer_dict, get(...) returns the corresponding value.
         # Otherwise, it returns the original name as a fallback.
         ts._feature_names = [
-            renamer_dict.get(name, name) for name in ts._names[ItemClass.FEATURE.name]
+            renamer_dict.get(name, name)
+            for name in ts._names_by_class[ItemClass.FEATURE.name]
         ]
         ts._target_names = [
-            renamer_dict.get(name, name) for name in ts._names[ItemClass.TARGET.name]
+            renamer_dict.get(name, name)
+            for name in ts._names_by_class[ItemClass.TARGET.name]
         ]
         ts._ds = ts._ds.rename_vars(
             {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), ts.names)}

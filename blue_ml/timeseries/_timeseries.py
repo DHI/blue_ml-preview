@@ -279,8 +279,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         self,
         data: Optional[Union[Timeseries, xr.Dataset, TimeseriesData]] = None,
         *,
-        features: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
-        targets: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        features: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
+        targets: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
         attrs: Optional[Dict] = None,
         join: Literal["inner"] = "inner",
         **kwargs,
@@ -1144,18 +1144,13 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         }
 
     @property
-    def _attrs(self):
-        attrs_vars = {
-            v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names
-        }
-        return attrs_vars
-
-    @property
-    def attrs(self):
+    def attrs(self) -> Dict:
         """Dictionary of global attributes on this dataset"""
-        if self._ds.attrs is None:
-            self._ds.attrs = {}
-        return self._ds.attrs
+        current_attrs = {v: self._ds[v].attrs for v in self.names}
+        if len(current_attrs) == 0:
+            return None
+        else:
+            return current_attrs
 
     @values.setter
     def values(self, other: Timeseries):
@@ -1179,19 +1174,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         ts._validate_data()
 
         return ts
-
-    @_attrs.setter
-    def _attrs(self, value):
-        if value is not None:
-            attrs_vars = {v: value[v] for v in self._ds.data_vars}
-
-            for v in self._ds.data_vars:
-                if v in self._ds and v in attrs_vars:
-                    self._ds[v].attrs = attrs_vars[v]
-
-    @attrs.setter
-    def attrs(self, value):
-        self._ds.attrs = dict(value) if value else None
 
     def get_item_names_from_attrs(self, **attr_equals) -> List[str]:
         """For a given Timeseries object, select the items that have the specified attributes

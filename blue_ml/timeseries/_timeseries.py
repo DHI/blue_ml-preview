@@ -858,7 +858,16 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         return x
 
     def _validate_names(self) -> bool:
-        return list(self._ds.data_vars) == self.names
+        assert list(self._ds.data_vars) == self.names, "Names do not match"
+
+    def _validate_data(self) -> bool:
+        ts_data = self._ds.copy()
+        features_data = self._ds.copy()
+        targets_data = self._ds.copy()
+
+        combined_data = features_data.merge(targets_data, join="inner")
+
+        assert ts_data.equals(combined_data), "Missmatch in data!"
 
     def _add_items(
         self,
@@ -951,8 +960,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         merge_new_data_and_store(data, join)
         update_timeseries_data(data, join)
         update_attributes(attrs)
-        if not self._validate_names():
-            raise ValueError("Names do not match")
+        self._validate_names()
+        self._validate_data()
 
     def add_features(
         self,
@@ -1028,6 +1037,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         ts._feature_names = feature_names
         ts._target_names = target_names
+
+        ts._validate_data()
 
         return ts
 
@@ -1165,6 +1176,8 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), ts.names)}
         )
 
+        ts._validate_data()
+
         return ts
 
     @_attrs.setter
@@ -1247,7 +1260,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         self.set_attrs_by_item({to_item.name: new_attributes})
 
-    def set_multihorizon_target(self, horizon: int):
+    def set_multihorizon_target(self, horizon: int) -> Timeseries:
         horizon += 1
         n_timesteps = self.n_time
 
@@ -1279,6 +1292,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
             ts = self.sel(time=dfcast.index).copy()
             ts.add_targets(data=dfcast.iloc[:, 1:])
+            ts._validate_data()
             return ts
 
 

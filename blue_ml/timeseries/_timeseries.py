@@ -909,6 +909,25 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 new_data = xr.merge([self._ds, data], join=join)
                 self._ds = new_data[self.names]
 
+        def update_timeseries_data(data: xr.Dataset, join: str):
+            item_is_target = feature_or_target == ItemClass.TARGET
+            item_is_feature = feature_or_target == ItemClass.FEATURE
+
+            if item_is_target:
+                ts_data = self.targets
+            elif item_is_feature:
+                ts_data = self.features
+
+            if ts_data is None or ts_data.is_empty:
+                ts_data = TimeseriesData(self, feature_or_target)
+            else:
+                ts_data._ds = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
+
+            if item_is_target:
+                self.targets = ts_data
+            elif item_is_feature:
+                self.features = ts_data
+
         def update_attributes(attrs: Dict[str, Dict]):
             if attrs is not None:
                 for item_name, attrs_i in attrs.items():
@@ -930,6 +949,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         item_names = remove_existing_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data, join)
+        update_timeseries_data(data, join)
         update_attributes(attrs)
         if not self._validate_names():
             raise ValueError("Names do not match")
@@ -961,16 +981,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             join=join,
         )
 
-        if self.features is None:
-            self.features = TimeseriesData(self, ItemClass.FEATURE)
-        else:
-            if self.features.is_empty:
-                self.features = TimeseriesData(self, ItemClass.FEATURE)
-            else:
-                self.features._ds = xr.merge(
-                    [self.features._ds, self._type_to_ds(data)], join=join
-                )
-
     def add_targets(
         self,
         data: Union[
@@ -997,16 +1007,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             override=override,
             join=join,
         )
-
-        if self.targets is None:
-            self.targets = TimeseriesData(self, ItemClass.TARGET)
-        else:
-            if self.targets.is_empty:
-                self.targets = TimeseriesData(self, ItemClass.TARGET)
-            else:
-                self.targets._ds = xr.merge(
-                    [self.targets._ds, self._type_to_ds(data)], join=join
-                )
 
     def drop(self, values: Union[str, List[str]]) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data

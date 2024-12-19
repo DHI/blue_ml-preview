@@ -397,6 +397,16 @@ def target_as_dataarray(targets_as_array, simple_target_names, time_index):
 
 
 @fixture
+def features_as_dataset(features_as_dataarray):
+    return features_as_dataarray.to_dataset("variable")
+
+
+@fixture
+def target_as_dataset(target_as_dataarray):
+    return target_as_dataarray.to_dataset("variable")
+
+
+@fixture
 def simple_attributes():
     return {"a": {"k_test": "v_test"}}
 
@@ -437,3 +447,21 @@ def long_timeseries(long_features_as_df, long_targets_as_df, simple_attributes):
         targets=long_targets_as_df,
         attrs=simple_attributes,
     )
+
+
+@fixture
+def empty_ds():
+    return xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+
+
+@fixture
+def simple_dataset(features_as_df, targets_as_df):
+    df = pd.concat([features_as_df, targets_as_df], axis=1)
+    df.index.name = "time"
+    return xr.Dataset.from_dataframe(df)
+
+
+@fixture
+def dataset_without_time(features_as_df, targets_as_df):
+    df = pd.concat([features_as_df, targets_as_df], axis=1)
+    return xr.Dataset.from_dataframe(df)

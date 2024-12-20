@@ -6,7 +6,7 @@ from blue_ml import Timeseries
 
 
 @fixture
-def features_as_array() -> np.ndarray:
+def ndarray_10x3() -> np.ndarray:
     return np.array(
         [
             [-1.49796895, -0.82252252, 0.56092472],
@@ -24,7 +24,7 @@ def features_as_array() -> np.ndarray:
 
 
 @fixture
-def other_features_as_array() -> np.ndarray:
+def ndarray_10x2() -> np.ndarray:
     return np.array(
         [
             [0.33019397, 0.30340872],
@@ -42,7 +42,7 @@ def other_features_as_array() -> np.ndarray:
 
 
 @fixture
-def long_features_as_array() -> np.ndarray:
+def ndarray_100x3() -> np.ndarray:
     return np.array(
         [
             [0.31678514, 0.65795155, 0.62165997],
@@ -150,7 +150,7 @@ def long_features_as_array() -> np.ndarray:
 
 
 @fixture
-def targets_as_array() -> np.ndarray:
+def ndarray_10x1() -> np.ndarray:
     return np.array(
         [
             [0.71877297],
@@ -168,7 +168,7 @@ def targets_as_array() -> np.ndarray:
 
 
 @fixture
-def other_target_as_array() -> np.ndarray:
+def other_ndarray_10x1() -> np.ndarray:
     return np.array(
         [
             [0.38316237],
@@ -186,7 +186,7 @@ def other_target_as_array() -> np.ndarray:
 
 
 @fixture
-def long_targets_as_array() -> np.ndarray:
+def ndarray_100x1() -> np.ndarray:
     return np.array(
         [
             [0.30566616],
@@ -294,7 +294,7 @@ def long_targets_as_array() -> np.ndarray:
 
 
 @fixture
-def arbitrary_vector():
+def array_10():
     return np.array(
         [
             0.88530871,
@@ -329,20 +329,20 @@ def arbitrary_periodic_series(long_time_index):
 
 
 @fixture
-def features_with_nans(features_as_array) -> np.ndarray:
-    features_with_nans = np.where(features_as_array > 0.9, np.nan, features_as_array)
+def features_with_nans(ndarray_10x3) -> np.ndarray:
+    features_with_nans = np.where(ndarray_10x3 > 0.9, np.nan, ndarray_10x3)
     return features_with_nans
 
 
 @fixture
-def features_with_zeros(features_as_array) -> np.ndarray:
-    features_with_zeros = np.where(features_as_array < -0.98, 0, features_as_array)
+def features_with_zeros(ndarray_10x3) -> np.ndarray:
+    features_with_zeros = np.where(ndarray_10x3 < -0.98, 0, ndarray_10x3)
     return features_with_zeros
 
 
 @fixture
-def features_and_targets_as_array(features_as_array, targets_as_array) -> np.ndarray:
-    return np.concatenate([features_as_array, targets_as_array], axis=1)
+def features_and_targets_as_array(ndarray_10x3, ndarray_10x1) -> np.ndarray:
+    return np.concatenate([ndarray_10x3, ndarray_10x1], axis=1)
 
 
 @fixture
@@ -358,13 +358,13 @@ def long_time_index():
 
 
 @fixture
-def arbitrary_unnamed_pd_series(arbitrary_vector, time_index):
-    return pd.Series(arbitrary_vector, index=time_index)
+def arbitrary_unnamed_pd_series(array_10, time_index):
+    return pd.Series(array_10, index=time_index)
 
 
 @fixture
-def arbitrary_named_pd_series(arbitrary_vector, time_index):
-    return pd.Series(arbitrary_vector, index=time_index, name="d")
+def arbitrary_named_pd_series(array_10, time_index):
+    return pd.Series(array_10, index=time_index, name="d")
 
 
 @fixture
@@ -388,17 +388,13 @@ def other_target_names():
 
 
 @fixture
-def features_as_df(features_as_array, time_index, simple_feature_names):
-    return pd.DataFrame(
-        features_as_array, index=time_index, columns=simple_feature_names
-    )
+def features_as_df(ndarray_10x3, time_index, simple_feature_names):
+    return pd.DataFrame(ndarray_10x3, index=time_index, columns=simple_feature_names)
 
 
 @fixture
-def other_features_as_df(other_features_as_array, time_index, other_feature_names):
-    return pd.DataFrame(
-        other_features_as_array, index=time_index, columns=other_feature_names
-    )
+def other_features_as_df(ndarray_10x2, time_index, other_feature_names):
+    return pd.DataFrame(ndarray_10x2, index=time_index, columns=other_feature_names)
 
 
 @fixture
@@ -416,35 +412,35 @@ def features_with_zeros_as_df(features_with_zeros, time_index, simple_feature_na
 
 
 @fixture
-def long_features_as_df(long_features_as_array, long_time_index, simple_feature_names):
+def long_features_as_df(ndarray_100x3, long_time_index, simple_feature_names):
     return pd.DataFrame(
-        long_features_as_array, index=long_time_index, columns=simple_feature_names
+        ndarray_100x3, index=long_time_index, columns=simple_feature_names
     )
 
 
 @fixture
-def targets_as_df(targets_as_array, time_index, simple_target_names):
-    return pd.DataFrame(targets_as_array, index=time_index, columns=simple_target_names)
+def targets_as_df(ndarray_10x1, time_index, simple_target_names):
+    return pd.DataFrame(ndarray_10x1, index=time_index, columns=simple_target_names)
 
 
 @fixture
-def other_targets_as_df(other_target_as_array, time_index, other_target_names):
+def other_targets_as_df(other_ndarray_10x1, time_index, other_target_names):
     return pd.DataFrame(
-        other_target_as_array, index=time_index, columns=other_target_names
+        other_ndarray_10x1, index=time_index, columns=other_target_names
     )
 
 
 @fixture
-def long_targets_as_df(long_targets_as_array, long_time_index, simple_target_names):
+def long_targets_as_df(ndarray_100x1, long_time_index, simple_target_names):
     return pd.DataFrame(
-        long_targets_as_array, index=long_time_index, columns=simple_target_names
+        ndarray_100x1, index=long_time_index, columns=simple_target_names
     )
 
 
 @fixture
-def features_as_dataarray(features_as_array, simple_feature_names, time_index):
+def features_as_dataarray(ndarray_10x3, simple_feature_names, time_index):
     return xr.DataArray(
-        features_as_array,
+        ndarray_10x3,
         coords={"time": time_index, "variable": simple_feature_names},
         dims=["time", "variable"],
         attrs={"_vartype": "feature"},
@@ -452,9 +448,9 @@ def features_as_dataarray(features_as_array, simple_feature_names, time_index):
 
 
 @fixture
-def target_as_dataarray(targets_as_array, simple_target_names, time_index):
+def target_as_dataarray(ndarray_10x1, simple_target_names, time_index):
     return xr.DataArray(
-        targets_as_array,
+        ndarray_10x1,
         coords={"time": time_index, "variable": simple_target_names},
         dims=["time", "variable"],
         attrs={"_vartype": "target"},

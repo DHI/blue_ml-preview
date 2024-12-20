@@ -122,6 +122,17 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     }
 
 
+def test_init_ts_from_index_and_values(time_index, ndarray_10x3):
+    ts = Timeseries.from_index_and_values(
+        ndarray_10x3, time_index, target_names="c", column_names=["a", "b", "c"]
+    )
+    assert set(ts.names) == {"a", "b", "c"}
+    assert set(ts._feature_names) == {"a", "b"}
+    assert set(ts._target_names) == {"c"}
+    assert np.alltrue(ts.values == ndarray_10x3)
+    assert np.alltrue(ts.features.values == ndarray_10x3[:, :2])
+
+
 class TestAttributeAccess:
     def test_shape(
         self,

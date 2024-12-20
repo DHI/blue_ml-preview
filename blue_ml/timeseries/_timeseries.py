@@ -553,7 +553,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def from_index_and_values(
         cls,
         values: np.ndarray,
-        index: pd.Index,
+        index: Union[pd.Index, pd.DatetimeIndex],
         target_names: Union[str, List[str]],
         column_names: List[str],
         attrs: Optional[Dict] = None,

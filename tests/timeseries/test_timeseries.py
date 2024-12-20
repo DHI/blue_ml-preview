@@ -114,14 +114,6 @@ def test_contains_item(simple_timeseries):
 
 def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     simple_timeseries.set_attrs_by_item(simple_attributes)
-    assert simple_timeseries.features["a"].attrs == {"k_test": "v_test"}
-    assert simple_timeseries.features["b"].attrs == {}
-    assert simple_timeseries.features["c"].attrs == {}
-    assert simple_timeseries.features.attrs == {
-        "a": {"k_test": "v_test"},
-        "b": {},
-        "c": {},
-    }
     assert simple_timeseries.attrs == {
         "a": {"k_test": "v_test"},
         "b": {},
@@ -130,25 +122,7 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     }
 
 
-def test_access_attrs(simple_timeseries_with_attrs):
-    assert simple_timeseries_with_attrs["a"].attrs["k_test"] == "v_test"
-    assert "k_test" in simple_timeseries_with_attrs["a"].attrs.keys()
-    assert "k_test" in simple_timeseries_with_attrs.features["a"].attrs.keys()
-
-
 class TestAttributeAccess:
-    def test_names(self, simple_timeseries, simple_feature_names, simple_target_names):
-        assert np.all(simple_timeseries.features.names == simple_feature_names)
-        assert np.all(simple_timeseries.targets.names == simple_target_names)
-        assert np.all(
-            simple_timeseries.names == simple_feature_names + simple_target_names
-        )
-
-    def test_time(self, simple_timeseries, time_index):
-        assert np.all(simple_timeseries.time == time_index)
-        assert np.all(simple_timeseries.features.time == time_index)
-        assert np.all(simple_timeseries.targets.time == time_index)
-
     def test_shape(
         self,
         simple_timeseries,

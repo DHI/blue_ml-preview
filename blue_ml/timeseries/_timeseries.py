@@ -157,7 +157,7 @@ class _TSDataFormatMapperMixin:
         df.columns = [pd_series.name]
         return self._df_to_ds(df)
 
-    def type_to_ds(
+    def _type_to_ds(
         self,
         data: Union[
             np.ndarray,
@@ -285,7 +285,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         def load_data_from_similar_class(data) -> xr.Dataset:
             if data is not None:
                 try:
-                    return self.type_to_ds(data)
+                    return self._type_to_ds(data)
                 except ValueError as e:
                     if "Timeseries" in str(e):
                         return data._ds.copy()
@@ -919,13 +919,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             if item_is_target:
                 ts_data = self.targets
                 if ts_data is not None:
-                    data = xr.merge([ts_data._ds, self.type_to_ds(data)], join=join)
+                    data = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
                 self.targets = TimeseriesData(data, item_class)
 
             elif item_is_feature:
                 ts_data = self.features
                 if ts_data is not None:
-                    data = xr.merge([ts_data._ds, self.type_to_ds(data)], join=join)
+                    data = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
                 self.features = TimeseriesData(data, item_class)
 
         def update_attributes(attrs: Dict[str, Dict]):
@@ -939,7 +939,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                         # TODO: This only updates the main _ds and not the features and targets
                         self._ds[item_name].attrs.update(attrs_i)
 
-        data = self.type_to_ds(data, names=names, index=time)
+        data = self._type_to_ds(data, names=names, index=time)
         incoming_item_names = list(data.data_vars)
         if names is not None:
             if not hasattr(names, "__len__"):
@@ -1286,7 +1286,7 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     ):
         self._item_class = item_class
 
-        self._ds = self.type_to_ds(data)
+        self._ds = self._type_to_ds(data)
         if self._item_class == ItemClass.TARGET:
             self._feature_names = []
             self._target_names = list(self._ds.data_vars)
@@ -1308,7 +1308,7 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         ],
         join: str = "inner",
     ):
-        data = self.type_to_ds(data)
+        data = self._type_to_ds(data)
         self._ds = xr.merge([self._ds, data], join=join)
 
     def __repr__(self):
@@ -1371,7 +1371,7 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
         key: str,
     ):
-        ds = self.type_to_ds(data)
+        ds = self._type_to_ds(data)
         self._as_array = ds[key]
 
     def _repr_html_(self):

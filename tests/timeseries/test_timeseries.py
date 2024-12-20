@@ -41,6 +41,7 @@ def test_init_from_features_and_targets_as_df(targets_as_df, features_as_df):
     assert ts["a"].values[0] == features_as_df["a"].values[0]
 
 
+@pytest.mark.skip()
 def test_init_from_features_and_targets_as_mio():
     pass
 

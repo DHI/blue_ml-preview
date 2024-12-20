@@ -6,28 +6,32 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
 import warnings
-from collections.abc import Iterable
-from copy import deepcopy
-from enum import Enum
-
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
+
+from enum import Enum
+from copy import deepcopy
+from collections.abc import Iterable
+from typing import Dict, List, Literal, Optional, Tuple, Union
+
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
-from ._report import TimeseriesReport
-from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
-from .plotting._plot import _Plotter
+from blue_ml.timeseries._report import TimeseriesReport
+from blue_ml.timeseries._repr_hook import (
+    array_repr_html,
+    dataset_repr,
+    dataset_repr_html,
+)
+from blue_ml.timeseries.plotting._plot import _Plotter
+from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
 else:
     from typing import Self
-from typing import Dict, List, Literal, Optional, Tuple, Union
-
-from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
 
 
 class ItemClass(Enum):
@@ -48,10 +52,6 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
             return ItemClass.FEATURE
         else:
             raise ValueError("Invalid item class: try `target` or `feature`")
-
-
-# TODO
-# Add. sel/ .isel for attrs without dict
 
 
 class _BaseFunctionsMixin:
@@ -105,8 +105,11 @@ class _BaseFunctionsMixin:
 
 
 class _TSDataFormatMapperMixin:
+    _UNNAMED_TYPES = (np.ndarray, xr.DataArray, pd.Series)
+    _UNINDEXED_TYPES = np.ndarray
+
     @staticmethod
-    def _xa_to_ds(xa: xr.DataArray, names=None):
+    def _xa_to_ds(xa: xr.DataArray, name: Optional[str] = None):
         """xr.DataArray to xr.Dataset"""
         if len(xa.dims) > 1:
             raise ValueError("Only 1D data is supported")
@@ -114,8 +117,8 @@ class _TSDataFormatMapperMixin:
         if "time" not in xa.dims:
             raise ValueError("Time dimension is missing")
 
-        if names is not None:
-            xa.name = names[0]
+        if name is not None:
+            xa.name = name
         return xa.to_dataset()
 
     @staticmethod
@@ -151,10 +154,9 @@ class _TSDataFormatMapperMixin:
         df = pd.DataFrame(data, columns=names, index=index)
         return self._df_to_ds(df)
 
-    def _dseries_to_ds(self, pd_series: pd.Series):
+    def _pdseries_to_ds(self, pd_series: pd.Series):
         """pd.Series to pd.DataFrame xr.Dataset"""
         df = pd_series.to_frame()
-        df.columns = [pd_series.name]
         return self._df_to_ds(df)
 
     def _type_to_ds(
@@ -169,27 +171,46 @@ class _TSDataFormatMapperMixin:
             mikeio.Dataset,
         ],
         names: Optional[List[str]] = None,
-        index: Optional[pd.Index] = None,
+        time: Optional[pd.DatetimeIndex] = None,
     ):
         """Accept multiple data types and convert to xr.Dataset"""
+
+        if names is not None and not isinstance(data, self._UNNAMED_TYPES):
+            if not (isinstance(data, pd.Series) and data.name is None):
+                warnings.warn(
+                    f"The data passed is of type {type(data)}."
+                    "This type is already named, so the passed 'names' argument will be ignored."
+                )
+
+        if time is not None and not isinstance(data, self._UNINDEXED_TYPES):
+            warnings.warn(
+                f"The data passed is of type {type(data)}."
+                "This type already contains time index, so the passed 'time' argument will be ignored."
+            )
+
         if isinstance(data, np.ndarray):
-            return self._nd_to_ds(data, names=names, index=index)
+            return self._nd_to_ds(data, names=names, index=time)
         elif isinstance(data, pd.DataFrame):
             return self._df_to_ds(data)
         elif isinstance(data, pd.Series):
-            empty_names = names is None
-            series_has_name = data.name is not None
-            if not series_has_name:
-                assert (
-                    not empty_names
-                ), "Series has no name, so names arguments should not be empty"
-                assert (
-                    len(names) == 1
-                ), "When passing a series, names should have only one element"
-                data.name = names[0]
-            return self._dseries_to_ds(data)
+            if names is None:
+                if data.name is not None:
+                    raise ValueError(
+                        "Series has no name, so 'names' arguments should not be empty"
+                    )
+            else:
+                if len(names) == 1:
+                    data.name = names[0]
+                else:
+                    raise ValueError("'names' argument should contain only one element")
+            return self._pdseries_to_ds(data)
         elif isinstance(data, xr.DataArray):
-            return self._xa_to_ds(data)
+            if names is not None:
+                if len(names) == 1:
+                    names = names[0]
+                else:
+                    raise ValueError("'names' argument should contain only one element")
+            return self._xa_to_ds(data, names)
         elif isinstance(data, xr.Dataset):
             return self._ds_to_ds(data)
         elif isinstance(data, mikeio.Dataset):
@@ -232,7 +253,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     Parameters
     ----------
-    data : Timeseries | TimeseriesTargets, optional
+    data : Timeseries | xr.Dataset, optional
         Direct initialization from Timeseries-like class , by default None
     features : mikeio.DataArray | pd.DataFrame | xr.Dataset, optional
         Data for features, by default None
@@ -867,19 +888,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     def _add_items(
         self,
-        data: Union[
-            np.ndarray,
-            pd.DataFrame,
-            pd.Series,
-            xr.DataArray,
-            xr.Dataset,
-            mikeio.DataArray,
-            mikeio.Dataset,
-        ],
+        data: xr.Dataset,
         item_class: ItemClass,
         attrs: Optional[Dict] = None,
-        names: Optional[Union[List[str], str]] = None,
-        time: Optional[pd.Index] = None,
         override: bool = False,
         join: str = "inner",
     ):
@@ -939,12 +950,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                         # TODO: This only updates the main _ds and not the features and targets
                         self._ds[item_name].attrs.update(attrs_i)
 
-        data = self._type_to_ds(data, names=names, index=time)
         incoming_item_names = list(data.data_vars)
-        if names is not None:
-            if not hasattr(names, "__len__"):
-                names = [names]
-            data = data.rename({k: v for k, v in zip(list(data.data_vars), names)})
 
         item_names = overwrite_existing_names(incoming_item_names)
         include_new_names(item_names)
@@ -963,17 +969,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             xr.Dataset,
             mikeio.DataArray,
             mikeio.Dataset,
-        ] = None,
+        ],
         names: Optional[List[str]] = None,
         time: Optional[pd.Index] = None,
         attrs: Optional[Dict] = None,
         override: bool = False,
         join: str = "inner",
     ):
+        data = self._type_to_ds(data, names=names, time=time)
         self._add_items(
             data,
-            names=names,
-            time=time,
             item_class=ItemClass.FEATURE,
             attrs=attrs,
             override=override,
@@ -990,17 +995,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             xr.Dataset,
             mikeio.DataArray,
             mikeio.Dataset,
-        ] = None,
+        ],
         names: Optional[List[str]] = None,
         time: Optional[pd.Index] = None,
         attrs: Optional[Dict] = None,
         override: bool = False,
         join: str = "inner",
     ):
+        data = self._type_to_ds(data, names=names, time=time)
         self._add_items(
             data,
-            names=names,
-            time=time,
             item_class=ItemClass.TARGET,
             attrs=attrs,
             override=override,

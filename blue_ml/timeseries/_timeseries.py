@@ -175,17 +175,20 @@ class _TSDataFormatMapperMixin:
     ):
         """Accept multiple data types and convert to xr.Dataset"""
 
-        if names is not None and not isinstance(data, self._UNNAMED_TYPES):
-            if not (isinstance(data, pd.Series) and data.name is None):
-                warnings.warn(
-                    f"The data passed is of type {type(data)}."
-                    "This type is already named, so the passed 'names' argument will be ignored."
-                )
-
-        if time is not None and not isinstance(data, self._UNINDEXED_TYPES):
+        if ((not isinstance(data, self._UNNAMED_TYPES)) and (names is not None)) or (
+            isinstance(data, pd.Series) and data.name is not None
+        ):
             warnings.warn(
                 f"The data passed is of type {type(data)}."
-                "This type already contains time index, so the passed 'time' argument will be ignored."
+                "This type is already named, so the passed 'names' argument will be ignored.",
+                UserWarning,
+            )
+
+        if (not isinstance(data, self._UNINDEXED_TYPES)) and (time is not None):
+            warnings.warn(
+                f"The data passed is of type {type(data)}."
+                "This type already contains time index, so the passed 'time' argument will be ignored.",
+                UserWarning,
             )
 
         if isinstance(data, np.ndarray):
@@ -427,8 +430,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     @property
     def time(self):
-        df_ = self.to_dataframe()
-        return df_.index
+        return self.to_dataframe().index
 
     @staticmethod
     def read(

@@ -56,6 +56,55 @@ def test_init_from_features_and_targets_as_ds(features_as_dataset, target_as_dat
     assert set(ts.names) == {"a", "b", "c", "z"}
 
 
+@pytest.mark.parametrize(
+    "fixture_name,names",
+    [
+        ("arbitrary_unnamed_pd_series", "d"),
+        ("arbitrary_named_pd_series", None),
+    ],
+)
+def test_add_feature_from_series(simple_timeseries, fixture_name, names, request):
+    data = request.getfixturevalue(fixture_name)
+    simple_timeseries.add_features(data, names=names)
+    assert "d" in simple_timeseries.features.names
+    assert all(data.values == simple_timeseries["d"].values)
+
+
+def test_add_features_redundant_name_warning(
+    simple_timeseries, arbitrary_named_pd_series
+):
+    with pytest.warns(UserWarning) as record:
+        simple_timeseries.add_features(arbitrary_named_pd_series, names="j")
+
+    assert len(record) == 1
+    assert "argument will be ignored" in str(record[0].message)
+
+
+def test_add_target_from_dataframe(simple_timeseries, other_targets_as_df):
+    simple_timeseries.add_targets(other_targets_as_df)
+    assert set(simple_timeseries.targets.names) == {"z", "x"}
+    assert all(simple_timeseries["x"].values == simple_timeseries["x"].values)
+    assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
+
+
+def test_add_feature_from_dataframe(simple_timeseries, other_features_as_df):
+    simple_timeseries.add_features(other_features_as_df)
+    assert set(simple_timeseries.features.names) == {"a", "b", "c", "e", "f"}
+    assert all(other_features_as_df["e"].values == simple_timeseries["e"].values)
+    assert all(other_features_as_df["f"].values == simple_timeseries["f"].values)
+    assert all(
+        other_features_as_df["e"].values == simple_timeseries.features["e"].values
+    )
+    assert all(
+        other_features_as_df["f"].values == simple_timeseries.features["f"].values
+    )
+
+
+def test_drop_item(simple_timeseries):
+    simple_timeseries = simple_timeseries.drop("a")
+    assert "a" not in simple_timeseries.names
+
+
 class TestAttributeAccess:
     def test_access_features(self, simple_timeseries, features_as_df):
         assert np.all(simple_timeseries.features.values == features_as_df.values)
@@ -99,16 +148,6 @@ class TestAttributeAccess:
         assert simple_timeseries.shape == features_and_targets_as_array.shape
         assert simple_timeseries.features.shape == features_as_array.shape
         assert simple_timeseries.targets.shape == targets_as_array.shape
-
-
-class TestBasicOperations:
-    def test_add_feature(self, simple_timeseries, arbitrary_pd_series):
-        simple_timeseries.add_features(arbitrary_pd_series, names="d")
-        assert "d" in simple_timeseries.features.names
-
-    def test_remove_feature(self, simple_timeseries):
-        simple_timeseries = simple_timeseries.drop("a")
-        assert "a" not in simple_timeseries.names
 
 
 class TestMathOperations:

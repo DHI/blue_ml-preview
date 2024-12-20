@@ -1334,6 +1334,10 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return self._ds.to_dataframe()
 
     @property
+    def attrs(self) -> Dict:
+        return {v: self._ds[v].attrs for v in self.names}
+
+    @property
     def time(self) -> pd.DatetimeIndex:
         return self._ds.time
 

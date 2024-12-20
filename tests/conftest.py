@@ -477,7 +477,12 @@ def simple_attributes():
 
 
 @fixture
-def simple_timeseries(features_as_df, targets_as_df, simple_attributes):
+def simple_timeseries(features_as_df, targets_as_df):
+    return Timeseries(features=features_as_df, targets=targets_as_df)
+
+
+@fixture
+def simple_timeseries_with_attrs(features_as_df, targets_as_df, simple_attributes):
     return Timeseries(
         features=features_as_df, targets=targets_as_df, attrs=simple_attributes
     )

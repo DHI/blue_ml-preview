@@ -194,7 +194,7 @@ class _TSDataFormatMapperMixin:
             return self._df_to_ds(data)
         elif isinstance(data, pd.Series):
             if names is None:
-                if data.name is not None:
+                if data.name is None:
                     raise ValueError(
                         "Series has no name, so 'names' arguments should not be empty"
                     )
@@ -339,13 +339,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             self.set_attrs_by_item(attrs)
         self.report = TimeseriesReport(self)
         self.plot = Timeseries.plotter(self)
-
-    def is_compatible(self, other: Timeseries) -> bool:
-        data_has_same_shape = self.values.shape == other.values.shape
-        names_are_equal = np.all(self.names == other.names)
-        time_is_equal = np.all(self.time == other.time)
-
-        return data_has_same_shape and names_are_equal and time_is_equal
 
     def __eq__(self, other: Timeseries) -> bool:
         data_is_equal = np.allclose(self.values, other.values)

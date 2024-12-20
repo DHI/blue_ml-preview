@@ -9,7 +9,6 @@ import warnings
 from collections.abc import Iterable
 from copy import deepcopy
 from enum import Enum
-from functools import partial
 
 import mikeio
 import numpy as np
@@ -878,7 +877,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             mikeio.DataArray,
             mikeio.Dataset,
         ],
-        feature_or_target: ItemClass,
+        item_class: ItemClass,
         attrs: Optional[Dict] = None,
         names: Optional[Union[List[str], str]] = None,
         time: Optional[pd.Index] = None,
@@ -899,9 +898,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             return list(set(item_names).symmetric_difference(names_already_present))
 
         def include_new_names(item_names: List[str]):
-            if feature_or_target == ItemClass.FEATURE:
+            if item_class == ItemClass.FEATURE:
                 self._feature_names.extend(item_names)
-            elif feature_or_target == ItemClass.TARGET:
+            elif item_class == ItemClass.TARGET:
                 self._target_names.extend(item_names)
 
         def merge_new_data_and_store(data: xr.Dataset, join: str):
@@ -915,26 +914,20 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                 self._ds = xr.merge([self._ds, data], join=join)
 
         def update_timeseries_data(data: xr.Dataset, join: str):
-            item_is_target = feature_or_target == ItemClass.TARGET
-            item_is_feature = feature_or_target == ItemClass.FEATURE
+            item_is_target = item_class == ItemClass.TARGET
+            item_is_feature = item_class == ItemClass.FEATURE
 
-            ts_data = None
             if item_is_target:
                 ts_data = self.targets
+                if ts_data is not None:
+                    data = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
+                self.targets = TimeseriesData(data, item_class)
+
             elif item_is_feature:
                 ts_data = self.features
-
-            if ts_data is None or ts_data.is_empty:
-                # TODO: FIX!
-                data_as_ts = Timeseries(data)
-                ts_data = TimeseriesData(data_as_ts, feature_or_target)
-            else:
-                ts_data._ds = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
-
-            if item_is_target:
-                self.targets = ts_data
-            elif item_is_feature:
-                self.features = ts_data
+                if ts_data is not None:
+                    data = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
+                self.features = TimeseriesData(data, item_class)
 
         def update_attributes(attrs: Dict[str, Dict]):
             if attrs is not None:
@@ -982,7 +975,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             data,
             names=names,
             time=time,
-            feature_or_target=ItemClass.FEATURE,
+            item_class=ItemClass.FEATURE,
             attrs=attrs,
             override=override,
             join=join,
@@ -1009,7 +1002,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             data,
             names=names,
             time=time,
-            feature_or_target=ItemClass.TARGET,
+            item_class=ItemClass.TARGET,
             attrs=attrs,
             override=override,
             join=join,
@@ -1287,25 +1280,42 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             return ts
 
 
-class TimeseriesData(Timeseries):
+class TimeseriesData:
     """Class for subset of timeseries data (targets or features)"""
 
-    def __init__(self, ts: Timeseries, item_class: ItemClass):
-        self.ts = ts.copy()
+    def __init__(
+        self,
+        data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
+        item_class: ItemClass,
+    ):
         self._item_class = item_class
 
+        mapper = _TSDataFormatMapper()
+        self._ds = mapper._type_to_ds(data)
         if self._item_class == ItemClass.TARGET:
             self._feature_names = []
-            self._target_names = ts._target_names
+            self._target_names = list(self._ds.data_vars)
         elif self._item_class == ItemClass.FEATURE:
-            self._feature_names = ts._feature_names
+            self._feature_names = list(self._ds.data_vars)
             self._target_names = []
 
-        self._ds = ts._ds[self.ts.names].copy()
-        self.add_item = partial(ts._add_items, feature_or_target=item_class)
-
     def contains_item(self, name: str) -> bool:
-        return super().contains_item(name, item_class=self.item_class)
+        return name in self.names
+
+    def add_items(
+        self,
+        data: Union[
+            np.ndarray,
+            pd.DataFrame,
+            pd.Series,
+            xr.DataArray,
+            xr.Dataset,
+        ],
+        join: str = "inner",
+    ):
+        mapper = _TSDataFormatMapper()
+        data = mapper._type_to_ds(data)
+        self._ds = xr.merge([self._ds, data], join=join)
 
     def __repr__(self):
         return self._ds.__repr__().replace(
@@ -1316,6 +1326,35 @@ class TimeseriesData(Timeseries):
         return self._ds._repr_html_().replace(
             "xarray.Dataset", f"Timeseries.{self.item_class}View"
         )
+
+    def __getitem__(
+        self, key: Union[str, Iterable]
+    ) -> Union[Timeseries, TimeseriesItem]:
+        if isinstance(key, str):
+            return TimeseriesItem(self, key)
+        elif isinstance(key, Iterable):
+            ts = self.copy()
+            ts._ds = ts._ds[key]
+            return ts
+
+    def to_dataframe(self) -> pd.DataFrame:
+        return self._ds.to_dataframe()
+
+    @property
+    def time(self) -> pd.DatetimeIndex:
+        return self._ds.time
+
+    @property
+    def shape(self) -> pd.DatetimeIndex:
+        return self._ds.to_dataframe().shape
+
+    @property
+    def names(self) -> List[str]:
+        return self.feature_names + self.target_names
+
+    @property
+    def values(self) -> List[str]:
+        return self._ds.to_dataframe().values
 
     @property
     def item_class(self) -> ItemClass:
@@ -1328,9 +1367,6 @@ class TimeseriesData(Timeseries):
     @property
     def target_names(self) -> List[str]:
         return self._target_names
-
-    def to_dataframe(self) -> pd.DataFrame:
-        return super().to_dataframe(contains_features_and_targets=False)
 
 
 class TimeseriesItem(_BaseFunctions):

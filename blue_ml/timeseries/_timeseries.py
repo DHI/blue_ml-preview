@@ -54,7 +54,7 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
 # Add. sel/ .isel for attrs without dict
 
 
-class _BaseFunctions:
+class _BaseFunctionsMixin:
     def copy(self):
         return deepcopy(self)
 
@@ -104,7 +104,7 @@ class _BaseFunctions:
         return self.__math_op__(other, np.divide)
 
 
-class _TSDataFormatMapper:
+class _TSDataFormatMapperMixin:
     @staticmethod
     def _xa_to_ds(xa: xr.DataArray, names=None):
         """xr.DataArray to xr.Dataset"""
@@ -157,7 +157,7 @@ class _TSDataFormatMapper:
         df.columns = [pd_series.name]
         return self._df_to_ds(df)
 
-    def _type_to_ds(
+    def type_to_ds(
         self,
         data: Union[
             np.ndarray,
@@ -227,7 +227,7 @@ class _TSDataFormatMapper:
             return data.names
 
 
-class Timeseries(_BaseFunctions, _TSDataFormatMapper):
+class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     """Xarray based timeseries data structure with features and targets
 
     Parameters
@@ -285,7 +285,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         def load_data_from_similar_class(data) -> xr.Dataset:
             if data is not None:
                 try:
-                    return self._type_to_ds(data)
+                    return self.type_to_ds(data)
                 except ValueError as e:
                     if "Timeseries" in str(e):
                         return data._ds.copy()
@@ -919,13 +919,13 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             if item_is_target:
                 ts_data = self.targets
                 if ts_data is not None:
-                    data = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
+                    data = xr.merge([ts_data._ds, self.type_to_ds(data)], join=join)
                 self.targets = TimeseriesData(data, item_class)
 
             elif item_is_feature:
                 ts_data = self.features
                 if ts_data is not None:
-                    data = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
+                    data = xr.merge([ts_data._ds, self.type_to_ds(data)], join=join)
                 self.features = TimeseriesData(data, item_class)
 
         def update_attributes(attrs: Dict[str, Dict]):
@@ -939,7 +939,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                         # TODO: This only updates the main _ds and not the features and targets
                         self._ds[item_name].attrs.update(attrs_i)
 
-        data = self._type_to_ds(data, names=names, index=time)
+        data = self.type_to_ds(data, names=names, index=time)
         incoming_item_names = list(data.data_vars)
         if names is not None:
             if not hasattr(names, "__len__"):
@@ -1276,7 +1276,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             return ts
 
 
-class TimeseriesData(_BaseFunctions):
+class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     """Class for subset of timeseries data (targets or features)"""
 
     def __init__(
@@ -1286,8 +1286,7 @@ class TimeseriesData(_BaseFunctions):
     ):
         self._item_class = item_class
 
-        mapper = _TSDataFormatMapper()
-        self._ds = mapper._type_to_ds(data)
+        self._ds = self.type_to_ds(data)
         if self._item_class == ItemClass.TARGET:
             self._feature_names = []
             self._target_names = list(self._ds.data_vars)
@@ -1309,8 +1308,7 @@ class TimeseriesData(_BaseFunctions):
         ],
         join: str = "inner",
     ):
-        mapper = _TSDataFormatMapper()
-        data = mapper._type_to_ds(data)
+        data = self.type_to_ds(data)
         self._ds = xr.merge([self._ds, data], join=join)
 
     def __repr__(self):
@@ -1365,7 +1363,7 @@ class TimeseriesData(_BaseFunctions):
         return self._target_names
 
 
-class TimeseriesItem(_BaseFunctions):
+class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     """Non-public xr.DataArray view class for item based operations"""
 
     def __init__(
@@ -1373,8 +1371,7 @@ class TimeseriesItem(_BaseFunctions):
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
         key: str,
     ):
-        mapper = _TSDataFormatMapper()
-        ds = mapper._type_to_ds(data)
+        ds = self.type_to_ds(data)
         self._as_array = ds[key]
 
     def _repr_html_(self):

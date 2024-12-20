@@ -14,7 +14,7 @@ import xarray as xr
 from enum import Enum
 from copy import deepcopy
 from collections.abc import Iterable
-from typing import Dict, List, Literal, Optional, Tuple, Union
+from typing import Dict, List, Literal, Optional, Tuple, Union, Sequence
 
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
@@ -1011,21 +1011,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         ts = self.copy()
         ts._ds = ts._ds.drop_vars(values)
 
-        # Can't iterate and remove at the same time
-        feature_names = ts._feature_names.copy()
-        for varname in ts._feature_names:
-            if varname not in ts._ds.data_vars:
-                feature_names.remove(varname)
-                ts.features._ds = ts.features._ds.drop_vars(varname)
+        features_to_keep = [num for num in ts._feature_names if num in ts._ds.data_vars]
+        features_to_drop = set(ts._feature_names).difference(set(features_to_keep))
+        ts.features._ds = ts.features._ds.drop_vars(features_to_drop)
+        ts._feature_names = features_to_keep
 
-        target_names = ts._target_names.copy()
-        for varname in ts._target_names:
-            if varname not in ts._ds.data_vars:
-                target_names.remove(varname)
-                ts.targets._ds = ts.targets._ds.drop_vars(varname)
-
-        ts._feature_names = feature_names
-        ts._target_names = target_names
+        targets_to_keep = [num for num in ts._target_names if num in ts._ds.data_vars]
+        targets_to_drop = set(ts._target_names).difference(set(targets_to_keep))
+        ts.targets._ds = ts.targets._ds.drop_vars(targets_to_drop)
+        ts._target_names = targets_to_keep
 
         ts._validate_data()
 
@@ -1034,9 +1028,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def sel(
         self,
         indexers=None,
-        method: "str | None" = None,
-        tolerance: "int | float | Iterable[int | float] | None" = None,
-        drop: "bool" = False,
+        method: Optional[str] = None,
+        tolerance: Optional[Union[int, float, Sequence[int, float]]] = None,
+        drop: Optional[bool] = False,
         **indexers_kwargs,
     ) -> Timeseries:
         ds = self._ds.sel(
@@ -1053,7 +1047,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def isel(
         self,
         indexers=None,
-        drop: "bool" = False,
+        drop: Optional[bool] = False,
         missing_dims="raise",
         **indexers_kwargs,
     ) -> Timeseries:
@@ -1065,7 +1059,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         )
 
     def split(
-        self, locations=[0.7, 0.9], incl_start=True, incl_end=True
+        self,
+        locations: Sequence[float] = [0.7, 0.9],
+        incl_start: bool = True,
+        incl_end: bool = True,
     ) -> List[Timeseries]:
         """
         Split data into subsets, e.g. train, val and test
@@ -1143,6 +1140,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     @property
     def is_classified(self) -> bool:
+        """We say a Timeseries is classified if its items have been classified as targets or features"""
         features_are_defined = self.features is not None
         targets_are_defined = self.targets is not None
         assert features_are_defined, "Features are not defined"

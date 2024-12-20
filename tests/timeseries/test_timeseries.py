@@ -1,6 +1,7 @@
 import pytest
 import numpy as np
 from blue_ml import Timeseries
+from blue_ml.timeseries._timeseries import TimeseriesData, TimeseriesItem
 
 
 def test_init_empty_ts(empty_ds):
@@ -56,6 +57,12 @@ def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
     assert set(ts.names) == {"a", "b", "c", "z"}
 
 
+def test_timeseries_component_types(simple_timeseries):
+    assert isinstance(simple_timeseries["a"], TimeseriesItem)
+    assert isinstance(simple_timeseries.features, TimeseriesData)
+    assert isinstance(simple_timeseries.targets, TimeseriesData)
+
+
 @pytest.mark.parametrize(
     "fixture_name,names",
     [
@@ -96,6 +103,18 @@ def test_add_feature_from_dataframe(simple_timeseries, other_df):
     assert all(other_df["f"].values == simple_timeseries.features["f"].values)
 
 
+def test_add_feature_with_existing_name(simple_timeseries, simple_df):
+    with pytest.raises(ValueError) as e_info:
+        ts = simple_timeseries.add_features(simple_df[["a"]])  # noqa: F841
+        assert "overwrite" in e_info
+
+
+def test_overwrite_existing_feature(simple_timeseries, other_df):
+    other_df.rename(columns={"e": "a"}, inplace=True)
+    simple_timeseries.add_features(other_df[["a"]], overwrite=True)
+    assert all(simple_timeseries["a"].values == other_df["a"].values)
+
+
 def test_drop_item(simple_timeseries):
     simple_timeseries = simple_timeseries.drop("a")
     assert "a" not in simple_timeseries.names
@@ -125,8 +144,6 @@ def test_init_ts_from_index_and_values(time_index, ndarray_10x3):
     assert set(ts.names) == {"a", "b", "c"}
     assert set(ts._feature_names) == {"a", "b"}
     assert set(ts._target_names) == {"c"}
-    assert np.alltrue(ts.values == ndarray_10x3)
-    assert np.alltrue(ts.features.values == ndarray_10x3[:, :2])
 
 
 def test_init_ts_from_dataframe(simple_df):

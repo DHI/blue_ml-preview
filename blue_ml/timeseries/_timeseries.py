@@ -58,7 +58,6 @@ class _BaseFunctions:
     def copy(self):
         return deepcopy(self)
 
-    # Numpy wrapper
     def __array__(self, dtype=None):
         values = self.values
         arr = np.asarray(values, dtype=dtype)
@@ -338,7 +337,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         self, key: Union[str, Iterable]
     ) -> Union[Timeseries, TimeseriesItem]:
         if isinstance(key, str):
-            return TimeseriesItem(self, key)
+            return TimeseriesItem(self._ds, key)
         elif isinstance(key, Iterable):
             ts = self.copy()
 
@@ -1213,9 +1212,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         name_list = self.get_item_names_from_attrs(**attr_equals)
         return self[name_list]
 
-    def copy(self) -> Timeseries:
-        return deepcopy(self)
-
     def copy_item_attributes(
         self,
         from_item: BlueItem,
@@ -1280,7 +1276,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             return ts
 
 
-class TimeseriesData:
+class TimeseriesData(_BaseFunctions):
     """Class for subset of timeseries data (targets or features)"""
 
     def __init__(
@@ -1331,11 +1327,11 @@ class TimeseriesData:
         self, key: Union[str, Iterable]
     ) -> Union[Timeseries, TimeseriesItem]:
         if isinstance(key, str):
-            return TimeseriesItem(self, key)
+            return TimeseriesItem(self._ds, key)
         elif isinstance(key, Iterable):
-            ts = self.copy()
-            ts._ds = ts._ds[key]
-            return ts
+            tsd = self.copy()
+            tsd._ds = self._ds[key]
+            return tsd
 
     def to_dataframe(self) -> pd.DataFrame:
         return self._ds.to_dataframe()
@@ -1372,9 +1368,14 @@ class TimeseriesData:
 class TimeseriesItem(_BaseFunctions):
     """Non-public xr.DataArray view class for item based operations"""
 
-    def __init__(self, ts: Timeseries, key: str):
-        self.ts = ts
-        self.key = key
+    def __init__(
+        self,
+        data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
+        key: str,
+    ):
+        mapper = _TSDataFormatMapper()
+        ds = mapper._type_to_ds(data)
+        self._as_array = ds[key]
 
     def _repr_html_(self):
         repr_str = array_repr_html(self, self.key)
@@ -1382,33 +1383,29 @@ class TimeseriesItem(_BaseFunctions):
         return repr_str
 
     def __repr__(self) -> str:
-        return self.ts._ds[self.key].__repr__()
+        return self._as_array.__repr__()
 
     @property
     def values(self):
-        return self.ts._ds[self.key].values
+        return self._as_array.values
 
     @property
     def time(self):
-        return self.ts.time
-
-    @values.setter
-    def values(self, other: Timeseries):
-        self.ts._ds[self.key].values = other
+        return self._as_array.time
 
     @property
     def attrs(self):
-        return self.ts._ds[self.key].attrs
+        return self._as_array.attrs
 
-    @attrs.setter
-    def attrs(self, value):
-        self.ts._ds[self.key].attrs = value
+    @values.setter
+    def values(self, other: TimeseriesItem):
+        self._as_array.values = other
 
     def to_xarray(self) -> xr.DataArray:
-        return self.ts._ds[self.key]
+        return self._as_array
 
     def to_dataframe(self) -> pd.DataFrame:
-        return self.to_xarray().to_dataframe()
+        return self._as_array.to_dataframe()
 
     def to_series(self) -> pd.Series:
-        return self.to_xarray().to_series()
+        return self._as_array.to_series()

@@ -36,9 +36,9 @@ def test_init_with_data_without_time_coord(dataset_without_time):
         assert "Time" in e_info
 
 
-def test_init_from_features_and_targets_as_df(targets_as_df, features_as_df):
-    ts = Timeseries(features=features_as_df, targets=targets_as_df)
-    assert ts["a"].values[0] == features_as_df["a"].values[0]
+def test_init_from_features_and_targets_as_df(single_column_df, simple_df):
+    ts = Timeseries(features=simple_df, targets=single_column_df)
+    assert ts["a"].values[0] == simple_df["a"].values[0]
 
 
 @pytest.mark.skip()
@@ -46,10 +46,10 @@ def test_init_from_features_and_targets_as_mio():
     pass
 
 
-def test_init_from_features_and_targets_as_ds(features_as_dataset, target_as_dataset):
-    ts = Timeseries(features=features_as_dataset, targets=target_as_dataset)
-    assert ts.features._ds.equals(features_as_dataset)
-    assert ts.targets._ds.equals(target_as_dataset)
+def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
+    ts = Timeseries(features=dataset_10x3, targets=dataset_10x1)
+    assert ts.features._ds.equals(dataset_10x3)
+    assert ts.targets._ds.equals(dataset_10x1)
     assert set(ts._feature_names) == {"a", "b", "c"}
     assert set(ts._target_names) == {"z"}
     assert ts.attrs is None
@@ -80,24 +80,20 @@ def test_add_features_redundant_name_warning(
     assert "argument will be ignored" in str(record[0].message)
 
 
-def test_add_target_from_dataframe(simple_timeseries, other_targets_as_df):
-    simple_timeseries.add_targets(other_targets_as_df)
+def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
+    simple_timeseries.add_targets(other_single_col_df)
     assert set(simple_timeseries.targets.names) == {"z", "x"}
     assert all(simple_timeseries["x"].values == simple_timeseries["x"].values)
     assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
 
 
-def test_add_feature_from_dataframe(simple_timeseries, other_features_as_df):
-    simple_timeseries.add_features(other_features_as_df)
+def test_add_feature_from_dataframe(simple_timeseries, other_df):
+    simple_timeseries.add_features(other_df)
     assert set(simple_timeseries.features.names) == {"a", "b", "c", "e", "f"}
-    assert all(other_features_as_df["e"].values == simple_timeseries["e"].values)
-    assert all(other_features_as_df["f"].values == simple_timeseries["f"].values)
-    assert all(
-        other_features_as_df["e"].values == simple_timeseries.features["e"].values
-    )
-    assert all(
-        other_features_as_df["f"].values == simple_timeseries.features["f"].values
-    )
+    assert all(other_df["e"].values == simple_timeseries["e"].values)
+    assert all(other_df["f"].values == simple_timeseries["f"].values)
+    assert all(other_df["e"].values == simple_timeseries.features["e"].values)
+    assert all(other_df["f"].values == simple_timeseries.features["f"].values)
 
 
 def test_drop_item(simple_timeseries):
@@ -133,33 +129,39 @@ def test_init_ts_from_index_and_values(time_index, ndarray_10x3):
     assert np.alltrue(ts.features.values == ndarray_10x3[:, :2])
 
 
-class TestAttributeAccess:
-    def test_shape(
-        self,
-        simple_timeseries,
-    ):
-        assert simple_timeseries.shape == (10, 4)
-        assert simple_timeseries.features.shape == (10, 3)
-        assert simple_timeseries.targets.shape == (10, 1)
+def test_init_ts_from_dataframe(simple_df):
+    ts = Timeseries.from_dataframe(
+        simple_df,
+        target_names="c",
+    )
+    assert set(ts.names) == {"a", "b", "c"}
+    assert set(ts._feature_names) == {"a", "b"}
+    assert set(ts._target_names) == {"c"}
+
+
+def test_shape(simple_timeseries):
+    assert simple_timeseries.shape == (10, 4)
+    assert simple_timeseries.features.shape == (10, 3)
+    assert simple_timeseries.targets.shape == (10, 1)
 
 
 class TestMathOperations:
-    def test_addition(self, simple_timeseries, features_as_df):
-        result = simple_timeseries.features["a"] + simple_timeseries.features["b"]
-        expected_result = features_as_df["a"] + features_as_df["b"]
-        assert np.all(result.values == expected_result.values)
+    def test_addition(self, timeseries_of_integers):
+        result = timeseries_of_integers["a"] + timeseries_of_integers["b"]
+        expected_result = np.array([4, 3, 7, 2, 6, 4])
+        assert np.all(result.values == expected_result)
 
-    def test_subtraction(self, simple_timeseries, features_as_df):
-        result = simple_timeseries.features["c"] - simple_timeseries.features["b"]
-        expected_result = features_as_df["c"] - features_as_df["b"]
-        assert np.all(result.values == expected_result.values)
+    def test_subtraction(self, timeseries_of_integers):
+        result = timeseries_of_integers["a"] - timeseries_of_integers["c"]
+        expected_result = np.array([-6, -3, 3, 0, -2, 2])
+        assert np.all(result.values == expected_result)
 
-    def test_multiplication(self, simple_timeseries, features_as_df):
-        result = simple_timeseries.features["a"] * simple_timeseries.features["c"]
-        expected_result = features_as_df["a"] * features_as_df["c"]
-        assert np.all(result.values == expected_result.values)
+    def test_multiplication(self, timeseries_of_integers):
+        result = timeseries_of_integers["b"] * timeseries_of_integers["c"]
+        expected_result = np.array([21, 5, 4, 1, 15, 1])
+        assert np.all(result.values == expected_result)
 
-    def test_division(self, simple_timeseries, features_as_df):
-        result = simple_timeseries.features["c"] / simple_timeseries.features["b"]
-        expected_result = features_as_df["c"] / features_as_df["b"]
-        assert np.all(result.values == expected_result.values)
+    def test_division(self, timeseries_of_integers):
+        result = timeseries_of_integers["b"] / timeseries_of_integers["b"]
+        expected_result = np.array([1, 1, 1, 1, 1, 1])
+        assert np.all(result.values == expected_result)

@@ -571,14 +571,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def from_dataframe(
         cls,
         df: pd.DataFrame,
-        target_name: List[str],
+        target_names: Union[str, List[str]],
         attrs: Optional[Dict] = None,
     ) -> Self:
         return cls.from_index_and_values(
             values=df.values,
             index=df.index,
-            target_names=target_name,
-            column_names=df.columns,
+            target_names=target_names,
+            column_names=df.columns.to_list(),
             attrs=attrs,
         )
 

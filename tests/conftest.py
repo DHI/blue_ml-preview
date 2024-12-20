@@ -388,57 +388,57 @@ def other_target_names():
 
 
 @fixture
-def features_as_df(ndarray_10x3, time_index, simple_feature_names):
+def simple_df(ndarray_10x3, time_index, simple_feature_names):
     return pd.DataFrame(ndarray_10x3, index=time_index, columns=simple_feature_names)
 
 
 @fixture
-def other_features_as_df(ndarray_10x2, time_index, other_feature_names):
+def other_df(ndarray_10x2, time_index, other_feature_names):
     return pd.DataFrame(ndarray_10x2, index=time_index, columns=other_feature_names)
 
 
 @fixture
-def features_with_nans_as_df(features_with_nans, time_index, simple_feature_names):
+def df_with_nans(features_with_nans, time_index, simple_feature_names):
     return pd.DataFrame(
         features_with_nans, index=time_index, columns=simple_feature_names
     )
 
 
 @fixture
-def features_with_zeros_as_df(features_with_zeros, time_index, simple_feature_names):
+def df_with_zeros(features_with_zeros, time_index, simple_feature_names):
     return pd.DataFrame(
         features_with_zeros, index=time_index, columns=simple_feature_names
     )
 
 
 @fixture
-def long_features_as_df(ndarray_100x3, long_time_index, simple_feature_names):
+def long_df(ndarray_100x3, long_time_index, simple_feature_names):
     return pd.DataFrame(
         ndarray_100x3, index=long_time_index, columns=simple_feature_names
     )
 
 
 @fixture
-def targets_as_df(ndarray_10x1, time_index, simple_target_names):
+def single_column_df(ndarray_10x1, time_index, simple_target_names):
     return pd.DataFrame(ndarray_10x1, index=time_index, columns=simple_target_names)
 
 
 @fixture
-def other_targets_as_df(other_ndarray_10x1, time_index, other_target_names):
+def other_single_col_df(other_ndarray_10x1, time_index, other_target_names):
     return pd.DataFrame(
         other_ndarray_10x1, index=time_index, columns=other_target_names
     )
 
 
 @fixture
-def long_targets_as_df(ndarray_100x1, long_time_index, simple_target_names):
+def long_single_col_df(ndarray_100x1, long_time_index, simple_target_names):
     return pd.DataFrame(
         ndarray_100x1, index=long_time_index, columns=simple_target_names
     )
 
 
 @fixture
-def features_as_dataarray(ndarray_10x3, simple_feature_names, time_index):
+def dataarray_10x3(ndarray_10x3, simple_feature_names, time_index):
     return xr.DataArray(
         ndarray_10x3,
         coords={"time": time_index, "variable": simple_feature_names},
@@ -448,7 +448,7 @@ def features_as_dataarray(ndarray_10x3, simple_feature_names, time_index):
 
 
 @fixture
-def target_as_dataarray(ndarray_10x1, simple_target_names, time_index):
+def dataarray_10x1(ndarray_10x1, simple_target_names, time_index):
     return xr.DataArray(
         ndarray_10x1,
         coords={"time": time_index, "variable": simple_target_names},
@@ -458,13 +458,13 @@ def target_as_dataarray(ndarray_10x1, simple_target_names, time_index):
 
 
 @fixture
-def features_as_dataset(features_as_dataarray):
-    return features_as_dataarray.to_dataset("variable")
+def dataset_10x3(dataarray_10x3):
+    return dataarray_10x3.to_dataset("variable")
 
 
 @fixture
-def target_as_dataset(target_as_dataarray):
-    return target_as_dataarray.to_dataset("variable")
+def dataset_10x1(dataarray_10x1):
+    return dataarray_10x1.to_dataset("variable")
 
 
 @fixture
@@ -473,46 +473,51 @@ def simple_attributes():
 
 
 @fixture
-def simple_timeseries(features_as_df, targets_as_df):
-    return Timeseries(features=features_as_df, targets=targets_as_df)
+def simple_timeseries(simple_df, single_column_df):
+    return Timeseries(features=simple_df, targets=single_column_df)
 
 
 @fixture
-def simple_timeseries_with_attrs(features_as_df, targets_as_df, simple_attributes):
+def simple_timeseries_with_attrs(simple_df, single_column_df, simple_attributes):
     return Timeseries(
-        features=features_as_df, targets=targets_as_df, attrs=simple_attributes
+        features=simple_df, targets=single_column_df, attrs=simple_attributes
     )
 
 
 @fixture
-def simple_timeseries_with_nans(
-    features_with_nans_as_df, targets_as_df, simple_attributes
-):
+def simple_timeseries_with_nans(df_with_nans, single_column_df, simple_attributes):
     return Timeseries(
-        features=features_with_nans_as_df,
-        targets=targets_as_df,
+        features=df_with_nans,
+        targets=single_column_df,
         attrs=simple_attributes,
     )
 
 
 @fixture
-def simple_timeseries_with_zeros(
-    features_with_zeros_as_df, targets_as_df, simple_attributes
-):
+def simple_timeseries_with_zeros(df_with_zeros, single_column_df, simple_attributes):
     return Timeseries(
-        features=features_with_zeros_as_df,
-        targets=targets_as_df,
+        features=df_with_zeros,
+        targets=single_column_df,
         attrs=simple_attributes,
     )
 
 
 @fixture
-def long_timeseries(long_features_as_df, long_targets_as_df, simple_attributes):
+def long_timeseries(long_df, long_single_col_df, simple_attributes):
     return Timeseries(
-        features=long_features_as_df,
-        targets=long_targets_as_df,
+        features=long_df,
+        targets=long_single_col_df,
         attrs=simple_attributes,
     )
+
+
+@fixture
+def timeseries_of_integers():
+    df = pd.DataFrame(
+        {"a": [1, 2, 5, 1, 1, 3], "b": [3, 1, 2, 1, 5, 1], "c": [7, 5, 2, 1, 3, 1]},
+        index=pd.date_range("01/01/2001", periods=6, freq="h"),
+    )
+    return Timeseries.from_dataframe(df, target_names="b")
 
 
 @fixture
@@ -521,13 +526,13 @@ def empty_ds():
 
 
 @fixture
-def simple_dataset(features_as_df, targets_as_df):
-    df = pd.concat([features_as_df, targets_as_df], axis=1)
+def simple_dataset(simple_df, single_column_df):
+    df = pd.concat([simple_df, single_column_df], axis=1)
     df.index.name = "time"
     return xr.Dataset.from_dataframe(df)
 
 
 @fixture
-def dataset_without_time(features_as_df, targets_as_df):
-    df = pd.concat([features_as_df, targets_as_df], axis=1)
+def dataset_without_time(simple_df, single_column_df):
+    df = pd.concat([simple_df, single_column_df], axis=1)
     return xr.Dataset.from_dataframe(df)

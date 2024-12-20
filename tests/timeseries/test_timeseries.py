@@ -20,10 +20,10 @@ def test_init_from_data_as_dataset(simple_dataset):
     assert set(ts.names) == {"a", "b", "c", "z"}
 
 
-def test_init_from_data_as_timeseries(simple_timeseries):
-    ts = Timeseries(simple_timeseries)
-    assert ts.features._ds.equals(simple_timeseries.features._ds)
-    assert ts.targets._ds.equals(simple_timeseries.targets._ds)
+def test_init_from_data_as_timeseries(simple_timeseries_with_attrs):
+    ts = Timeseries(simple_timeseries_with_attrs)
+    assert ts.features._ds.equals(simple_timeseries_with_attrs.features._ds)
+    assert ts.targets._ds.equals(simple_timeseries_with_attrs.targets._ds)
     assert set(ts._feature_names) == {"a", "b", "c"}
     assert set(ts._target_names) == {"z"}
     assert ts.attrs == {"a": {"k_test": "v_test"}, "b": {}, "c": {}, "z": {}}
@@ -130,12 +130,13 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     }
 
 
-class TestAttributeAccess:
-    def test_access_attrs(self, simple_timeseries):
-        assert simple_timeseries["a"].attrs["k_test"] == "v_test"
-        assert "k_test" in simple_timeseries["a"].attrs.keys()
-        assert "k_test" in simple_timeseries.features["a"].attrs.keys()
+def test_access_attrs(simple_timeseries_with_attrs):
+    assert simple_timeseries_with_attrs["a"].attrs["k_test"] == "v_test"
+    assert "k_test" in simple_timeseries_with_attrs["a"].attrs.keys()
+    assert "k_test" in simple_timeseries_with_attrs.features["a"].attrs.keys()
 
+
+class TestAttributeAccess:
     def test_names(self, simple_timeseries, simple_feature_names, simple_target_names):
         assert np.all(simple_timeseries.features.names == simple_feature_names)
         assert np.all(simple_timeseries.targets.names == simple_target_names)

@@ -330,7 +330,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             self.targets = data.targets
             self._feature_names = data._feature_names
             self._target_names = data._target_names
-            self.set_attrs_by_item(data.attrs)
+            if attrs is not None and data.attrs is not None:
+                warnings.warn(
+                    "This type already contains attributes, so the passed 'attrs' argument will be ignored.",
+                    UserWarning,
+                )
+            attrs = data.attrs
         else:
             self.features = None
             self.targets = None

@@ -942,7 +942,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                             f"Item '{item_name}' not found in dataset. Attributes must be mapped to items."
                         )
                     else:
-                        # TODO: This only updates the main _ds and not the features and targets
                         self._ds[item_name].attrs.update(attrs_i)
 
         incoming_item_names = list(data.data_vars)

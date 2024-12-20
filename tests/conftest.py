@@ -533,6 +533,14 @@ def simple_dataset(simple_df, single_column_df):
 
 
 @fixture
+def other_dataset_with_attrs(other_df):
+    other_df.index.name = "time"
+    ds = xr.Dataset.from_dataframe(other_df)
+    ds["e"].attrs = {"var_attr": "attr_value"}
+    return ds
+
+
+@fixture
 def dataset_without_time(simple_df, single_column_df):
     df = pd.concat([simple_df, single_column_df], axis=1)
     return xr.Dataset.from_dataframe(df)

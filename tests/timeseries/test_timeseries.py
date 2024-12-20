@@ -90,7 +90,7 @@ def test_add_features_redundant_name_warning(
 def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
     simple_timeseries.add_targets(other_single_col_df)
     assert set(simple_timeseries.targets.names) == {"z", "x"}
-    assert all(simple_timeseries["x"].values == simple_timeseries["x"].values)
+    assert all(simple_timeseries["x"].values == other_single_col_df["x"].values)
     assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
 
 
@@ -101,6 +101,30 @@ def test_add_feature_from_dataframe(simple_timeseries, other_df):
     assert all(other_df["f"].values == simple_timeseries["f"].values)
     assert all(other_df["e"].values == simple_timeseries.features["e"].values)
     assert all(other_df["f"].values == simple_timeseries.features["f"].values)
+
+
+def test_add_features_from_dataset(simple_timeseries, other_dataset_with_attrs):
+    simple_timeseries.add_features(other_dataset_with_attrs)
+    assert set(simple_timeseries.features.names) == {"a", "b", "c", "e", "f"}
+    assert all(simple_timeseries["f"].values == other_dataset_with_attrs["f"].values)
+    assert all(
+        simple_timeseries.features["f"].values == other_dataset_with_attrs["f"].values
+    )
+    assert simple_timeseries.features.attrs == {
+        "e": {"var_attr": "attr_value"},
+        "a": {},
+        "b": {},
+        "c": {},
+        "f": {},
+    }
+    assert simple_timeseries.attrs == {
+        "e": {"var_attr": "attr_value"},
+        "a": {},
+        "b": {},
+        "c": {},
+        "f": {},
+        "z": {},
+    }
 
 
 def test_add_feature_with_existing_name(simple_timeseries, simple_df):

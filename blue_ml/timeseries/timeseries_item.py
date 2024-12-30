@@ -5,6 +5,7 @@ import os
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import mikeio
+import numpy as np
 import pandas as pd
 import xarray as xr
 
@@ -56,8 +57,15 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return self._as_array.attrs
 
     @values.setter
-    def values(self, other: TimeseriesItem):
-        self._as_array.values = other
+    def values(self, other: Union[np.array, TimeseriesItem]):
+        if isinstance(other, TimeseriesItem):
+            self._as_array.values = other.values
+        elif isinstance(other, np.ndarray):
+            self._as_array.values = other
+        else:
+            raise ValueError(
+                "Values can only be set passing another 'TimeseriesItem' or an array"
+            )
 
     def to_xarray(self) -> xr.DataArray:
         return self._as_array

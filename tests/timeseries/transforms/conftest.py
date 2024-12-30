@@ -2,7 +2,6 @@ from pytest import fixture
 
 from blue_ml.timeseries.transforms import (
     AppliedFunction,
-    ReplaceZerosWithValue,
     FFTHarmonics,
     DecomposeDirections,
     CrossCorrelatedFeatures,
@@ -36,11 +35,6 @@ def initialized_applied_fun_transformer(negative_function):
 @fixture
 def initialized_cross_correlated_features_transformer():
     return CrossCorrelatedFeatures(max_n_lags=9)
-
-
-@fixture
-def initialized_zero_replacing_transformer():
-    return ReplaceZerosWithValue(items=["a", "b"], value=-999)
 
 
 @fixture

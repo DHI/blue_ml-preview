@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from blue_ml import Timeseries, transforms, CONFIG
-from blue_ml.timeseries.transforms import AppliedFunction
+from blue_ml.timeseries.transforms import AppliedFunction, ReplaceZerosWithValue
 from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
 
 CONFIG.strict_source_seperator = False
@@ -89,22 +89,25 @@ class TestAppliedFunction:
 
 
 class TestReplaceZeroWithValue:
-    def test_returns_timeseries(
-        self, simple_timeseries, initialized_zero_replacing_transformer
-    ):
-        transformed_ts = initialized_zero_replacing_transformer.fit_transform(
-            simple_timeseries
-        )
+    def test_returns_timeseries(self, simple_timeseries):
+        transformer = ReplaceZerosWithValue()
+        transformed_ts = transformer.fit_transform(simple_timeseries)
         assert isinstance(transformed_ts, Timeseries)
 
-    def test_transformation(
-        self, simple_timeseries_with_zeros, initialized_zero_replacing_transformer
-    ):
-        transformed_ts = initialized_zero_replacing_transformer.fit_transform(
-            simple_timeseries_with_zeros
-        )
-        assert -999 in transformed_ts["b"].values
-        assert -999 not in transformed_ts["c"].values
+    @pytest.mark.parametrize("value", [47, -999])
+    def test_transformation_with_default(self, value, simple_timeseries_with_zeros):
+        transformer = ReplaceZerosWithValue(value=value)
+        transformed_ts = transformer.fit_transform(simple_timeseries_with_zeros)
+        assert value in transformed_ts["a"].values
+        assert value not in transformed_ts["b"].values
+        assert value in transformed_ts["c"].values
+
+    def test_default_value(self, simple_timeseries_with_zeros):
+        transformer = ReplaceZerosWithValue()
+        transformed_ts = transformer.fit_transform(simple_timeseries_with_zeros)
+        assert 1e-8 in transformed_ts["a"].values
+        assert 1e-8 not in transformed_ts["b"].values
+        assert 1e-8 in transformed_ts["c"].values
 
 
 class TestFFTHarmonics:

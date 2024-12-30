@@ -313,14 +313,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                     UserWarning,
                 )
                 attrs = data.attrs
-            elif attrs is None and data.attrs is not None:
-                attrs = data.attrs
             self._copy_other_timeseries(data)
         else:
             self._initialize_empty_attributes()
             self._add_features_and_targets(features, targets)
-            if attrs is None:
-                attrs = {}
 
         self.set_attrs_by_item(attrs)
         self.report = TimeseriesReport(self)
@@ -749,7 +745,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         return ts
 
-    def set_attrs_by_item(self, attrs: Dict[str, dict]):
+    def set_attrs_by_item(self, attrs: Union[None, Dict[str, dict]]):
         """Set metadata for items in Timeseries.
 
         Parameters
@@ -757,6 +753,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         attrs : dictionary
             Mapping between item (str) to attr_dict (dict)
         """
+        if attrs is None:
+            attrs = {}
+
         if isinstance(attrs, dict):
             for item_name_i, attrs_i in attrs.items():
                 self._ds[item_name_i].attrs = attrs_i

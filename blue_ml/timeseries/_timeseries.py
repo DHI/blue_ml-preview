@@ -336,7 +336,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         else:
             return self._empty_ds
 
-    def _add_features_and_targets(self, features, targets):
+    def _add_features_and_targets(
+        self,
+        features: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
+        targets: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
+    ):
         if features is not None:
             self.add_features(features, join="inner", overwrite=True)
         if targets is not None:

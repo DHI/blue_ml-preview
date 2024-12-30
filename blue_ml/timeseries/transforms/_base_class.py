@@ -9,7 +9,7 @@ from sklearn.base import (
 )
 
 from blue_ml.io._io import ZipIO
-from blue_ml.timeseries._timeseries import Timeseries, TimeseriesData
+from blue_ml.timeseries.timeseries import Timeseries, TimeseriesData
 
 
 def read(filename: str):

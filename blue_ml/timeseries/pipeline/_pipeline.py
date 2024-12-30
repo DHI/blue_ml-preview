@@ -3,7 +3,7 @@ from sklearn.utils._set_output import ADAPTERS_MANAGER, _wrap_method_output, get
 
 from blue_ml.io._io import ZipIO
 
-from .._timeseries import Timeseries, TimeseriesData
+from ..timeseries import Timeseries, TimeseriesData
 
 
 class BlueAdapter:

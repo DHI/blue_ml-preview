@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
 from blue_ml import Timeseries
-from blue_ml.timeseries._timeseries import TimeseriesData, TimeseriesItem
+from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
 
 
 def test_init_empty_ts(empty_ds):

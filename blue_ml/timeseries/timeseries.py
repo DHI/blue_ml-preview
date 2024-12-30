@@ -11,8 +11,6 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from enum import Enum
-from copy import deepcopy
 from collections.abc import Iterable
 from typing import Dict, List, Literal, Optional, Tuple, Union, Sequence
 
@@ -21,22 +19,22 @@ from darts.utils.missing_values import fill_missing_values
 
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries._repr_hook import (
-    array_repr_html,
     dataset_repr,
     dataset_repr_html,
 )
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
+from blue_ml.timeseries.timeseries_data import TimeseriesData
+from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemClass
+from blue_ml.timeseries._mixins import (
+    _BaseFunctionsMixin,
+    _TSDataFormatMapperMixin,
+)
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
 else:
     from typing import Self
-
-
-class ItemClass(Enum):
-    TARGET = "target"
-    FEATURE = "feature"
 
 
 def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
@@ -52,203 +50,6 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
             return ItemClass.FEATURE
         else:
             raise ValueError("Invalid item class: try `target` or `feature`")
-
-
-class _BaseFunctionsMixin:
-    def copy(self):
-        return deepcopy(self)
-
-    def __array__(self, dtype=None):
-        values = self.values
-        arr = np.asarray(values, dtype=dtype)
-        return arr
-
-    def __array_wrap__(self, result):
-        ts = self.copy()
-        ts.values = result
-        return ts
-
-    # Math methods ==========================================
-
-    def __math_op__(self, other, op):
-        # Parse other data
-        other = self.__other_value__(other)
-        # Arthimetic
-        ts = self.copy()
-        values = op(self.values, other)
-        ts.values = values
-        return ts
-
-    def __other_value__(self, other):
-        if isinstance(other, (int, float)):
-            return np.full(self.values.shape, other)
-        if isinstance(other, np.ndarray):
-            return other
-        if isinstance(other, Timeseries):
-            return other.values
-        if isinstance(other, TimeseriesItem):
-            return other.values
-
-        raise ValueError(f"Unsupported type {type(other)}")
-
-    def __add__(self, other):
-        return self.__math_op__(other, np.add)
-
-    def __sub__(self, other):
-        return self.__math_op__(other, np.subtract)
-
-    def __mul__(self, other):
-        return self.__math_op__(other, np.multiply)
-
-    def __truediv__(self, other):
-        return self.__math_op__(other, np.divide)
-
-
-class _TSDataFormatMapperMixin:
-    _UNNAMED_TYPES = (np.ndarray, xr.DataArray, pd.Series)
-    _UNINDEXED_TYPES = np.ndarray
-
-    @staticmethod
-    def _xa_to_ds(xa: xr.DataArray, name: Optional[str] = None):
-        """xr.DataArray to xr.Dataset"""
-        if len(xa.dims) > 1:
-            raise ValueError("Only 1D data is supported")
-
-        if "time" not in xa.dims:
-            raise ValueError("Time dimension is missing")
-
-        if name is not None:
-            xa.name = name
-        return xa.to_dataset()
-
-    @staticmethod
-    def _ds_to_ds(ds: xr.Dataset):
-        """xr.Dataset to xr.Dataset"""
-        if len(ds.dims) > 1:
-            raise ValueError("Only 1D data is supported")
-
-        if "time" not in ds.dims:
-            raise ValueError(f"'time' dimension is missing in {ds.dims}")
-        return ds
-
-    def _mikeiods_to_ds(self, mio_ds: mikeio.Dataset):
-        """mikeio.Dataset to xr.Dataset"""
-        ds = mio_ds.to_xarray()
-        return self._ds_to_ds(ds)
-
-    def _mikeioda_to_ds(self, mio_da: mikeio.DataArray):
-        """mikeio.DataArray to xr.DataArray to xr.Dataset"""
-        xa = mio_da.to_xarray()
-        return self._xa_to_ds(xa)
-
-    @staticmethod
-    def _df_to_ds(df: pd.DataFrame):
-        """pd.DataFrame to xr.Dataset"""
-        df.index.name = "time"
-        return df.to_xarray()
-
-    def _nd_to_ds(
-        self, data: np.ndarray, index: pd.Index, names: Optional[List[str]] = None
-    ):
-        """np.ndarray to pd.DataFrame to xr.Dataset"""
-        df = pd.DataFrame(data, columns=names, index=index)
-        return self._df_to_ds(df)
-
-    def _pdseries_to_ds(self, pd_series: pd.Series):
-        """pd.Series to pd.DataFrame xr.Dataset"""
-        df = pd_series.to_frame()
-        return self._df_to_ds(df)
-
-    def _type_to_ds(
-        self,
-        data: Union[
-            np.ndarray,
-            pd.DataFrame,
-            pd.Series,
-            xr.DataArray,
-            xr.Dataset,
-            mikeio.DataArray,
-            mikeio.Dataset,
-        ],
-        names: Optional[List[str]] = None,
-        time: Optional[pd.DatetimeIndex] = None,
-    ):
-        """Accept multiple data types and convert to xr.Dataset"""
-
-        if ((not isinstance(data, self._UNNAMED_TYPES)) and (names is not None)) or (
-            isinstance(data, pd.Series) and data.name is not None
-        ):
-            warnings.warn(
-                f"The data passed is of type {type(data)}."
-                "This type is already named, so the passed 'names' argument will be ignored.",
-                UserWarning,
-            )
-
-        if (not isinstance(data, self._UNINDEXED_TYPES)) and (time is not None):
-            warnings.warn(
-                f"The data passed is of type {type(data)}."
-                "This type already contains time index, so the passed 'time' argument will be ignored.",
-                UserWarning,
-            )
-
-        if isinstance(data, np.ndarray):
-            return self._nd_to_ds(data, names=names, index=time)
-        elif isinstance(data, pd.DataFrame):
-            return self._df_to_ds(data)
-        elif isinstance(data, pd.Series):
-            if names is None:
-                if data.name is None:
-                    raise ValueError(
-                        "Series has no name, so 'names' arguments should not be empty"
-                    )
-            else:
-                if len(names) == 1:
-                    data.name = names[0]
-                else:
-                    raise ValueError("'names' argument should contain only one element")
-            return self._pdseries_to_ds(data)
-        elif isinstance(data, xr.DataArray):
-            if names is not None:
-                if len(names) == 1:
-                    names = names[0]
-                else:
-                    raise ValueError("'names' argument should contain only one element")
-            return self._xa_to_ds(data, names)
-        elif isinstance(data, xr.Dataset):
-            return self._ds_to_ds(data)
-        elif isinstance(data, mikeio.Dataset):
-            return self._mikeiods_to_ds(data)
-        elif isinstance(data, mikeio.DataArray):
-            return self._mikeioda_to_ds(data)
-        elif isinstance(data, TimeseriesData):
-            return data._ds
-        else:
-            raise ValueError(f"Cannot set item from data type {type(data)}")
-
-    @staticmethod
-    def _get_data_names(
-        data: Union[
-            np.ndarray,
-            pd.DataFrame,
-            pd.Series,
-            xr.DataArray,
-            xr.Dataset,
-            mikeio.DataArray,
-            mikeio.Dataset,
-        ],
-    ) -> List[str]:
-        if isinstance(data, mikeio.Dataset):
-            return data.names
-        if isinstance(data, mikeio.DataArray):
-            return [data.name]
-        elif isinstance(data, pd.DataFrame):
-            return list(data.columns)
-        elif isinstance(data, pd.Series):
-            return [data.name]
-        elif isinstance(data, xr.Dataset):
-            return list(data.data_vars)
-        elif isinstance(data, Timeseries):
-            return data.names
 
 
 class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
@@ -1283,139 +1084,3 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             ts.add_targets(data=dfcast.iloc[:, 1:])
             ts._validate_data()
             return ts
-
-
-class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
-    """Class for subset of timeseries data (targets or features)"""
-
-    def __init__(
-        self,
-        data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
-        item_class: ItemClass,
-    ):
-        self._item_class = item_class
-
-        self._ds = self._type_to_ds(data)
-        if self._item_class == ItemClass.TARGET:
-            self._feature_names = []
-            self._target_names = list(self._ds.data_vars)
-        elif self._item_class == ItemClass.FEATURE:
-            self._feature_names = list(self._ds.data_vars)
-            self._target_names = []
-
-    def contains_item(self, name: str) -> bool:
-        return name in self.names
-
-    def add_items(
-        self,
-        data: Union[
-            np.ndarray,
-            pd.DataFrame,
-            pd.Series,
-            xr.DataArray,
-            xr.Dataset,
-        ],
-        join: str = "inner",
-    ):
-        data = self._type_to_ds(data)
-        self._ds = xr.merge([self._ds, data], join=join)
-
-    def __repr__(self):
-        return self._ds.__repr__().replace(
-            "xarray.Dataset", f"Timeseries.{self.item_class}View"
-        )
-
-    def _repr_html_(self):
-        return self._ds._repr_html_().replace(
-            "xarray.Dataset", f"Timeseries.{self.item_class}View"
-        )
-
-    def __getitem__(
-        self, key: Union[str, Iterable]
-    ) -> Union[Timeseries, TimeseriesItem]:
-        if isinstance(key, str):
-            return TimeseriesItem(self._ds, key)
-        elif isinstance(key, Iterable):
-            tsd = self.copy()
-            tsd._ds = self._ds[key]
-            return tsd
-
-    def to_dataframe(self) -> pd.DataFrame:
-        return self._ds.to_dataframe()
-
-    @property
-    def attrs(self) -> Dict:
-        return {v: self._ds[v].attrs for v in self.names}
-
-    @property
-    def time(self) -> pd.DatetimeIndex:
-        return self._ds.time
-
-    @property
-    def shape(self) -> pd.DatetimeIndex:
-        return self._ds.to_dataframe().shape
-
-    @property
-    def names(self) -> List[str]:
-        return self.feature_names + self.target_names
-
-    @property
-    def values(self) -> List[str]:
-        return self._ds.to_dataframe().values
-
-    @property
-    def item_class(self) -> ItemClass:
-        return self._item_class
-
-    @property
-    def feature_names(self) -> List[str]:
-        return self._feature_names
-
-    @property
-    def target_names(self) -> List[str]:
-        return self._target_names
-
-
-class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
-    """Non-public xr.DataArray view class for item based operations"""
-
-    def __init__(
-        self,
-        data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
-        key: str,
-    ):
-        ds = self._type_to_ds(data)
-        self._as_array = ds[key]
-
-    def _repr_html_(self):
-        repr_str = array_repr_html(self, self.key)
-
-        return repr_str
-
-    def __repr__(self) -> str:
-        return self._as_array.__repr__()
-
-    @property
-    def values(self):
-        return self._as_array.values
-
-    @property
-    def time(self):
-        return self._as_array.time
-
-    @property
-    def attrs(self):
-        return self._as_array.attrs
-
-    @values.setter
-    def values(self, other: TimeseriesItem):
-        self._as_array.values = other
-
-    def to_xarray(self) -> xr.DataArray:
-        return self._as_array
-
-    def to_dataframe(self) -> pd.DataFrame:
-        return self._as_array.to_dataframe()
-
-    def to_series(self) -> pd.Series:
-        return self._as_array.to_series()

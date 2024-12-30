@@ -11,7 +11,7 @@ from typing import Callable, Dict, List, Literal, Tuple, Union
 
 from blue_ml.analysis.utils import crosscorrelation
 from blue_ml.timeseries.preprocessing import BlueItem
-from blue_ml.timeseries._timeseries import Timeseries, ItemClass
+from blue_ml.timeseries.timeseries import Timeseries, ItemClass
 from blue_ml.timeseries.transforms._base_class import (
     GenericFeatureTransformer,
     LimitedFeatureTransformer,

@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from blue_ml import Timeseries, transforms, CONFIG
+from blue_ml.timeseries.transforms import AppliedFunction
 from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
 
 CONFIG.strict_source_seperator = False
@@ -28,6 +29,38 @@ def test_select_no_items_from_attrs(simple_timeseries, attrs_item_b):
 
 
 class TestAppliedFunction:
+    def test_load_items_as_str(self, negative_function):
+        transformer = AppliedFunction(negative_function, items="a")
+
+        assert transformer.attr_equals is None
+        assert transformer.items == ["a"]
+
+    def test_load_items_as_list(self, negative_function):
+        transformer = AppliedFunction(negative_function, items=["a", "b"])
+
+        assert transformer.attr_equals is None
+        assert transformer.items == ["a", "b"]
+
+    def test_load_faulty_items(self, negative_function):
+        with pytest.raises(ValueError) as e:
+            AppliedFunction(negative_function, items=1)
+        assert "must be a string" in str(e)
+
+    def test_load_attr_equals(self, negative_function):
+        transformer = AppliedFunction(
+            negative_function, attr_equals={"k_test": "value_1"}
+        )
+
+        assert transformer.attr_equals == {"k_test": "value_1"}
+        assert transformer.items is None
+
+    def test_load_both_items_and_attr_equals(self, negative_function):
+        with pytest.raises(ValueError) as e:
+            AppliedFunction(
+                negative_function, items="a", attr_equals={"k_test": "value_1"}
+            )
+        assert "Not both" in str(e)
+
     def test_returns_timeseries(
         self, simple_timeseries, initialized_applied_fun_transformer
     ):

@@ -120,13 +120,26 @@ class GenericFeatureTransformer(_FeatureTransformer):
 
         if not (items_in_args and attr_equals_in_args):
             if items_in_args:
-                self.items = args["items"]
-                self.attr_equals = None
-                assert self.items is not None, "items cannot be None"
+                items = args["items"]
+                if items is None:
+                    raise ValueError("'items' cannot be None")
+                else:
+                    if not isinstance(items, list):
+                        items = [items]
+                    if all([isinstance(i, str) for i in items]):
+                        self.items = items
+                        self.attr_equals = None
+                    else:
+                        raise ValueError(
+                            "'items' must be a string or a list of strings"
+                        )
             elif attr_equals_in_args:
-                self.items = None
-                self.attr_equals = args["attr_equals"]
-                assert self.attr_equals is not None, "attr_equals cannot be None"
+                attr_equals = args["attr_equals"]
+                if attr_equals is None:
+                    raise ValueError("'attr_equals' cannot be None")
+                else:
+                    self.items = None
+                    self.attr_equals = attr_equals
             else:
                 self.items = self.attr_equals = None
         else:
@@ -147,13 +160,7 @@ class GenericFeatureTransformer(_FeatureTransformer):
             if attr_equals_is_not_none:
                 items = select_items_from_attrs(x, self.attr_equals)
             else:
-                if isinstance(self.items, str):
-                    items = [self.items]
-                else:
-                    assert isinstance(
-                        self.items, list
-                    ), "items must be a string or a list of strings"
-                    items = self.items
+                items = self.items
         else:
             items = x.names
 

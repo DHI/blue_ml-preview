@@ -70,13 +70,22 @@ class TestAppliedFunction:
         )
         assert isinstance(transformed_ts, Timeseries)
 
-    def test_transformation(
-        self, simple_timeseries, initialized_applied_fun_transformer
+    def test_transform_all(
+        self, timeseries_of_integers, initialized_applied_fun_transformer
     ):
         transformed_ts = initialized_applied_fun_transformer.fit_transform(
-            simple_timeseries
+            timeseries_of_integers
         )
-        assert np.allclose(transformed_ts.values * -1 - simple_timeseries.values, 0)
+        assert all(transformed_ts["a"].values == np.array([-1, -2, -5, -1, -1, -3]))
+        assert all(transformed_ts["b"].values == np.array([-3, -1, -2, -1, -5, -1]))
+        assert all(transformed_ts["c"].values == np.array([-7, -5, -2, -1, -3, -1]))
+
+    def test_transform_some(self, timeseries_of_integers, negative_function):
+        transformer = AppliedFunction(negative_function, items=["a", "b"])
+        transformed_ts = transformer.fit_transform(timeseries_of_integers)
+        assert all(transformed_ts["a"].values == np.array([-1, -2, -5, -1, -1, -3]))
+        assert all(transformed_ts["b"].values == np.array([-3, -1, -2, -1, -5, -1]))
+        assert all(transformed_ts["c"].values == np.array([7, 5, 2, 1, 3, 1]))
 
 
 class TestReplaceZeroWithValue:

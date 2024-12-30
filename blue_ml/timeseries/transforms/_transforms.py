@@ -69,21 +69,17 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
 
         item_names = self._get_items_to_transform(x)
         for item in item_names:
-            x_out._ds[item].values = (
-                x_out._ds[item].to_dataframe().diff(self.order).values.ravel()
-            )
+            new_values = x_out._ds[item].to_dataframe().diff(self.order)
+            new_name = BlueItem.from_name_and_attrs(
+                item, x_out[item].attrs
+            ).update_name(preffix="d")
+            new_values.columns = [new_name]
+            x_out.add_features(new_values, names=new_name)
 
-        x_out._ds = x_out._ds.dropna(dim="time", how="any")
-
-        renamer_dict = {
-            name: BlueItem.from_name_and_attrs(name, x_out[name].attrs).update_name(
-                preffix="d"
-            )
-            for name in item_names
-        }
-        x_out = x_out.rename(renamer_dict)
-
-        return x_out
+        new_features = x_out.features._ds.dropna(dim="time", how="any")
+        return Timeseries(
+            features=new_features, targets=x_out.targets._ds, attrs=x_out.attrs
+        )
 
 
 class CrossCorrelatedFeatures(GenericFeatureTransformer):
@@ -216,7 +212,6 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
     ):
         self._load_items_and_attr_equals(kwargs)
 
-        # Parse kw
         if isinstance(lags, int):
             lags = [lags]
         self.lags = lags

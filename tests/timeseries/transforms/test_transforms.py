@@ -8,6 +8,7 @@ from blue_ml.timeseries.transforms import (
     FFTHarmonics,
     ReplaceZerosWithValue,
     DecomposeDirections,
+    IncludeTemporalDifference,
 )
 from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
 
@@ -173,13 +174,21 @@ class TestFFTHarmonics:
 
 
 class TestIncludeTemporalDifference:
-    def test_returns_timeseries(
-        self, simple_timeseries, initialized_temporal_difference_transformer
-    ):
-        ts_T = initialized_temporal_difference_transformer.fit_transform(
-            simple_timeseries
-        )
-        assert isinstance(ts_T, Timeseries)
+    def test_returns_timeseries(self, simple_timeseries):
+        transformer = IncludeTemporalDifference()
+        transformed_ts = transformer.fit_transform(simple_timeseries)
+        assert isinstance(transformed_ts, Timeseries)
+
+    def test_fit(self):
+        transformer = IncludeTemporalDifference()
+        transformer.fit()
+        assert transformer._is_fitted
+
+    def test_transformation(self, timeseries_of_integers):
+        transformer = IncludeTemporalDifference(items="a", order=1)
+        transformed_ts = transformer.fit_transform(timeseries_of_integers)
+        assert "d_a" in transformed_ts.names
+        assert all(transformed_ts["d_a"].values == np.array([1, 3, -4, 0, 2]))
 
 
 class TestCrossCorrelatedFeatures:

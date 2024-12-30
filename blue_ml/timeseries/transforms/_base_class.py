@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Iterable, List, Union
+from typing import Any, Dict, List, Union
 
 import pandas as pd
 from sklearn.base import (
@@ -68,19 +68,8 @@ def select_items_from_attrs(
 class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
     """Transformer class to be used in the pipeline"""
 
-    def __init__(
-        self,
-        items: Union[Iterable[str], str] = None,
-        attr_equals: Dict[str, Union[str, List]] = None,
-    ):
-        self.items = items
-        self.attr_equals = attr_equals
-
     def fit(self, x: Any = None, y: Any = None):
-        # Custom attribute to track if the estimator is fitted
         self._is_fitted = True
-        self.n_features_in_ = x.shape[1]
-        self.feature_names_in_ = x.names
         return self
 
     @abstractmethod

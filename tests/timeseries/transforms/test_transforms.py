@@ -3,7 +3,11 @@ import pandas as pd
 import pytest
 
 from blue_ml import Timeseries, transforms, CONFIG
-from blue_ml.timeseries.transforms import AppliedFunction, ReplaceZerosWithValue
+from blue_ml.timeseries.transforms import (
+    AppliedFunction,
+    FFTHarmonics,
+    ReplaceZerosWithValue,
+)
 from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
 
 CONFIG.strict_source_seperator = False
@@ -115,26 +119,23 @@ class TestFFTHarmonics:
         self,
         long_timeseries,
         arbitrary_periodic_series,
-        initialized_fft_harmonics_transformer,
     ):
         long_timeseries.add_features(arbitrary_periodic_series)
-        transformed_ts = initialized_fft_harmonics_transformer.fit_transform(
-            long_timeseries
-        )
+        transformer = FFTHarmonics(items=["d"])
+        transformed_ts = transformer.fit_transform(long_timeseries)
         assert isinstance(transformed_ts, Timeseries)
 
     def test_transformation(
         self,
         long_timeseries,
         arbitrary_periodic_series,
-        initialized_fft_harmonics_transformer,
     ):
         long_timeseries.add_features(arbitrary_periodic_series)
-        transformed_ts = initialized_fft_harmonics_transformer.fit_transform(
-            long_timeseries
-        )
+        transformer = FFTHarmonics(items=["d"], peak_distance=1)
+        transformed_ts = transformer.fit_transform(long_timeseries)
 
         assert "d_cos1" in transformed_ts.names
+        assert "d_cos2" in transformed_ts.names
         assert "d" not in transformed_ts.names
 
 

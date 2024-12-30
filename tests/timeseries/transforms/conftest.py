@@ -2,7 +2,6 @@ from pytest import fixture
 
 from blue_ml.timeseries.transforms import (
     AppliedFunction,
-    FFTHarmonics,
     DecomposeDirections,
     CrossCorrelatedFeatures,
     IncludeTemporalDifference,
@@ -35,11 +34,6 @@ def initialized_applied_fun_transformer(negative_function):
 @fixture
 def initialized_cross_correlated_features_transformer():
     return CrossCorrelatedFeatures(max_n_lags=9)
-
-
-@fixture
-def initialized_fft_harmonics_transformer():
-    return FFTHarmonics(items=["d"])
 
 
 @fixture

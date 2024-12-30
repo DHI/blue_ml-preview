@@ -330,10 +330,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
         self._peak_distance = peak_distance
         self._peak_prominence = peak_prominence
 
-    def important_periods(self) -> List[float]:
-        return [1 / f for f in self.important_frequencies]
-
-    def get_frequency_arrays(
+    def _get_frequency_arrays(
         self, signal: np.ndarray
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         def _extract_positive_frequencies(a: np.array) -> np.array:
@@ -350,17 +347,17 @@ class FFTHarmonics(LimitedFeatureTransformer):
 
         return xf_plus, yf_plus, yf_plus_n
 
-    def get_peak_indices(self, yf_n: np.ndarray) -> np.ndarray:
+    def _get_peak_indices(self, yf_n: np.ndarray) -> np.ndarray:
         peak_indices, _ = find_peaks(
             yf_n, prominence=self._peak_prominence, distance=self._peak_distance
         )
 
         return peak_indices
 
-    def get_important_components(self, signal: np.ndarray) -> np.ndarray:
+    def _get_important_components(self, signal: np.ndarray) -> np.ndarray:
         n_steps = len(signal)
-        xf, yf, yf_n = self.get_frequency_arrays(signal)
-        freq_peak_indices = self.get_peak_indices(yf_n)
+        xf, yf, yf_n = self._get_frequency_arrays(signal)
+        freq_peak_indices = self._get_peak_indices(yf_n)
         important_freqs = [(xf * self._PERIOD) for xf in xf[freq_peak_indices]]
         important_phases = [np.angle(yf) for yf in yf[freq_peak_indices]]
         important_amplitudes = [
@@ -385,7 +382,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
             item = BlueItem.from_name_and_attrs(
                 name=item_name, attrs=x_out._ds[item_name].attrs
             )
-            important_components = self.get_important_components(signal)
+            important_components = self._get_important_components(signal)
             for i, components_i in enumerate(important_components, start=1):
                 freq_i, phase_i, amp_i = components_i
                 # We only select the cosine columns since they correspond to the real component

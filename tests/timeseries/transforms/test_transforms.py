@@ -7,6 +7,7 @@ from blue_ml.timeseries.transforms import (
     AppliedFunction,
     FFTHarmonics,
     ReplaceZerosWithValue,
+    DecomposeDirections,
 )
 from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
 
@@ -32,37 +33,69 @@ def test_select_no_items_from_attrs(simple_timeseries, attrs_item_b):
     assert selected_items == []
 
 
-def test_load_items_as_str(negative_function):
+def test_generic_load_items_as_str(negative_function):
     transformer = AppliedFunction(negative_function, items="a")
 
     assert transformer.attr_equals is None
     assert transformer.items == ["a"]
 
 
-def test_load_items_as_list(negative_function):
+def test_generic_load_items_as_list(negative_function):
     transformer = AppliedFunction(negative_function, items=["a", "b"])
 
     assert transformer.attr_equals is None
     assert transformer.items == ["a", "b"]
 
 
-def test_load_faulty_items(negative_function):
+def test_generic_load_faulty_items(negative_function):
     with pytest.raises(ValueError) as e:
         AppliedFunction(negative_function, items=1)
     assert "must be a string" in str(e)
 
 
-def test_load_attr_equals(negative_function):
+def test_generic_load_attr_equals(negative_function):
     transformer = AppliedFunction(negative_function, attr_equals={"k_test": "value_1"})
 
     assert transformer.attr_equals == {"k_test": "value_1"}
     assert transformer.items is None
 
 
-def test_load_both_items_and_attr_equals(negative_function):
+def test_generic_load_both_items_and_attr_equals(negative_function):
     with pytest.raises(ValueError) as e:
         AppliedFunction(negative_function, items="a", attr_equals={"k_test": "value_1"})
     assert "Not both" in str(e)
+
+
+def test_limited_load_items_as_str():
+    transformer = DecomposeDirections(items="a")
+
+    assert transformer.attr_equals is None
+    assert transformer.items == ["a"]
+
+
+def test_limited_load_items_as_list():
+    transformer = DecomposeDirections(items=["a", "b"])
+    assert transformer.attr_equals is None
+    assert transformer.items == ["a", "b"]
+
+
+def test_limited_load_faulty_items():
+    with pytest.raises(ValueError) as e:
+        DecomposeDirections(items=["a", 1])
+    assert "must be a string" in str(e)
+
+
+def test_limited_load_with_empty_arguments():
+    with pytest.raises(ValueError) as e:
+        DecomposeDirections(DecomposeDirections)
+    assert "Either" in str(e)
+
+
+def test_limited_load_attr_equals():
+    transformer = DecomposeDirections(attr_equals={"k_test": "value_1"})
+
+    assert transformer.attr_equals == {"k_test": "value_1"}
+    assert transformer.items is None
 
 
 class TestAppliedFunction:

@@ -37,7 +37,9 @@ def write(cls, filename: str):
 setattr(BaseEstimator, "write", write)
 
 
-def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
+def select_items_from_attrs(
+    x: Timeseries, attr_equals: Dict[str, Union[str, List]]
+) -> List[str]:
     """For a given Timeseries object, select the items that have the specified attributes
 
     Parameters
@@ -53,21 +55,14 @@ def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, Lis
     items : list of str
         List of matching items
     """
-    data_vars = x.names
     items = []
-    # Loop through the variables in Timeseries
-    for i in data_vars:
-        # Loop through the attribute keys to compare
-        for k, v in attr_equals.items():
-            # Make sure we have a list
-            if not isinstance(v, list):
-                v = [v]
-            # Loop through the list
-            for vi in v:
-                # Compare teh attribute of the variable to the value(s) specified
-                if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
-                    # If found, save to list
-                    items.append(i)
+    for name in x.names:
+        for k, v_ in attr_equals.items():
+            if not isinstance(v_, list):
+                v_ = [v_]
+            for v in v_:
+                if k in x._ds[name].attrs.keys() and v == x._ds[name].attrs[k]:
+                    items.append(name)
     return items
 
 

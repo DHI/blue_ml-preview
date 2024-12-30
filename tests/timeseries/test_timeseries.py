@@ -27,7 +27,12 @@ def test_init_from_data_as_timeseries(simple_timeseries_with_attrs):
     assert ts.targets._ds.equals(simple_timeseries_with_attrs.targets._ds)
     assert set(ts._feature_names) == {"a", "b", "c"}
     assert set(ts._target_names) == {"z"}
-    assert ts.attrs == {"a": {"k_test": "v_test"}, "b": {}, "c": {}, "z": {}}
+    assert ts.attrs == {
+        "a": {"k_test": "value_1"},
+        "b": {"k_test": "value_2"},
+        "c": {},
+        "z": {},
+    }
     assert set(ts.names) == {"a", "b", "c", "z"}
 
 
@@ -154,8 +159,8 @@ def test_contains_item(simple_timeseries):
 def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     simple_timeseries.set_attrs_by_item(simple_attributes)
     assert simple_timeseries.attrs == {
-        "a": {"k_test": "v_test"},
-        "b": {},
+        "a": {"k_test": "value_1"},
+        "b": {"k_test": "value_2"},
         "c": {},
         "z": {},
     }

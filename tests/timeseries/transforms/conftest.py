@@ -11,6 +11,16 @@ from blue_ml.timeseries.transforms import (
 
 
 @fixture
+def attrs_item_b():
+    return {"k_test": "value_2"}
+
+
+@fixture
+def attrs_item_a_b():
+    return {"k_test": ["value_1", "value_2"]}
+
+
+@fixture
 def negative_function():
     def foo(x):
         return -x

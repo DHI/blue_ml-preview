@@ -3,8 +3,28 @@ import pandas as pd
 import pytest
 
 from blue_ml import Timeseries, transforms, CONFIG
+from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
 
 CONFIG.strict_source_seperator = False
+
+
+def test_select_items_from_single_attrs(simple_timeseries_with_attrs, attrs_item_b):
+    selected_items = select_items_from_attrs(simple_timeseries_with_attrs, attrs_item_b)
+    assert selected_items == ["b"]
+
+
+def test_select_items_from_multiple_attrs_values(
+    simple_timeseries_with_attrs, attrs_item_a_b
+):
+    selected_items = select_items_from_attrs(
+        simple_timeseries_with_attrs, attrs_item_a_b
+    )
+    assert selected_items == ["a", "b"]
+
+
+def test_select_no_items_from_attrs(simple_timeseries, attrs_item_b):
+    selected_items = select_items_from_attrs(simple_timeseries, attrs_item_b)
+    assert selected_items == []
 
 
 class TestAppliedFunction:
@@ -166,7 +186,7 @@ class TestOtherTransforms:
         assert "a" in ts_T.names
         assert "b" not in ts_T.names
 
-        trans = transforms.DropVars(attr_equals={"k_test": "v_test"})
+        trans = transforms.DropVars(attr_equals={"k_test": "value_1"})
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)

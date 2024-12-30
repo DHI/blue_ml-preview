@@ -469,7 +469,7 @@ def dataset_10x1(dataarray_10x1):
 
 @fixture
 def simple_attributes():
-    return {"a": {"k_test": "v_test"}}
+    return {"a": {"k_test": "value_1"}, "b": {"k_test": "value_2"}}
 
 
 @fixture

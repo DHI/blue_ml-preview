@@ -303,50 +303,60 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         features: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
         targets: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
         attrs: Optional[Dict] = None,
-        join: Literal["inner"] = "inner",
         **kwargs,
     ):
-        def load_data_from_similar_class(data) -> xr.Dataset:
-            if data is not None:
-                try:
-                    return self._type_to_ds(data)
-                except ValueError as e:
-                    if "Timeseries" in str(e):
-                        return data._ds.copy()
-                    else:
-                        raise e
-            else:
-                return self._empty_ds
-
-        def add_features_and_targets(features, targets):
-            if features is not None:
-                self.add_features(features, join=join, overwrite=True)
-            if targets is not None:
-                self.add_targets(targets, join=join, overwrite=True)
-
-        self._ds = load_data_from_similar_class(data)
+        self._ds = self._load_data_from_similar_class(data)
         if isinstance(data, Timeseries):
-            self.features = data.features
-            self.targets = data.targets
-            self._feature_names = data._feature_names
-            self._target_names = data._target_names
             if attrs is not None and data.attrs is not None:
                 warnings.warn(
                     "This type already contains attributes, so the passed 'attrs' argument will be ignored.",
                     UserWarning,
                 )
-            attrs = data.attrs
+                attrs = data.attrs
+            elif attrs is None and data.attrs is not None:
+                attrs = data.attrs
+            self._copy_other_timeseries(data)
         else:
-            self.features = None
-            self.targets = None
-            self._feature_names = []
-            self._target_names = []
-            add_features_and_targets(features, targets)
+            self._initialize_empty_attributes()
+            self._add_features_and_targets(features, targets)
+            if attrs is None:
+                attrs = {}
 
-        if attrs is not None:
-            self.set_attrs_by_item(attrs)
+        self.set_attrs_by_item(attrs)
         self.report = TimeseriesReport(self)
         self.plot = Timeseries.plotter(self)
+
+    def _load_data_from_similar_class(
+        self, data: Optional[Union[Timeseries, xr.Dataset]]
+    ) -> xr.Dataset:
+        if data is not None:
+            try:
+                return self._type_to_ds(data)
+            except ValueError as e:
+                if "Timeseries" in str(e):
+                    return data._ds.copy()
+                else:
+                    raise e
+        else:
+            return self._empty_ds
+
+    def _add_features_and_targets(self, features, targets):
+        if features is not None:
+            self.add_features(features, join="inner", overwrite=True)
+        if targets is not None:
+            self.add_targets(targets, join="inner", overwrite=True)
+
+    def _copy_other_timeseries(self, data: Timeseries):
+        self.features = data.features
+        self.targets = data.targets
+        self._feature_names = data._feature_names
+        self._target_names = data._target_names
+
+    def _initialize_empty_attributes(self):
+        self.features = None
+        self.targets = None
+        self._feature_names = []
+        self._target_names = []
 
     def __eq__(self, other: Timeseries) -> bool:
         data_is_equal = np.allclose(self.values, other.values)

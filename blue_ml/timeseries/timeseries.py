@@ -961,11 +961,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._validate_data()
         return targets_are_defined and features_are_defined
 
-    @values.setter
-    def values(self, other: Timeseries):
-        for i, key in enumerate(self.names):
-            self._ds[key].values = other[:, i]
-
     def rename(self, renamer_dict: Dict[str, str]) -> Timeseries:
         ts = self.copy()
         # If name exists as a key in renamer_dict, get(...) returns the corresponding value.

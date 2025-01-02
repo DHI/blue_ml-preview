@@ -11,8 +11,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from collections.abc import Iterable
-from typing import Dict, List, Literal, Optional, Tuple, Union, Sequence
+from typing import Dict, List, Literal, Optional, Tuple, Union, Sequence, Iterable
 
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
@@ -163,42 +162,39 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         data_is_equal = np.allclose(self.values, other.values)
         names_are_equal = np.all(self.names == other.names)
         time_is_equal = np.all(self.time == other.time)
+        attrs_are_equal = np.all(self.attrs == other.attrs)
 
-        return data_is_equal and names_are_equal and time_is_equal
+        return data_is_equal and names_are_equal and time_is_equal and attrs_are_equal
 
     def __getitem__(
         self, key: Union[str, Iterable]
-    ) -> Union[Timeseries, TimeseriesItem]:
+    ) -> Union[Timeseries, TimeseriesData, TimeseriesItem]:
         if isinstance(key, str):
             return TimeseriesItem(self._ds, key)
         elif isinstance(key, Iterable):
-            ts = self.copy()
-
-            feature_names = list(set(self._feature_names).intersection(set(key)))
-            target_names = list(set(self._target_names).intersection(set(key)))
-
-            if len(feature_names) > 0 and len(target_names) > 0:
-                ts.features._ds = ts.features._ds[feature_names]
-                ts.targets._ds = ts.targets._ds[feature_names]
-            elif len(feature_names) > 0 and len(target_names) == 0:
-                ts.features._ds = ts.features._ds[feature_names]
-                ts = ts.drop(ts._target_names)
-            elif len(feature_names) == 0 and len(target_names) > 0:
-                ts = ts.drop(ts._feature_names)
-                ts.targets._ds = ts.targets._ds[feature_names]
+            if len(key) == 1:
+                return TimeseriesItem(self._ds, key[0])
             else:
-                raise ValueError("The passed variables are not found in Timeseries")
+                feature_names = list(set(self._feature_names).intersection(set(key)))
+                target_names = list(set(self._target_names).intersection(set(key)))
 
-            ts._ds = ts._ds[feature_names + target_names]
-            return ts
+                features_as_df = self.features.to_dataframe()
+                targets_as_df = self.targets.to_dataframe()
 
-    def __setitem__(self, key, value):
-        if key in self.names:
-            self._ds[key].values = value
-        else:
-            raise NotImplementedError(
-                f"Cannot set item from Timeseries['{key}']. Use Timeseries.features['{key}'] or Timeseries.targets['{key}']"
-            )
+                if len(feature_names) > 0 and len(target_names) > 0:
+                    features_as_df = features_as_df.loc[:, feature_names]
+                    targets_as_df = targets_as_df.loc[:, target_names]
+                    return Timeseries(
+                        features=features_as_df, targets=targets_as_df, attrs=self.attrs
+                    )
+                elif len(feature_names) > 0 and len(target_names) == 0:
+                    features_as_df = features_as_df.loc[:, feature_names].copy()
+                    return TimeseriesData(features_as_df, item_class=ItemClass.FEATURE)
+                elif len(feature_names) == 0 and len(target_names) > 0:
+                    targets_as_df = targets_as_df.loc[:, target_names].copy()
+                    return TimeseriesData(targets_as_df, item_class=ItemClass.TARGET)
+                else:
+                    raise ValueError("The passed variables are not found in Timeseries")
 
     def __iter__(self):
         self._pointer = 0

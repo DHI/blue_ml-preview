@@ -11,7 +11,7 @@ import xarray as xr
 
 from enum import Enum
 
-from typing import Union
+from typing import Union, Iterable
 from blue_ml.timeseries._repr_hook import array_repr_html
 
 from blue_ml.timeseries._mixins import (
@@ -57,11 +57,18 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return self._as_array.attrs
 
     @values.setter
-    def values(self, other: Union[np.array, TimeseriesItem]):
+    def values(self, other: Union[float, Iterable, TimeseriesItem]):
         if isinstance(other, TimeseriesItem):
             self._as_array.values = other.values
-        elif isinstance(other, np.ndarray):
-            self._as_array.values = other
+        elif isinstance(other, float):
+            self._as_array.values = np.repeat(other, len(self._as_array.values))
+        elif isinstance(other, Iterable):
+            if len(other) == len(self._as_array.values):
+                self._as_array.values = other
+            else:
+                raise ValueError(
+                    f"Lengths ({len(self._as_array.values)}, {len(other)})do not match"
+                )
         else:
             raise ValueError(
                 "Values can only be set passing another 'TimeseriesItem' or an array"

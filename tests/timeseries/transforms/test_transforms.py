@@ -133,7 +133,7 @@ class TestReplaceZeroWithValue:
         assert isinstance(transformed_ts, Timeseries)
 
     @pytest.mark.parametrize("value", [47, -999])
-    def test_transformation_with_default(self, value, simple_timeseries_with_zeros):
+    def test_transformation_with_value(self, value, simple_timeseries_with_zeros):
         transformer = ReplaceZerosWithValue(value=value)
         transformed_ts = transformer.fit_transform(simple_timeseries_with_zeros)
         assert value in transformed_ts["a"].values

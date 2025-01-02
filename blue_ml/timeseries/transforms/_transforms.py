@@ -10,7 +10,7 @@ from scipy.signal import find_peaks
 from typing import Callable, Dict, List, Literal, Tuple, Union
 
 from blue_ml.analysis.utils import crosscorrelation
-from blue_ml.timeseries.timeseries_item import BlueItem
+from blue_ml.timeseries.timeseries_item import ItemAlias
 from blue_ml.timeseries.timeseries import Timeseries, ItemClass
 from blue_ml.timeseries.transforms._base_class import (
     GenericFeatureTransformer,
@@ -70,7 +70,7 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
         item_names = self._get_items_to_transform(x)
         for item in item_names:
             new_values = x_out[item].to_dataframe().diff(self.order)
-            new_name = BlueItem.from_name_and_attrs(
+            new_name = ItemAlias.from_variable_name(
                 item, x_out[item].attrs
             ).update_name(preffix="d")
             new_values.columns = [new_name]
@@ -115,7 +115,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
             return list(range(max_lag + 1))
 
     @staticmethod
-    def _lagged_variable_name(item: BlueItem, lag: int) -> str:
+    def _lagged_variable_name(item: ItemAlias, lag: int) -> str:
         if lag > 0:
             return item.update_name(suffix=f"L{lag}", appendix_sep=".")
         else:
@@ -131,7 +131,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         max_lag = -ccf_as_series.abs().idxmax()
         corr_is_temporally_reasonable = max_lag > 0
         if corr_is_significant and corr_is_temporally_reasonable:
-            item = BlueItem.from_name_and_attrs(feature.name, feature_attrs)
+            item = ItemAlias.from_variable_name(feature.name, feature_attrs)
             shifted_features = {}
             for lag in self._lags_to_include(max_lag):
                 new_name = self._lagged_variable_name(item, lag)
@@ -226,7 +226,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
             idx = items_ordered.index(item)
             for lag in self.lags:
                 ds_lagged = x[item].to_series().shift(-lag)
-                name_lagged = BlueItem.from_name_and_attrs(
+                name_lagged = ItemAlias.from_variable_name(
                     item, x[item].attrs
                 ).update_name(suffix=f"T{lag}")
                 # Load and udpate attrs per item
@@ -370,7 +370,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
         new_data = []
         for item_name in item_names:
             signal = x_out[item_name].values
-            item = BlueItem.from_name_and_attrs(
+            item = ItemAlias.from_variable_name(
                 name=item_name, attrs=x_out[item_name].attrs
             )
             important_components = self._get_important_components(signal)
@@ -433,7 +433,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
         for name in item_names:
             transform_data = x_out[name].values
 
-            mood_item = BlueItem.from_name_and_attrs(name, attrs=x_out[name].attrs)
+            mood_item = ItemAlias.from_variable_name(name, attrs=x_out[name].attrs)
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 

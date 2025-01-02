@@ -26,18 +26,15 @@ from blue_ml.timeseries._mixins import (
 )
 
 
-class BlueItem:
+class ItemAlias:
     def __init__(self, variable: str, source: str, attrs: Optional[Dict] = None):
         self.variable = variable
         self.source = source
         self.name = self._generate_name(variable, source)
-        self.set_attrs(attrs)
-
-    def set_attrs(self, attrs: Dict):
         self.attrs = attrs
 
     @classmethod
-    def from_name_and_attrs(cls, name: str, attrs: Optional[Dict] = None) -> Self:
+    def from_variable_name(cls, name: str, attrs: Optional[Dict] = None) -> Self:
         if CONFIG.strict_source_seperator:
             variable, source = tuple(name.split(CONFIG.variable_source_separator))
         else:
@@ -97,10 +94,11 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def __init__(
         self,
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
-        key: str,
+        name: str,
     ):
         ds = self._type_to_ds(data)
-        self._as_array = ds[key]
+        self._as_array = ds[name]
+        self._alias = ItemAlias.from_variable_name(name, self.attrs)
 
     def _repr_html_(self):
         repr_str = array_repr_html(self, self.key)
@@ -111,16 +109,28 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return self._as_array.__repr__()
 
     @property
-    def values(self):
+    def values(self) -> np.ndarray:
         return self._as_array.values
 
     @property
-    def time(self):
+    def time(self) -> pd.DatetimeIndex:
         return self._as_array.time
 
     @property
-    def attrs(self):
+    def attrs(self) -> Dict:
         return self._as_array.attrs
+
+    @property
+    def name(self) -> str:
+        return self._alias.name
+
+    @property
+    def variable(self) -> str:
+        return self._alias.variable
+
+    @property
+    def source(self) -> str:
+        return self._alias.source
 
     @values.setter
     def values(self, other: Union[float, Iterable, TimeseriesItem]):

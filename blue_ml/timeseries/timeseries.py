@@ -24,7 +24,11 @@ from blue_ml.timeseries._repr_hook import (
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
 from blue_ml.timeseries.timeseries_data import TimeseriesData
-from blue_ml.timeseries.timeseries_item import BlueItem, TimeseriesItem, ItemClass
+from blue_ml.timeseries.timeseries_item import (
+    ItemAlias,
+    TimeseriesItem,
+    ItemClass,
+)
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
@@ -507,7 +511,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         def renamer_dict(md: Dfs0Dataset) -> Dict:
             variable_names = md.data.names
             item_names = [
-                BlueItem(varname, write_alias(md.filename)).name
+                ItemAlias(varname, write_alias(md.filename)).name
                 for varname in variable_names
             ]
             return {key: value for key, value in zip(variable_names, item_names)}
@@ -1009,9 +1013,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                         items.append(varname)
         return items
 
-    def get_blue_item(self, item_name: str) -> BlueItem:
+    def get_blue_item(self, item_name: str) -> ItemAlias:
         attrs = self._ds[item_name].attrs
-        return BlueItem.from_name_and_attrs(name=item_name, attrs=attrs)
+        return ItemAlias.from_variable_name(name=item_name, attrs=attrs)
 
     def sel_from_attrs(self, **attr_equals) -> Timeseries:
         name_list = self.get_item_names_from_attrs(**attr_equals)
@@ -1019,8 +1023,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     def copy_item_attributes(
         self,
-        from_item: BlueItem,
-        to_item: BlueItem,
+        from_item: ItemAlias,
+        to_item: ItemAlias,
         unchanged: Optional[Union[str, List[str]]] = ["name"],
     ):
         """Copy the attributes from an item in the timeseries to a different item.
@@ -1055,7 +1059,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         else:
             target_name = self._target_names[0]
             target_attrs = self[target_name].attrs
-            target_item = BlueItem.from_name_and_attrs(
+            target_item = ItemAlias.from_variable_name(
                 name=target_name, attrs=target_attrs
             )
 

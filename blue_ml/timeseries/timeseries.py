@@ -723,14 +723,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 self._target_names.extend(item_names)
 
         def merge_new_data_and_store(data: xr.Dataset, join: str):
-            if self.is_empty:
-                self._ds = data
-            else:
+            if not self.is_empty:
                 if self.n_time != len(data.time):
                     warnings.warn(
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
-                self._ds = xr.merge([data, self._ds], join=join, compat="override")
+                data = xr.merge([data, self._ds], join=join, compat="override")
+            self._ds = self._load_data_from_similar_class(data)
 
         def update_timeseries_data(data: xr.Dataset, join: str):
             item_is_target = item_class == ItemClass.TARGET
@@ -826,12 +825,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         features_to_keep = [num for num in ts._feature_names if num in ts._ds.data_vars]
         features_to_drop = set(ts._feature_names).difference(set(features_to_keep))
-        ts.features._ds = ts.features._ds.drop_vars(features_to_drop)
+        ts.features.drop(features_to_drop)
         ts._feature_names = features_to_keep
 
         targets_to_keep = [num for num in ts._target_names if num in ts._ds.data_vars]
         targets_to_drop = set(ts._target_names).difference(set(targets_to_keep))
-        ts.targets._ds = ts.targets._ds.drop_vars(targets_to_drop)
+        ts.targets.drop(targets_to_drop)
         ts._target_names = targets_to_keep
 
         ts._validate_data()

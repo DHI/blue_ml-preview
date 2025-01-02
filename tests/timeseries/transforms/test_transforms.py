@@ -216,6 +216,7 @@ class TestDecomposeDirections:
         ts_T = initialized_decompose_directions_transformer.fit_transform(
             simple_timeseries
         )
+        assert "a" not in ts_T.names
         assert "a_X" in ts_T.names
         assert "a_Y" in ts_T.names
 

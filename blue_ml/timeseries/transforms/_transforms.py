@@ -437,11 +437,14 @@ class DecomposeDirections(LimitedFeatureTransformer):
                 },
                 index=x_out.time,
             )
-
+            new_attrs = {
+                new_item_name_x: x_out[name].attrs,
+                new_item_name_y: x_out[name].attrs,
+            }
             if x_out.contains_item(name, item_class=ItemClass.FEATURE):
-                x_out.add_features(transformed_data, attrs=x_out[name].attrs)
+                x_out.add_features(transformed_data, attrs=new_attrs)
             elif x_out.contains_item(name, item_class=ItemClass.TARGET):
-                x_out.add_targets(transformed_data, attrs=x_out[name].attrs)
+                x_out.add_targets(transformed_data, attrs=new_attrs)
 
             x_out = x_out.drop(name)
 

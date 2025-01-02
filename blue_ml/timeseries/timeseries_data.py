@@ -30,12 +30,6 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._item_class = item_class
 
         self._ds = self._type_to_ds(data)
-        if self._item_class == ItemClass.TARGET:
-            self._feature_names = []
-            self._target_names = list(self._ds.data_vars)
-        elif self._item_class == ItemClass.FEATURE:
-            self._feature_names = list(self._ds.data_vars)
-            self._target_names = []
 
     def contains_item(self, name: str) -> bool:
         return name in self.names
@@ -77,6 +71,9 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def to_dataframe(self) -> pd.DataFrame:
         return self._ds.to_dataframe()
 
+    def drop(self, names: Union[List[str], str]):
+        self._ds = self._ds.drop_vars(names)
+
     @property
     def attrs(self) -> Dict:
         return {v: self._ds[v].attrs for v in self.names}
@@ -91,7 +88,7 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     @property
     def names(self) -> List[str]:
-        return self.feature_names + self.target_names
+        return list(self._ds.data_vars)
 
     @property
     def values(self) -> List[str]:
@@ -100,11 +97,3 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     @property
     def item_class(self) -> ItemClass:
         return self._item_class
-
-    @property
-    def feature_names(self) -> List[str]:
-        return self._feature_names
-
-    @property
-    def target_names(self) -> List[str]:
-        return self._target_names

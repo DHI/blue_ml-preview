@@ -71,6 +71,9 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def to_dataframe(self) -> pd.DataFrame:
         return self._ds.to_dataframe()
 
+    def to_dataset(self) -> xr.Dataset:
+        return self._ds
+
     def drop(self, names: Union[List[str], str]):
         self._ds = self._ds.drop_vars(names)
 

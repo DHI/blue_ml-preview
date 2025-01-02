@@ -695,8 +695,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         targets_data = self._ds.copy()
 
         combined_data = features_data.merge(targets_data, join="inner")
-
-        assert ts_data.equals(combined_data), "Missmatch in data!"
+        if not ts_data.equals(combined_data):
+            raise ValueError("TimeseriesData does not match Timeseries Dataset")
 
     def _add_items(
         self,

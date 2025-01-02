@@ -47,7 +47,7 @@ class AppliedFunction(GenericFeatureTransformer):
 
         items = self._get_items_to_transform(x)
         for item in items:
-            x_out._ds[item].values = self.func(x_out._ds[item].values)
+            x_out[item].values = self.func(x_out[item].values)
         return x_out
 
 
@@ -69,17 +69,16 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
 
         item_names = self._get_items_to_transform(x)
         for item in item_names:
-            new_values = x_out._ds[item].to_dataframe().diff(self.order)
+            new_values = x_out[item].to_dataframe().diff(self.order)
             new_name = BlueItem.from_name_and_attrs(
                 item, x_out[item].attrs
             ).update_name(preffix="d")
             new_values.columns = [new_name]
             x_out.add_features(new_values, names=new_name)
 
-        new_features = x_out.features._ds.dropna(dim="time", how="any")
-        return Timeseries(
-            features=new_features, targets=x_out.targets._ds, attrs=x_out.attrs
-        )
+        new_features = x_out.features.to_dataframe().iloc[self.order :, :]
+        new_targets = x_out.targets.to_dataframe().iloc[self.order :, :]
+        return Timeseries(features=new_features, targets=new_targets, attrs=x_out.attrs)
 
 
 class CrossCorrelatedFeatures(GenericFeatureTransformer):
@@ -152,8 +151,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         return data_as_ds
 
     def transform(self, x: Timeseries, **params):
-        datavars = x.names
-        attributes = {var: x._ds[var].attrs for var in datavars}
+        attributes = {var: x[var].attrs for var in x.names}
 
         features_as_df = x.features.to_dataframe().copy()
         targets_as_df = x.targets.to_dataframe().copy()
@@ -284,9 +282,7 @@ class ReplaceZerosWithValue(GenericFeatureTransformer):
 
         items = self._get_items_to_transform(x)
         for item in items:
-            x_out._ds[item].values = self.replace_zero_with_value(
-                x_out._ds[item].values
-            )
+            x_out[item].values = self.replace_zero_with_value(x_out[item].values)
         return x_out
 
 
@@ -373,9 +369,9 @@ class FFTHarmonics(LimitedFeatureTransformer):
         attributes = {}
         new_data = []
         for item_name in item_names:
-            signal = x_out._ds[item_name].values
+            signal = x_out[item_name].values
             item = BlueItem.from_name_and_attrs(
-                name=item_name, attrs=x_out._ds[item_name].attrs
+                name=item_name, attrs=x_out[item_name].attrs
             )
             important_components = self._get_important_components(signal)
             for i, components_i in enumerate(important_components, start=1):
@@ -435,7 +431,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
 
         item_names = self._get_items_to_transform(x)
         for name in item_names:
-            transform_data = x_out._ds[name]
+            transform_data = x_out[name].values
 
             mood_item = BlueItem.from_name_and_attrs(name, attrs=x_out[name].attrs)
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)

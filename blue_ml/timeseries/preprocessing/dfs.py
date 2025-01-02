@@ -7,12 +7,12 @@ from typing import List, Optional, Callable, Tuple
 
 class Dfs0Dataset:
     def __init__(
-        self, filename: str, filedir: str, alias_generator: Optional[Callable] = None
+        self, filename: str, filedir: str, varname_generator: Optional[Callable] = None
     ):
         self.filename = filename
         self._filepath = filedir + filename
-        if alias_generator is not None:
-            self.alias = alias_generator(filename)
+        if varname_generator is not None:
+            self.alias = varname_generator(filename)
         else:
             self.alias = filename
 
@@ -61,8 +61,8 @@ class Dfs0Dataset:
 
 
 class DatasetCollection:
-    def __init__(self, alias_generator: Optional[Callable] = None):
-        self.alias_generator = alias_generator
+    def __init__(self, varname_generator: Optional[Callable] = None):
+        self.varname_generator = varname_generator
         self.datasets = []
 
     def read_from_directory(
@@ -76,7 +76,7 @@ class DatasetCollection:
             mdi = Dfs0Dataset(
                 filename=filename,
                 filedir=datapath,
-                alias_generator=self.alias_generator,
+                varname_generator=self.varname_generator,
             )
             mdi.read()
             mood_datasets.append(mdi)

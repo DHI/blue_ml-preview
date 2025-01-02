@@ -503,10 +503,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         # TODO: expand for multiple target variables
         def write_alias(filename: str):
-            if collection.alias_generator is None:
+            if collection.varname_generator is None:
                 return filename
             else:
-                return collection.alias_generator(filename)
+                return collection.varname_generator(filename)
 
         def renamer_dict(md: Dfs0Dataset) -> Dict:
             variable_names = md.data.names

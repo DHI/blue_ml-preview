@@ -175,8 +175,10 @@ class _TSDataFormatMapperMixin:
     ):
         """Accept multiple data types and convert to xr.Dataset"""
 
-        if ((not isinstance(data, self._UNNAMED_TYPES)) and (names is not None)) or (
-            isinstance(data, pd.Series) and data.name is not None
+        if (
+            ((not isinstance(data, self._UNNAMED_TYPES)) and (names is not None))
+            or (isinstance(data, pd.Series) and data.name is not None)
+            or (isinstance(data, xr.DataArray) and data.name is not None)
         ):
             warnings.warn(
                 f"The data passed is of type {type(data)}."
@@ -208,11 +210,17 @@ class _TSDataFormatMapperMixin:
                     raise ValueError("'names' argument should contain only one element")
             return self._pdseries_to_ds(data)
         elif isinstance(data, xr.DataArray):
-            if names is not None:
+            if names is None:
+                if data.name is None:
+                    raise ValueError(
+                        "DataArray has no name, so 'names' arguments should not be empty"
+                    )
+            else:
                 if len(names) == 1:
                     names = names[0]
                 else:
                     raise ValueError("'names' argument should contain only one element")
+
             return self._xa_to_ds(data, names)
         elif isinstance(data, xr.Dataset):
             return self._ds_to_ds(data)

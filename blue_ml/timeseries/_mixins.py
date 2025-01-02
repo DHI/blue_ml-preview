@@ -33,6 +33,8 @@ class _BaseFunctionsMixin:
         elif isinstance(other, np.ndarray):
             return other
         elif isinstance(other, type(self)):
+            # TODO: Improve. This workaround is used to be able to avoid
+            # the circular import error
             return other.values
 
         raise ValueError(f"Unsupported type {type(other)}")

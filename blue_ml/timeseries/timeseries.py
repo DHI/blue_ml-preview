@@ -850,7 +850,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             **indexers_kwargs,
         )
         return Timeseries(
-            features=ds[self._feature_names], targets=ds[self._target_names]
+            features=ds[self._feature_names],
+            targets=ds[self._target_names],
+            attrs=self.attrs,
         )
 
     def isel(
@@ -864,7 +866,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
         return Timeseries(
-            features=ds[self._feature_names], targets=ds[self._target_names]
+            features=ds[self._feature_names],
+            targets=ds[self._target_names],
+            attrs=self.attrs,
         )
 
     def split(

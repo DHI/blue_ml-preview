@@ -51,7 +51,7 @@ class TestFFTHarmonics:
         arbitrary_periodic_series,
         initialized_fft_harmonics_transformer,
     ):
-        long_timeseries.add_feature(arbitrary_periodic_series)
+        long_timeseries.add_features(arbitrary_periodic_series)
         transformed_ts = initialized_fft_harmonics_transformer.fit_transform(
             long_timeseries
         )
@@ -63,7 +63,7 @@ class TestFFTHarmonics:
         arbitrary_periodic_series,
         initialized_fft_harmonics_transformer,
     ):
-        long_timeseries.add_feature(arbitrary_periodic_series)
+        long_timeseries.add_features(arbitrary_periodic_series)
         transformed_ts = initialized_fft_harmonics_transformer.fit_transform(
             long_timeseries
         )
@@ -175,22 +175,23 @@ class TestOtherTransforms:
 
 
 class TestScalers:
-    def test_fit_transform(self, simple_timeseries):
-        trans_lst = [
+    @pytest.mark.parametrize(
+        "trans",
+        [
             transforms.StandardScaler(),
             transforms.MinMaxScaler(),
             transforms.RobustScaler(),
             transforms.MaxAbsScaler(),
             transforms.QuantileTransformer(),
             transforms.PowerTransformer(),
-        ]
+        ],
+    )
+    def test_fit_transform(self, trans, simple_timeseries):
+        ts_T = trans.fit_transform(simple_timeseries)
+        ts_iT = trans.inverse_transform(ts_T)
 
-        for trans in trans_lst:
-            ts_T = trans.fit_transform(simple_timeseries)
-            ts_iT = trans.inverse_transform(ts_T)
-
-            assert isinstance(ts_T, Timeseries)
-            assert isinstance(ts_iT, Timeseries)
-            assert ts_T.names == simple_timeseries.names
-            assert ts_iT.names == simple_timeseries.names
-            assert np.allclose(simple_timeseries.features.values, ts_iT.features.values)
+        assert isinstance(ts_T, Timeseries)
+        assert isinstance(ts_iT, Timeseries)
+        assert ts_T.names == simple_timeseries.names
+        assert ts_iT.names == simple_timeseries.names
+        assert np.allclose(simple_timeseries.features.values, ts_iT.features.values)

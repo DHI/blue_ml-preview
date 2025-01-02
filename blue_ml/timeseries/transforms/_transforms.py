@@ -255,9 +255,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
                     attrs={name_lagged: attrs},
                 )
                 if x.contains_item(item, item_class=ItemClass.FEATURE):
-                    x_out.add_feature(**dct_add_item)
+                    x_out.add_features(**dct_add_item)
                 elif x.contains_item(item, item_class=ItemClass.TARGET):
-                    x_out.add_target(**dct_add_item)
+                    x_out.add_targets(**dct_add_item)
                 else:
                     raise ValueError("Item is neither feature nor target")
 
@@ -414,7 +414,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
                     coords=dict(time=x_out.time),
                     name=new_name,
                 )
-                x_out.add_feature(
+                x_out.add_features(
                     data=new_data,
                     names=[new_name],
                 )
@@ -434,8 +434,6 @@ class DecomposeDirections(LimitedFeatureTransformer):
     attr_equals : dict of str:str or str:list of str
         All items with attribute attr_equals.key == attr_equals.value will be converted.
         For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-    replace : bool, optional
-        Replace or drop the original item, by default True
     suffix_x : str, optional
         New x item name is `original_name` + `suffix_x`, by default "_X"
     suffix_y : str, optional
@@ -448,14 +446,11 @@ class DecomposeDirections(LimitedFeatureTransformer):
         If `items` and `attr_equals` are provided at the same time
     """
 
-    def __init__(
-        self, replace: bool = True, suffix_x: str = "X", suffix_y: str = "Y", **kwargs
-    ):
+    def __init__(self, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
         self._load_items_and_attr_equals(kwargs)
         # Need to have all kwargs as self.attrs, otherwise sklearn's checks will fail
         self.suffix_x = suffix_x
         self.suffix_y = suffix_y
-        self.replace = replace
 
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
@@ -464,22 +459,24 @@ class DecomposeDirections(LimitedFeatureTransformer):
         for name in item_names:
             transform_data = x_out._ds[name]
 
-            transform_data_x = np.cos(transform_data)
-            transform_data_y = np.sin(transform_data)
-
             mood_item = BlueItem.from_name_and_attrs(name, attrs=x_out[name].attrs)
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
-            if x_out.contains_item(name, item_class=ItemClass.FEATURE):
-                x_out.add_feature(transform_data_x, names=[new_item_name_x])
-                x_out.add_feature(transform_data_y, names=[new_item_name_y])
-            if x_out.contains_item(name, item_class=ItemClass.TARGET):
-                x_out.add_target(transform_data_x, names=[new_item_name_x])
-                x_out.add_target(transform_data_y, names=[new_item_name_y])
+            transformed_data = pd.DataFrame(
+                {
+                    new_item_name_x: np.cos(transform_data),
+                    new_item_name_y: np.sin(transform_data),
+                },
+                index=x_out.time,
+            )
 
-            if self.replace:
-                x_out = x_out.drop(name)
+            if x_out.contains_item(name, item_class=ItemClass.FEATURE):
+                x_out.add_features(transformed_data)
+            elif x_out.contains_item(name, item_class=ItemClass.TARGET):
+                x_out.add_targets(transformed_data)
+
+            x_out = x_out.drop(name)
 
         return x_out
 
@@ -648,7 +645,7 @@ class TimeAsFeature(GenericFeatureTransformer):
         ds_time_sin = pd.Series(time_sin, index=x.time, name=self.item_name_sin)
 
         # Finally, add to the dataset
-        ts_out.add_feature(
+        ts_out.add_features(
             ds_time_cos,
             names=[self.item_name_cos],
             attrs={
@@ -658,7 +655,7 @@ class TimeAsFeature(GenericFeatureTransformer):
                 }
             },
         )
-        ts_out.add_feature(
+        ts_out.add_features(
             ds_time_sin,
             names=[self.item_name_sin],
             attrs={

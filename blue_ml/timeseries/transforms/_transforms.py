@@ -68,13 +68,11 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
         x_out = x.copy()
 
         item_names = self._get_items_to_transform(x)
-        for item in item_names:
-            new_values = x_out[item].to_dataframe().diff(self.order)
-            new_name = ItemAlias.from_variable_name(
-                item, x_out[item].attrs
-            ).update_name(preffix="d")
+        for name in item_names:
+            new_values = x_out[name].to_dataframe().diff(self.order)
+            new_name = ItemAlias.from_variable_name(name).update_name(preffix="d")
             new_values.columns = [new_name]
-            x_out.add_features(new_values, names=new_name)
+            x_out.add_features(new_values, names=new_name, attrs=x_out[name].attrs)
 
         new_features = x_out.features.to_dataframe().iloc[self.order :, :]
         new_targets = x_out.targets.to_dataframe().iloc[self.order :, :]
@@ -121,9 +119,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         else:
             return item.name
 
-    def shift_feature(
-        self, y: np.ndarray, feature: pd.Series, feature_attrs: dict
-    ) -> pd.DataFrame:
+    def shift_feature(self, y: np.ndarray, feature: pd.Series) -> pd.DataFrame:
         ccf_as_series = crosscorrelation(x=feature.values, y=y, nlags=self.max_n_lags)
         ccf_as_series.name = feature.name
         corr_is_significant = ccf_as_series.abs().max() > self.cc_threshold
@@ -131,7 +127,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         max_lag = -ccf_as_series.abs().idxmax()
         corr_is_temporally_reasonable = max_lag > 0
         if corr_is_significant and corr_is_temporally_reasonable:
-            item = ItemAlias.from_variable_name(feature.name, feature_attrs)
+            item = ItemAlias.from_variable_name(feature.name)
             shifted_features = {}
             for lag in self._lags_to_include(max_lag):
                 new_name = self._lagged_variable_name(item, lag)
@@ -162,8 +158,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
                 y = targets_as_df.iloc[:, 0].values
                 for name in x._feature_names:
                     x_i = x.features.to_dataframe()[name]
-                    attrs_i = x.features[name].attrs
-                    shifted_feature = self.shift_feature(y, x_i, attrs_i)
+                    shifted_feature = self.shift_feature(y, x_i)
                     for new_name in shifted_feature.columns:
                         if name != new_name:
                             attributes[new_name] = attributes[name]
@@ -226,9 +221,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
             idx = items_ordered.index(item)
             for lag in self.lags:
                 ds_lagged = x[item].to_series().shift(-lag)
-                name_lagged = ItemAlias.from_variable_name(
-                    item, x[item].attrs
-                ).update_name(suffix=f"T{lag}")
+                name_lagged = ItemAlias.from_variable_name(item).update_name(
+                    suffix=f"T{lag}"
+                )
                 # Load and udpate attrs per item
                 attrs = x[item].attrs
                 attrs.update({"lag": lag})
@@ -370,9 +365,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
         new_data = []
         for item_name in item_names:
             signal = x_out[item_name].values
-            item = ItemAlias.from_variable_name(
-                name=item_name, attrs=x_out[item_name].attrs
-            )
+            item = ItemAlias.from_variable_name(name=item_name)
             important_components = self._get_important_components(signal)
             for i, components_i in enumerate(important_components, start=1):
                 freq_i, phase_i, amp_i = components_i
@@ -433,7 +426,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
         for name in item_names:
             transform_data = x_out[name].values
 
-            mood_item = ItemAlias.from_variable_name(name, attrs=x_out[name].attrs)
+            mood_item = ItemAlias.from_variable_name(name)
             new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
             new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
 
@@ -446,9 +439,9 @@ class DecomposeDirections(LimitedFeatureTransformer):
             )
 
             if x_out.contains_item(name, item_class=ItemClass.FEATURE):
-                x_out.add_features(transformed_data)
+                x_out.add_features(transformed_data, attrs=x_out[name].attrs)
             elif x_out.contains_item(name, item_class=ItemClass.TARGET):
-                x_out.add_targets(transformed_data)
+                x_out.add_targets(transformed_data, attrs=x_out[name].attrs)
 
             x_out = x_out.drop(name)
 

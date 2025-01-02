@@ -1013,9 +1013,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                         items.append(varname)
         return items
 
-    def get_blue_item(self, item_name: str) -> ItemAlias:
-        attrs = self._ds[item_name].attrs
-        return ItemAlias.from_variable_name(name=item_name, attrs=attrs)
+    def get_item_alias(self, item_name: str) -> ItemAlias:
+        return ItemAlias.from_variable_name(name=item_name)
 
     def sel_from_attrs(self, **attr_equals) -> Timeseries:
         name_list = self.get_item_names_from_attrs(**attr_equals)
@@ -1059,9 +1058,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         else:
             target_name = self._target_names[0]
             target_attrs = self[target_name].attrs
-            target_item = ItemAlias.from_variable_name(
-                name=target_name, attrs=target_attrs
-            )
+            target_item = ItemAlias.from_variable_name(name=target_name)
 
             original_targets = self.targets.to_dataframe().copy()[target_name]
 
@@ -1078,8 +1075,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 columns=column_names,
                 index=original_targets.index[:-horizon],
             )
+            new_attrs = {cn: target_attrs for cn in column_names}
 
             ts = self.sel(time=dfcast.index).copy()
-            ts.add_targets(data=dfcast.iloc[:, 1:])
+            ts.add_targets(data=dfcast.iloc[:, 1:], attrs=new_attrs)
             ts._validate_data()
             return ts

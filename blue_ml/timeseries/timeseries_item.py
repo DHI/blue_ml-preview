@@ -27,20 +27,19 @@ from blue_ml.timeseries._mixins import (
 
 
 class ItemAlias:
-    def __init__(self, variable: str, source: str, attrs: Optional[Dict] = None):
+    def __init__(self, variable: str, source: str):
         self.variable = variable
         self.source = source
         self.name = self._generate_name(variable, source)
-        self.attrs = attrs
 
     @classmethod
-    def from_variable_name(cls, name: str, attrs: Optional[Dict] = None) -> Self:
+    def from_variable_name(cls, name: str) -> Self:
         if CONFIG.strict_source_seperator:
             variable, source = tuple(name.split(CONFIG.variable_source_separator))
         else:
             variable = name
             source = None
-        return cls(variable, source, attrs)
+        return cls(variable, source)
 
     def _generate_name(self, variable: str, source: str) -> str:
         """Generates a variable name for the Timeseries object"""
@@ -98,7 +97,7 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     ):
         ds = self._type_to_ds(data)
         self._as_array = ds[name]
-        self._alias = ItemAlias.from_variable_name(name, self.attrs)
+        self._alias = ItemAlias.from_variable_name(name)
 
     def _repr_html_(self):
         repr_str = array_repr_html(self, self.key)

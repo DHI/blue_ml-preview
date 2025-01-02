@@ -691,10 +691,19 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     def _validate_data(self):
         ts_data = self._ds.copy()
-        features_data = self._ds.copy()
-        targets_data = self._ds.copy()
+        if self.features is not None and self.targets is not None:
+            features_data = self.features._ds.copy()
+            targets_data = self.targets._ds.copy()
+            combined_data = features_data.merge(targets_data, join="inner")
+        elif self.features is None and self.targets is not None:
+            combined_data = self.targets._ds.copy()
+        elif self.features is not None and self.targets is None:
+            combined_data = self.features._ds.copy()
+        else:
+            raise ValueError(
+                "Both features and targets are empty: there is nothing to validate."
+            )
 
-        combined_data = features_data.merge(targets_data, join="inner")
         if not ts_data.equals(combined_data):
             raise ValueError("TimeseriesData does not match Timeseries Dataset")
 
@@ -979,9 +988,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         ts._ds = ts._ds.rename_vars(
             {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), ts.names)}
         )
-
-        ts._validate_data()
-
         return ts
 
     def get_item_names_from_attrs(self, **attr_equals) -> List[str]:

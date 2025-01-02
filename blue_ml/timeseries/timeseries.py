@@ -22,9 +22,9 @@ from blue_ml.timeseries._repr_hook import (
     dataset_repr_html,
 )
 from blue_ml.timeseries.plotting._plot import _Plotter
-from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
+from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
 from blue_ml.timeseries.timeseries_data import TimeseriesData
-from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemClass
+from blue_ml.timeseries.timeseries_item import BlueItem, TimeseriesItem, ItemClass
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,

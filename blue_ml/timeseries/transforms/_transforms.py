@@ -10,7 +10,7 @@ from scipy.signal import find_peaks
 from typing import Callable, Dict, List, Literal, Tuple, Union
 
 from blue_ml.analysis.utils import crosscorrelation
-from blue_ml.timeseries.preprocessing import BlueItem
+from blue_ml.timeseries.timeseries_item import BlueItem
 from blue_ml.timeseries.timeseries import Timeseries, ItemClass
 from blue_ml.timeseries.transforms._base_class import (
     GenericFeatureTransformer,

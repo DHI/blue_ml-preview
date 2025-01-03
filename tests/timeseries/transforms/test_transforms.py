@@ -65,6 +65,19 @@ def test_generic_load_both_items_and_attr_equals(negative_function):
     assert "Not both" in str(e)
 
 
+@pytest.mark.parametrize(
+    "attr_equals", [{"k_test": "value_1000"}, {"w_test": "value_1"}]
+)
+def test_generic_load_not_found_attrs(
+    simple_timeseries_with_attrs, negative_function, attr_equals
+):
+    transformer = AppliedFunction(negative_function, attr_equals=attr_equals)
+    transformer.fit()
+    with pytest.raises(ValueError) as e:
+        transformer.transform(simple_timeseries_with_attrs)
+    assert "matching attributes" in str(e)
+
+
 def test_limited_load_items_as_str():
     transformer = DecomposeDirections(items="a")
 
@@ -76,6 +89,19 @@ def test_limited_load_items_as_list():
     transformer = DecomposeDirections(items=["a", "b"])
     assert transformer.attr_equals is None
     assert transformer.items == ["a", "b"]
+
+
+@pytest.mark.parametrize(
+    "transformer_class", [DecomposeDirections, ReplaceZerosWithValue]
+)
+def test_load_too_many_items(transformer_class, simple_timeseries):
+    transformer = transformer_class(items=["a", "b", "l", "m", "n"])
+    with pytest.raises(ValueError) as e:
+        transformer.fit_transform(simple_timeseries)
+    assert "Too many" in str(e)
+    assert "'l'" in str(e)
+    assert "'m'" in str(e)
+    assert "'n'" in str(e)
 
 
 def test_limited_load_faulty_items():

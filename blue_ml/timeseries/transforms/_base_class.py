@@ -1,7 +1,7 @@
+import pandas as pd
+
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Union
-
-import pandas as pd
 from sklearn.base import (
     BaseEstimator,
     OneToOneFeatureMixin,
@@ -60,8 +60,11 @@ def select_items_from_attrs(
             if not isinstance(v_, list):
                 v_ = [v_]
             for v in v_:
-                if k in x._ds[name].attrs.keys() and v == x._ds[name].attrs[k]:
+                if k in x[name].attrs.keys() and v == x[name].attrs[k]:
                     items.append(name)
+
+    if len(items) == 0:
+        raise ValueError("No items were found with matching attributes")
     return items
 
 
@@ -150,6 +153,11 @@ class GenericFeatureTransformer(_FeatureTransformer):
                 items = select_items_from_attrs(x, self.attr_equals)
             else:
                 items = self.items
+                items_not_found = set(items).difference(set(x.names))
+                if len(items_not_found) > 0:
+                    raise ValueError(
+                        f"Too many items were passed. The following are not present in timeseries: {items_not_found}"
+                    )
         else:
             items = x.names
 
@@ -200,5 +208,10 @@ class LimitedFeatureTransformer(_FeatureTransformer):
             items = select_items_from_attrs(x, self.attr_equals)
         else:
             items = self.items
+            items_not_found = set(items).difference(set(x.names))
+            if len(items_not_found) > 0:
+                raise ValueError(
+                    f"Too many items were passed. The following are not present in timeseries: {items_not_found}"
+                )
 
         return list(items)

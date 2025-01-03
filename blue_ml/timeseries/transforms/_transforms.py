@@ -718,8 +718,11 @@ class _SkScalerWrapper(GenericFeatureTransformer):
     def transform(self, x: Timeseries, **params):
         # [Timeseries | Timeseries.features | Timeseries.targets] to Timeseries
         x_out = x.copy()
-        # Fit scaler per item
         for item in self.item_method.keys():
+            # TODO: This might raise an error when running _validate_data() since the
+            # values are updated only at item level. The solution is to use add_features()
+            # (or add_targets()) method instead. See other transformers for reference.
+            # (for instance AppliedFunction)
             if item in x_out.names:
                 sktrans = self.item_method[item]
                 old_values = x[item].values
@@ -736,6 +739,10 @@ class _SkScalerWrapper(GenericFeatureTransformer):
     def inverse_transform(self, x: Timeseries):
         x_out = x.copy()
         for item in self.item_method.keys():
+            # TODO: This might raise an error when running _validate_data() since the
+            # values are updated only at item level. The solution is to use add_features()
+            # (or add_targets()) method instead. See other transformers for reference.
+            # (for instance AppliedFunction)
             if item in x_out.names:
                 x_out[item].values = (
                     self.item_method[item]

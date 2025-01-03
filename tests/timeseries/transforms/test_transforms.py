@@ -28,8 +28,9 @@ def test_select_items_from_multiple_attrs_values(
 
 
 def test_select_no_items_from_attrs(simple_timeseries, attrs_item_b):
-    selected_items = select_items_from_attrs(simple_timeseries, attrs_item_b)
-    assert selected_items == []
+    with pytest.raises(ValueError) as e:
+        select_items_from_attrs(simple_timeseries, attrs_item_b)
+    assert "No items" in str(e)
 
 
 def test_generic_load_items_as_str(negative_function):

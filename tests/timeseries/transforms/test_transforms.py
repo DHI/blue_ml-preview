@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from blue_ml import Timeseries, transforms, CONFIG
+from blue_ml import Timeseries, transforms
 from blue_ml.timeseries.transforms import (
     AppliedFunction,
     FFTHarmonics,
@@ -11,8 +11,6 @@ from blue_ml.timeseries.transforms import (
     IncludeTemporalDifference,
 )
 from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
-
-CONFIG.strict_source_seperator = False
 
 
 def test_select_items_from_single_attrs(simple_timeseries_with_attrs, attrs_item_b):

@@ -3,6 +3,9 @@ import pandas as pd
 import xarray as xr
 from pytest import fixture
 from blue_ml import Timeseries
+from blue_ml.config import CONFIG
+
+CONFIG.strict_source_seperator = False
 
 
 @fixture
@@ -524,13 +527,13 @@ def timeseries_of_integers():
 def timeseries_of_integers_with_zeros():
     df = pd.DataFrame(
         {
-            "a @ s1": [1, 2, 5, 1, 1, 3],
-            "b @ s1": [3, 1, 0, 1, 5, 1],
-            "c @ s1": [0, 0, 2, 1, 3, 1],
+            "a": [1, 2, 5, 1, 1, 3],
+            "b": [3, 1, 0, 1, 5, 1],
+            "c": [0, 0, 2, 1, 3, 1],
         },
         index=pd.date_range("01/01/2001", periods=6, freq="h"),
     )
-    return Timeseries.from_dataframe(df, target_names="b @ s1")
+    return Timeseries.from_dataframe(df, target_names="b")
 
 
 @fixture

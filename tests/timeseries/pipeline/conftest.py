@@ -17,7 +17,7 @@ def pipeline_with_two_transforms():
             ),
             (
                 "Dir2Components",
-                DecomposeDirections(items=["a @ s1"]),
+                DecomposeDirections(items=["a"]),
             ),
         ]
     )

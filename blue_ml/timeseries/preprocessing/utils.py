@@ -3,16 +3,16 @@ import xarray as xr
 from darts import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
-from blue_ml.timeseries import Timeseries
+from blue_ml.timeseries import Timeseries, TimeseriesData
 
 
 def fill_gaps_with_darts(ts: Timeseries, freq: str) -> Timeseries:
-    def fill_gaps_of_view(tsview: Timeseries) -> xr.Dataset:
-        datavars = tsview.names
-        attributes = {var: tsview[var].attrs for var in datavars}
+    def fill_gaps_of_view(ts: TimeseriesData) -> xr.Dataset:
+        datavars = ts.names
+        attributes = {var: ts[var].attrs for var in datavars}
 
         dts = DartsTimeSeries.from_dataframe(
-            tsview.to_dataframe(), fill_missing_dates=True, freq=freq
+            ts.to_dataframe(), fill_missing_dates=True, freq=freq
         )
         dts = fill_missing_values(dts)
 

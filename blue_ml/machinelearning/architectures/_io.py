@@ -1,4 +1,4 @@
-from .base_class import BlueMLModel
+from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 
 
 def read(filename: str) -> BlueMLModel:

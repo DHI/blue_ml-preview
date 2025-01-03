@@ -1,7 +1,7 @@
-from . import machinelearning
-from .config import CONFIG
-from .machinelearning.windowgenerator import WindowGenerator
-from .timeseries import BluePipeline, Timeseries, transforms
+from blue_ml import machinelearning
+from blue_ml.config import CONFIG
+from blue_ml.machinelearning.windowgenerator import WindowGenerator
+from blue_ml.timeseries import BluePipeline, Timeseries, transforms
 
 __version__ = "0.0.1a"
 

@@ -46,8 +46,15 @@ class AppliedFunction(GenericFeatureTransformer):
         x_out = x.copy()
 
         items = self._get_items_to_transform(x)
-        for item in items:
-            x_out[item].values = self.func(x_out[item].values)
+        new_values = {item: self.func(x_out[item].values) for item in items}
+
+        df = pd.DataFrame(new_values, index=x.time)
+        new_feature_names = list(set(x.features.names).intersection(set(items)))
+        if len(new_feature_names) > 0:
+            x_out.add_features(df[new_feature_names], overwrite=True)
+        new_target_names = list(set(x.targets.names).intersection(set(items)))
+        if len(new_target_names) > 0:
+            x_out.add_targets(df[new_target_names], overwrite=True)
         return x_out
 
 
@@ -274,10 +281,18 @@ class ReplaceZerosWithValue(GenericFeatureTransformer):
 
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
-
         items = self._get_items_to_transform(x)
-        for item in items:
-            x_out[item].values = self.replace_zero_with_value(x_out[item].values)
+        new_values = {
+            item: self.replace_zero_with_value(x_out[item].values) for item in items
+        }
+
+        df = pd.DataFrame(new_values, index=x.time)
+        new_feature_names = list(set(x.features.names).intersection(set(df.columns)))
+        if len(new_feature_names) > 0:
+            x_out.add_features(df[new_feature_names], overwrite=True)
+        new_target_names = list(set(x.targets.names).intersection(set(df.columns)))
+        if len(new_target_names) > 0:
+            x_out.add_targets(df[new_target_names], overwrite=True)
         return x_out
 
 
@@ -424,16 +439,14 @@ class DecomposeDirections(LimitedFeatureTransformer):
 
         item_names = self._get_items_to_transform(x)
         for name in item_names:
-            transform_data = x_out[name].values
-
-            mood_item = ItemAlias.from_variable_name(name)
-            new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
-            new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
+            item_alias = ItemAlias.from_variable_name(name)
+            new_item_name_x = item_alias.update_name(suffix=self.suffix_x)
+            new_item_name_y = item_alias.update_name(suffix=self.suffix_y)
 
             transformed_data = pd.DataFrame(
                 {
-                    new_item_name_x: np.cos(transform_data),
-                    new_item_name_y: np.sin(transform_data),
+                    new_item_name_x: np.cos(x_out[name].values),
+                    new_item_name_y: np.sin(x_out[name].values),
                 },
                 index=x_out.time,
             )

@@ -369,8 +369,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         column_names: List[str],
         attrs: Optional[Dict] = None,
     ) -> Self:
-        if "__len__" not in dir(target_names):
+        if isinstance(target_names, str):
             target_names = [target_names]
+        if not all([isinstance(s, str) for s in target_names]):
+            raise ValueError(
+                "'target_names' should be passed as a string or list of strings."
+            )
         data = xr.DataArray(
             values, coords=[index, column_names], dims=["time", "columns"]
         ).to_dataset("columns")

@@ -521,6 +521,19 @@ def timeseries_of_integers():
 
 
 @fixture
+def timeseries_of_integers_with_zeros():
+    df = pd.DataFrame(
+        {
+            "a @ s1": [1, 2, 5, 1, 1, 3],
+            "b @ s1": [3, 1, 0, 1, 5, 1],
+            "c @ s1": [0, 0, 2, 1, 3, 1],
+        },
+        index=pd.date_range("01/01/2001", periods=6, freq="h"),
+    )
+    return Timeseries.from_dataframe(df, target_names="b @ s1")
+
+
+@fixture
 def empty_ds():
     return xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
 

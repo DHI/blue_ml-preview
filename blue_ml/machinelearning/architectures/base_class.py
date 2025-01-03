@@ -114,3 +114,11 @@ class BlueMLModel(ABC):
         None
         """
         ZipIO.write_zip(filename, {"blue_ml_model": self})
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @name.setter
+    def name(self, model_name: str):
+        self._name = model_name

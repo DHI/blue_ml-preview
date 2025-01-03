@@ -147,6 +147,13 @@ class TestReplaceZeroWithValue:
         assert 1e-8 not in transformed_ts["b"].values
         assert 1e-8 in transformed_ts["c"].values
 
+    def test_non_matching_attr_equals(self, simple_timeseries_with_zeros):
+        transformer = ReplaceZerosWithValue()
+        transformed_ts = transformer.fit_transform(simple_timeseries_with_zeros)
+        assert 1e-8 in transformed_ts["a"].values
+        assert 1e-8 not in transformed_ts["b"].values
+        assert 1e-8 in transformed_ts["c"].values
+
 
 class TestFFTHarmonics:
     def test_returns_timeseries(

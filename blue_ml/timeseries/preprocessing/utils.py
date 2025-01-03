@@ -9,7 +9,7 @@ from blue_ml.timeseries import Timeseries
 def fill_gaps_with_darts(ts: Timeseries, freq: str) -> Timeseries:
     def fill_gaps_of_view(tsview: Timeseries) -> xr.Dataset:
         datavars = tsview.names
-        attributes = {var: tsview._ds[var].attrs for var in datavars}
+        attributes = {var: tsview[var].attrs for var in datavars}
 
         dts = DartsTimeSeries.from_dataframe(
             tsview.to_dataframe(), fill_missing_dates=True, freq=freq

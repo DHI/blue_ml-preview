@@ -163,12 +163,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._target_names = []
 
     def __eq__(self, other: Timeseries) -> bool:
-        data_is_equal = np.allclose(self.values, other.values)
+        values_are_equal = np.allclose(self.values, other.values)
         names_are_equal = np.all(self.names == other.names)
         time_is_equal = np.all(self.time == other.time)
         attrs_are_equal = np.all(self.attrs == other.attrs)
 
-        return data_is_equal and names_are_equal and time_is_equal and attrs_are_equal
+        return (
+            values_are_equal and names_are_equal and time_is_equal and attrs_are_equal
+        )
 
     def __getitem__(
         self, key: Union[str, Iterable]
@@ -659,7 +661,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             A new Timeseries with all missing values filled according to the rules above.
         """
 
-        attrs = {var: self._ds[var].attrs for var in self.names}
+        attrs = {var: self[var].attrs for var in self.names}
         darts_ts = self.to_darts()
         return Timeseries.from_darts(
             fill_missing_values(darts_ts, fill=fill, **interpolate_kwargs),
@@ -1016,8 +1018,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 if "__len__" not in dir(values):
                     values = [values]
                 for vi in values:
-                    variable_has_attribute = attr_key in self._ds[varname].attrs
-                    attribute_equals_value = vi == self._ds[varname].attrs[attr_key]
+                    variable_has_attribute = attr_key in self[varname].attrs
+                    attribute_equals_value = vi == self[varname].attrs[attr_key]
                     if variable_has_attribute and attribute_equals_value:
                         items.append(varname)
         return items

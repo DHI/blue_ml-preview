@@ -29,8 +29,8 @@ from xarray.core.formatting import (
 from html import escape
 
 
-def array_repr_html(tsi, key) -> str:
-    arr = tsi.ts._ds[key]
+def array_repr_html(tsi) -> str:
+    arr = tsi._as_array
     dims = OrderedDict((k, v) for k, v in zip(arr.dims, arr.shape))
     if hasattr(arr, "xindexes"):
         indexed_dims = arr.xindexes.dims

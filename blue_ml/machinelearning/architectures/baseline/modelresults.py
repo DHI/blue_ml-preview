@@ -1,5 +1,3 @@
-import numpy as np
-
 from typing import Optional
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.timeseries import Timeseries
@@ -25,7 +23,16 @@ class NumericalModelResults(BlueMLModel):
     def fit(self, series: Timeseries):
         pass
 
-    def predict(self, series: Timeseries) -> np.array:
-        assert self._reference_item in series.names, "Reference variable not found"
-
-        return series.features._ds[self._reference_item].values
+    def predict(self, series: Timeseries) -> Timeseries:
+        if self._reference_item in series.names:
+            ts = series.copy()
+            prediction = ts._ds[self._reference_item]
+            prediction.name = series._target_names[0]
+            ts = ts.drop(series._target_names)
+            ts.add_targets(prediction)
+            horizon = len(series._target_names) - 1
+            if horizon > 0:
+                ts = ts.set_multihorizon_target(horizon)
+            return ts
+        else:
+            raise ValueError("Reference variable not found")

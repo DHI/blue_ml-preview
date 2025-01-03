@@ -24,6 +24,24 @@ def features_as_array() -> np.ndarray:
 
 
 @fixture
+def other_features_as_array() -> np.ndarray:
+    return np.array(
+        [
+            [0.33019397, 0.30340872],
+            [0.75027445, 0.74989424],
+            [0.17125148, 0.79242498],
+            [0.31267951, 0.17735587],
+            [0.75625196, 0.23994429],
+            [0.8378695, 0.13579609],
+            [0.91978313, 0.6807021],
+            [0.6967083, 0.19694819],
+            [0.9729749, 0.95808924],
+            [0.04395194, 0.59430647],
+        ]
+    )
+
+
+@fixture
 def long_features_as_array() -> np.ndarray:
     return np.array(
         [
@@ -145,6 +163,24 @@ def targets_as_array() -> np.ndarray:
             [0.4821469],
             [0.05352517],
             [0.20586265],
+        ]
+    )
+
+
+@fixture
+def other_target_as_array() -> np.ndarray:
+    return np.array(
+        [
+            [0.38316237],
+            [0.93698395],
+            [0.87037523],
+            [0.34052007],
+            [0.38400216],
+            [0.69561303],
+            [0.39518782],
+            [0.66166986],
+            [0.13011383],
+            [0.40386711],
         ]
     )
 
@@ -322,8 +358,13 @@ def long_time_index():
 
 
 @fixture
-def arbitrary_pd_series(arbitrary_vector, time_index):
+def arbitrary_unnamed_pd_series(arbitrary_vector, time_index):
     return pd.Series(arbitrary_vector, index=time_index)
+
+
+@fixture
+def arbitrary_named_pd_series(arbitrary_vector, time_index):
+    return pd.Series(arbitrary_vector, index=time_index, name="d")
 
 
 @fixture
@@ -332,14 +373,31 @@ def simple_feature_names():
 
 
 @fixture
+def other_feature_names():
+    return ["e", "f"]
+
+
+@fixture
 def simple_target_names():
     return ["z"]
+
+
+@fixture
+def other_target_names():
+    return ["x"]
 
 
 @fixture
 def features_as_df(features_as_array, time_index, simple_feature_names):
     return pd.DataFrame(
         features_as_array, index=time_index, columns=simple_feature_names
+    )
+
+
+@fixture
+def other_features_as_df(other_features_as_array, time_index, other_feature_names):
+    return pd.DataFrame(
+        other_features_as_array, index=time_index, columns=other_feature_names
     )
 
 
@@ -370,6 +428,13 @@ def targets_as_df(targets_as_array, time_index, simple_target_names):
 
 
 @fixture
+def other_targets_as_df(other_target_as_array, time_index, other_target_names):
+    return pd.DataFrame(
+        other_target_as_array, index=time_index, columns=other_target_names
+    )
+
+
+@fixture
 def long_targets_as_df(long_targets_as_array, long_time_index, simple_target_names):
     return pd.DataFrame(
         long_targets_as_array, index=long_time_index, columns=simple_target_names
@@ -397,12 +462,27 @@ def target_as_dataarray(targets_as_array, simple_target_names, time_index):
 
 
 @fixture
+def features_as_dataset(features_as_dataarray):
+    return features_as_dataarray.to_dataset("variable")
+
+
+@fixture
+def target_as_dataset(target_as_dataarray):
+    return target_as_dataarray.to_dataset("variable")
+
+
+@fixture
 def simple_attributes():
     return {"a": {"k_test": "v_test"}}
 
 
 @fixture
-def simple_timeseries(features_as_df, targets_as_df, simple_attributes):
+def simple_timeseries(features_as_df, targets_as_df):
+    return Timeseries(features=features_as_df, targets=targets_as_df)
+
+
+@fixture
+def simple_timeseries_with_attrs(features_as_df, targets_as_df, simple_attributes):
     return Timeseries(
         features=features_as_df, targets=targets_as_df, attrs=simple_attributes
     )
@@ -437,3 +517,21 @@ def long_timeseries(long_features_as_df, long_targets_as_df, simple_attributes):
         targets=long_targets_as_df,
         attrs=simple_attributes,
     )
+
+
+@fixture
+def empty_ds():
+    return xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+
+
+@fixture
+def simple_dataset(features_as_df, targets_as_df):
+    df = pd.concat([features_as_df, targets_as_df], axis=1)
+    df.index.name = "time"
+    return xr.Dataset.from_dataframe(df)
+
+
+@fixture
+def dataset_without_time(features_as_df, targets_as_df):
+    df = pd.concat([features_as_df, targets_as_df], axis=1)
+    return xr.Dataset.from_dataframe(df)

@@ -63,7 +63,7 @@ class BlueKerasSequential(BlueMLModel):
         series = Timeseries(series)
 
         # Create windowed dataset
-        ts_window = self.window.make_dataset(series.features, shuffle=False)
+        ts_window = self.window.make_dataset(series.features.values, shuffle=False)
 
         # Predict
         nd_pred = self.model.predict(

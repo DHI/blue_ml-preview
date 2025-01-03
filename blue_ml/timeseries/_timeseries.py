@@ -6,28 +6,32 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
 import warnings
-from collections.abc import Iterable
-from copy import deepcopy
-from enum import Enum
-
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
+
+from enum import Enum
+from copy import deepcopy
+from collections.abc import Iterable
+from typing import Dict, List, Literal, Optional, Tuple, Union
+
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
-from ._report import TimeseriesReport
-from ._repr_hook import array_repr_html, dataset_repr, dataset_repr_html
-from .plotting._plot import _Plotter
+from blue_ml.timeseries._report import TimeseriesReport
+from blue_ml.timeseries._repr_hook import (
+    array_repr_html,
+    dataset_repr,
+    dataset_repr_html,
+)
+from blue_ml.timeseries.plotting._plot import _Plotter
+from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
 else:
     from typing import Self
-from typing import Dict, List, Literal, Optional, Tuple, Union
-
-from blue_ml.timeseries.preprocessing import BlueItem, DatasetCollection, Dfs0Dataset
 
 
 class ItemClass(Enum):
@@ -50,15 +54,10 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
             raise ValueError("Invalid item class: try `target` or `feature`")
 
 
-# TODO
-# Add. sel/ .isel for attrs without dict
-
-
-class _BaseFunctions:
+class _BaseFunctionsMixin:
     def copy(self):
         return deepcopy(self)
 
-    # Numpy wrapper
     def __array__(self, dtype=None):
         values = self.values
         arr = np.asarray(values, dtype=dtype)
@@ -105,9 +104,12 @@ class _BaseFunctions:
         return self.__math_op__(other, np.divide)
 
 
-class _TSDataFormatMapper:
+class _TSDataFormatMapperMixin:
+    _UNNAMED_TYPES = (np.ndarray, xr.DataArray, pd.Series)
+    _UNINDEXED_TYPES = np.ndarray
+
     @staticmethod
-    def _xa_to_ds(xa: xr.DataArray, names=None):
+    def _xa_to_ds(xa: xr.DataArray, name: Optional[str] = None):
         """xr.DataArray to xr.Dataset"""
         if len(xa.dims) > 1:
             raise ValueError("Only 1D data is supported")
@@ -115,14 +117,13 @@ class _TSDataFormatMapper:
         if "time" not in xa.dims:
             raise ValueError("Time dimension is missing")
 
-        if names is not None:
-            xa.name = names[0]
+        if name is not None:
+            xa.name = name
         return xa.to_dataset()
 
     @staticmethod
     def _ds_to_ds(ds: xr.Dataset):
         """xr.Dataset to xr.Dataset"""
-        # QC
         if len(ds.dims) > 1:
             raise ValueError("Only 1D data is supported")
 
@@ -153,10 +154,9 @@ class _TSDataFormatMapper:
         df = pd.DataFrame(data, columns=names, index=index)
         return self._df_to_ds(df)
 
-    def _dseries_to_ds(self, pd_series: pd.Series):
+    def _pdseries_to_ds(self, pd_series: pd.Series):
         """pd.Series to pd.DataFrame xr.Dataset"""
         df = pd_series.to_frame()
-        df.columns = [pd_series.name]
         return self._df_to_ds(df)
 
     def _type_to_ds(
@@ -171,45 +171,100 @@ class _TSDataFormatMapper:
             mikeio.Dataset,
         ],
         names: Optional[List[str]] = None,
-        index: Optional[pd.Index] = None,
+        time: Optional[pd.DatetimeIndex] = None,
     ):
         """Accept multiple data types and convert to xr.Dataset"""
+
+        if (
+            ((not isinstance(data, self._UNNAMED_TYPES)) and (names is not None))
+            or (isinstance(data, pd.Series) and data.name is not None)
+            or (isinstance(data, xr.DataArray) and data.name is not None)
+        ):
+            warnings.warn(
+                f"The data passed is of type {type(data)}."
+                "This type is already named, so the passed 'names' argument will be ignored.",
+                UserWarning,
+            )
+
+        if (not isinstance(data, self._UNINDEXED_TYPES)) and (time is not None):
+            warnings.warn(
+                f"The data passed is of type {type(data)}."
+                "This type already contains time index, so the passed 'time' argument will be ignored.",
+                UserWarning,
+            )
+
         if isinstance(data, np.ndarray):
-            return self._nd_to_ds(data, names=names, index=index)
+            return self._nd_to_ds(data, names=names, index=time)
         elif isinstance(data, pd.DataFrame):
             return self._df_to_ds(data)
         elif isinstance(data, pd.Series):
-            empty_names = names is None
-            series_has_name = data.name is not None
-            if not series_has_name:
-                assert (
-                    not empty_names
-                ), "Series has no name, so names arguments should not be empty"
-                assert (
-                    len(names) == 1
-                ), "When passing a series, names should have only one element"
-                data.name = names[0]
-            return self._dseries_to_ds(data)
+            if names is None:
+                if data.name is None:
+                    raise ValueError(
+                        "Series has no name, so 'names' arguments should not be empty"
+                    )
+            else:
+                if len(names) == 1:
+                    data.name = names[0]
+                else:
+                    raise ValueError("'names' argument should contain only one element")
+            return self._pdseries_to_ds(data)
         elif isinstance(data, xr.DataArray):
-            return self._xa_to_ds(data)
+            if names is None:
+                if data.name is None:
+                    raise ValueError(
+                        "DataArray has no name, so 'names' arguments should not be empty"
+                    )
+            else:
+                if len(names) == 1:
+                    names = names[0]
+                else:
+                    raise ValueError("'names' argument should contain only one element")
+
+            return self._xa_to_ds(data, names)
         elif isinstance(data, xr.Dataset):
             return self._ds_to_ds(data)
         elif isinstance(data, mikeio.Dataset):
             return self._mikeiods_to_ds(data)
         elif isinstance(data, mikeio.DataArray):
             return self._mikeioda_to_ds(data)
-        elif isinstance(data, _TimeseriesData):
+        elif isinstance(data, TimeseriesData):
             return data._ds
         else:
             raise ValueError(f"Cannot set item from data type {type(data)}")
 
+    @staticmethod
+    def _get_data_names(
+        data: Union[
+            np.ndarray,
+            pd.DataFrame,
+            pd.Series,
+            xr.DataArray,
+            xr.Dataset,
+            mikeio.DataArray,
+            mikeio.Dataset,
+        ],
+    ) -> List[str]:
+        if isinstance(data, mikeio.Dataset):
+            return data.names
+        if isinstance(data, mikeio.DataArray):
+            return [data.name]
+        elif isinstance(data, pd.DataFrame):
+            return list(data.columns)
+        elif isinstance(data, pd.Series):
+            return [data.name]
+        elif isinstance(data, xr.Dataset):
+            return list(data.data_vars)
+        elif isinstance(data, Timeseries):
+            return data.names
 
-class Timeseries(_BaseFunctions, _TSDataFormatMapper):
+
+class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     """Xarray based timeseries data structure with features and targets
 
     Parameters
     ----------
-    data : Timeseries | TimeseriesFeatures | TimeseriesTargets, optional
+    data : Timeseries | xr.Dataset, optional
         Direct initialization from Timeseries-like class , by default None
     features : mikeio.DataArray | pd.DataFrame | xr.Dataset, optional
         Data for features, by default None
@@ -251,10 +306,10 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     def __init__(
         self,
-        data: Optional[Union[Timeseries, xr.Dataset, _TimeseriesData]] = None,
+        data: Optional[Union[Timeseries, xr.Dataset]] = None,
         *,
-        features: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
-        targets: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
+        features: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
+        targets: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
         attrs: Optional[Dict] = None,
         join: Literal["inner"] = "inner",
         **kwargs,
@@ -271,35 +326,35 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             else:
                 return self._empty_ds
 
-        def initialize_features_and_targets(
-            features, targets
-        ) -> Tuple[TimeseriesFeatures, TimeseriesTargets]:
-            if isinstance(data, Timeseries):
-                features = data.features
-                targets = data.targets
-
+        def add_features_and_targets(features, targets):
             if features is not None:
-                self.add_features(features, join=join)
+                self.add_features(features, join=join, override=True)
             if targets is not None:
-                self.add_targets(targets, join=join)
-
-            return TimeseriesFeatures(self), TimeseriesTargets(self)
+                self.add_targets(targets, join=join, override=True)
 
         self._ds = load_data_from_similar_class(data)
-        self._feature_names = []
-        self._target_names = []
-        self.features, self.targets = initialize_features_and_targets(features, targets)
+        if isinstance(data, Timeseries):
+            self.features = data.features
+            self.targets = data.targets
+            self._feature_names = data._feature_names
+            self._target_names = data._target_names
+            if attrs is not None and data.attrs is not None:
+                warnings.warn(
+                    "This type already contains attributes, so the passed 'attrs' argument will be ignored.",
+                    UserWarning,
+                )
+            attrs = data.attrs
+        else:
+            self.features = None
+            self.targets = None
+            self._feature_names = []
+            self._target_names = []
+            add_features_and_targets(features, targets)
+
         if attrs is not None:
             self.set_attrs_by_item(attrs)
         self.report = TimeseriesReport(self)
         self.plot = Timeseries.plotter(self)
-
-    def is_compatible(self, other: Timeseries) -> bool:
-        data_has_same_shape = self.values.shape == other.values.shape
-        names_are_equal = np.all(self.names == other.names)
-        time_is_equal = np.all(self.time == other.time)
-
-        return data_has_same_shape and names_are_equal and time_is_equal
 
     def __eq__(self, other: Timeseries) -> bool:
         data_is_equal = np.allclose(self.values, other.values)
@@ -308,16 +363,31 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         return data_is_equal and names_are_equal and time_is_equal
 
-    def __getitem__(self, key: Union[str, Iterable]):
+    def __getitem__(
+        self, key: Union[str, Iterable]
+    ) -> Union[Timeseries, TimeseriesItem]:
         if isinstance(key, str):
-            return TimeseriesItem(self, key)
+            return TimeseriesItem(self._ds, key)
         elif isinstance(key, Iterable):
-            feature_names = [i for i in key for k in self._feature_names if i == k]
-            target_names = [i for i in key for k in self._target_names if i == k]
-            ds_sel = self._ds[feature_names + target_names]
-            return Timeseries(
-                features=ds_sel[feature_names], targets=ds_sel[target_names]
-            )
+            ts = self.copy()
+
+            feature_names = list(set(self._feature_names).intersection(set(key)))
+            target_names = list(set(self._target_names).intersection(set(key)))
+
+            if len(feature_names) > 0 and len(target_names) > 0:
+                ts.features._ds = ts.features._ds[feature_names]
+                ts.targets._ds = ts.targets._ds[feature_names]
+            elif len(feature_names) > 0 and len(target_names) == 0:
+                ts.features._ds = ts.features._ds[feature_names]
+                ts = ts.drop(ts._target_names)
+            elif len(feature_names) == 0 and len(target_names) > 0:
+                ts = ts.drop(ts._feature_names)
+                ts.targets._ds = ts.targets._ds[feature_names]
+            else:
+                raise ValueError("The passed variables are not found in Timeseries")
+
+            ts._ds = ts._ds[feature_names + target_names]
+            return ts
 
     def __setitem__(self, key, value):
         if key in self.names:
@@ -367,12 +437,13 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
     @property
     def is_empty(self) -> bool:
-        return self._ds.equals(self._empty_ds)
+        equals_default_empty_ds = self._ds.equals(self._empty_ds)
+        has_no_variables = len(self._ds.data_vars) == 0
+        return equals_default_empty_ds or has_no_variables
 
     @property
     def time(self):
-        df_ = self.to_dataframe()
-        return df_.index
+        return self.to_dataframe().index
 
     @staticmethod
     def read(
@@ -433,7 +504,6 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         # Write
         ds.to_netcdf(filename)
 
-    # Using pandas resample since xarray's is too slow in the current implementation
     def resample(
         self,
         rule: str,
@@ -455,6 +525,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         df = self.to_dataframe()
 
         if method.lower() in supported_functions:
+            # Using pandas resample since xarray's is too slow in the current implementation
             df = df.resample(rule).apply(method)
         else:
             raise ValueError(
@@ -466,7 +537,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             index=df.index,
             column_names=self.names,
             target_names=self._target_names,
-            attrs=self._attrs,
+            attrs=self.attrs,
         )
         return ts
 
@@ -679,16 +750,20 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         return ts
 
     def set_attrs_by_item(self, attrs: Dict[str, dict]):
-        """Set metadata for variables
+        """Set metadata for items in Timeseries.
 
         Parameters
         ----------
-        attrs : dictionary, optional
-            Mapping of variable:(key:value), by default None
+        attrs : dictionary
+            Mapping between item (str) to attr_dict (dict)
         """
         if isinstance(attrs, dict):
-            for k, v in attrs.items():
-                self._ds[k].attrs = v
+            for item_name_i, attrs_i in attrs.items():
+                self._ds[item_name_i].attrs = attrs_i
+                if self.contains_item(item_name_i, ItemClass.FEATURE):
+                    self.features._ds[item_name_i].attrs = attrs_i
+                elif self.contains_item(item_name_i, ItemClass.TARGET):
+                    self.targets._ds[item_name_i].attrs = attrs_i
         else:
             raise ValueError("attrs must be a dictionary")
 
@@ -785,7 +860,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             attrs=attrs,
         )
 
-    def gaps(self, mode="all"):
+    def gaps(self, mode="all") -> pd.DataFrame:
         return self.to_darts().gaps(mode=mode)
 
     def dropna(self, how: Literal["any", "all"] = "any", thresh: "int | None" = None):
@@ -810,45 +885,48 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
         return x
 
-    def _validate_names(self):
-        return list(self._ds.data_vars) == self.names
+    def _validate_data(self):
+        ts_data = self._ds.copy()
+        if self.features is not None and self.targets is not None:
+            features_data = self.features._ds.copy()
+            targets_data = self.targets._ds.copy()
+            combined_data = features_data.merge(targets_data, join="inner")
+        elif self.features is None and self.targets is not None:
+            combined_data = self.targets._ds.copy()
+        elif self.features is not None and self.targets is None:
+            combined_data = self.features._ds.copy()
+        else:
+            raise ValueError(
+                "Both features and targets are empty: there is nothing to validate."
+            )
+
+        assert ts_data.equals(combined_data), "Missmatch in data!"
 
     def _add_items(
         self,
-        data: Union[
-            np.ndarray,
-            pd.DataFrame,
-            pd.Series,
-            xr.DataArray,
-            xr.Dataset,
-            mikeio.DataArray,
-            mikeio.Dataset,
-        ],
-        feature_or_target: ItemClass,
+        data: xr.Dataset,
+        item_class: ItemClass,
         attrs: Optional[Dict] = None,
-        names: Optional[Union[List[str], str]] = None,
-        time: Optional[pd.Index] = None,
         override: bool = False,
         join: str = "inner",
     ):
         """Non-public method to add features or targets to the dataset"""
 
-        def remove_existing_names(item_names: List[str]) -> List[str]:
-            names_already_present = list(set(self.names).intersection(set(item_names)))
+        def overwrite_existing_names(item_names: List[str]) -> List[str]:
+            names_already_present = set(self.names).intersection(set(item_names))
             for name in names_already_present:
                 if override:
                     self._ds[name] = data[name]
-                    item_names.remove(name)
                 else:
                     raise ValueError(
-                        f"'{names_already_present}' already exists in dataset, consider using rename parameter"
+                        f"'{names_already_present}' already exists in dataset, and override is set to {override}. Consider using rename parameter."
                     )
-            return item_names
+            return list(set(item_names).symmetric_difference(names_already_present))
 
         def include_new_names(item_names: List[str]):
-            if feature_or_target == ItemClass.FEATURE:
+            if item_class == ItemClass.FEATURE:
                 self._feature_names.extend(item_names)
-            elif feature_or_target == ItemClass.TARGET:
+            elif item_class == ItemClass.TARGET:
                 self._target_names.extend(item_names)
 
         def merge_new_data_and_store(data: xr.Dataset, join: str):
@@ -859,58 +937,43 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
                     warnings.warn(
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
-                new_data = xr.merge([self._ds, data], join=join)
-                self._ds = new_data[self.names]
+                self._ds = xr.merge([self._ds, data], join=join)
 
-        def update_attributes(item_names: List[str], attrs: Dict[str, Dict]):
+        def update_timeseries_data(data: xr.Dataset, join: str):
+            item_is_target = item_class == ItemClass.TARGET
+            item_is_feature = item_class == ItemClass.FEATURE
+
+            if item_is_target:
+                ts_data = self.targets
+                if ts_data is not None:
+                    data = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
+                self.targets = TimeseriesData(data, item_class)
+
+            elif item_is_feature:
+                ts_data = self.features
+                if ts_data is not None:
+                    data = xr.merge([ts_data._ds, self._type_to_ds(data)], join=join)
+                self.features = TimeseriesData(data, item_class)
+
+        def update_attributes(attrs: Dict[str, Dict]):
             if attrs is not None:
-                for k, attrs_i in attrs.items():
-                    if k not in self.names:
+                for item_name, attrs_i in attrs.items():
+                    if item_name not in self.names:
                         raise ValueError(
-                            f"Item '{k}' not found in dataset. Attributes must be mapped to items."
+                            f"Item '{item_name}' not found in dataset. Attributes must be mapped to items."
                         )
+                    else:
+                        # TODO: This only updates the main _ds and not the features and targets
+                        self._ds[item_name].attrs.update(attrs_i)
 
-                    for item in item_names:
-                        self._ds[item].attrs.update(attrs_i)
-
-        data = self._type_to_ds(data, names=names, index=time)
         incoming_item_names = list(data.data_vars)
-        if names is not None:
-            if not hasattr(names, "__len__"):
-                names = [names]
-            data = data.rename({k: v for k, v in zip(list(data.data_vars), names)})
 
-        item_names = remove_existing_names(incoming_item_names)
+        item_names = overwrite_existing_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data, join)
-        update_attributes(incoming_item_names, attrs)
-        if not self._validate_names():
-            raise ValueError("Names do not match")
-
-    @staticmethod
-    def _get_data_names(
-        data: Union[
-            np.ndarray,
-            pd.DataFrame,
-            pd.Series,
-            xr.DataArray,
-            xr.Dataset,
-            mikeio.DataArray,
-            mikeio.Dataset,
-        ],
-    ) -> List[str]:
-        if isinstance(data, mikeio.Dataset):
-            return data.names
-        if isinstance(data, mikeio.DataArray):
-            return [data.name]
-        elif isinstance(data, pd.DataFrame):
-            return list(data.columns)
-        elif isinstance(data, pd.Series):
-            return [data.name]
-        elif isinstance(data, xr.Dataset):
-            return list(data.data_vars)
-        elif isinstance(data, Timeseries):
-            return data.names
+        update_timeseries_data(data, join)
+        update_attributes(attrs)
+        self._validate_data()
 
     def add_features(
         self,
@@ -922,18 +985,17 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             xr.Dataset,
             mikeio.DataArray,
             mikeio.Dataset,
-        ] = None,
+        ],
         names: Optional[List[str]] = None,
         time: Optional[pd.Index] = None,
         attrs: Optional[Dict] = None,
         override: bool = False,
         join: str = "inner",
     ):
+        data = self._type_to_ds(data, names=names, time=time)
         self._add_items(
             data,
-            names=names,
-            time=time,
-            feature_or_target=ItemClass.FEATURE,
+            item_class=ItemClass.FEATURE,
             attrs=attrs,
             override=override,
             join=join,
@@ -949,41 +1011,44 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             xr.Dataset,
             mikeio.DataArray,
             mikeio.Dataset,
-        ] = None,
+        ],
         names: Optional[List[str]] = None,
         time: Optional[pd.Index] = None,
         attrs: Optional[Dict] = None,
         override: bool = False,
         join: str = "inner",
     ):
+        data = self._type_to_ds(data, names=names, time=time)
         self._add_items(
             data,
-            names=names,
-            time=time,
-            feature_or_target=ItemClass.TARGET,
+            item_class=ItemClass.TARGET,
             attrs=attrs,
             override=override,
             join=join,
         )
 
-    def drop(self, value):
+    def drop(self, values: Union[str, List[str]]) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data
         ts = self.copy()
-        ts._ds = ts._ds.drop_vars(value)
+        ts._ds = ts._ds.drop_vars(values)
 
         # Can't iterate and remove at the same time
         feature_names = ts._feature_names.copy()
-        for v in ts._feature_names:
-            if v not in ts._ds.data_vars:
-                feature_names.remove(v)
+        for varname in ts._feature_names:
+            if varname not in ts._ds.data_vars:
+                feature_names.remove(varname)
+                ts.features._ds = ts.features._ds.drop_vars(varname)
 
         target_names = ts._target_names.copy()
-        for v in ts._target_names:
-            if v not in ts._ds.data_vars:
-                target_names.remove(v)
+        for varname in ts._target_names:
+            if varname not in ts._ds.data_vars:
+                target_names.remove(varname)
+                ts.targets._ds = ts.targets._ds.drop_vars(varname)
 
         ts._feature_names = feature_names
         ts._target_names = target_names
+
+        ts._validate_data()
 
         return ts
 
@@ -994,7 +1059,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         tolerance: "int | float | Iterable[int | float] | None" = None,
         drop: "bool" = False,
         **indexers_kwargs,
-    ):
+    ) -> Timeseries:
         ds = self._ds.sel(
             indexers=indexers,
             method=method,
@@ -1012,7 +1077,7 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         drop: "bool" = False,
         missing_dims="raise",
         **indexers_kwargs,
-    ):
+    ) -> Timeseries:
         ds = self._ds.isel(
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
@@ -1020,7 +1085,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
             features=ds[self._feature_names], targets=ds[self._target_names]
         )
 
-    def split(self, locations=[0.7, 0.9], incl_start=True, incl_end=True):
+    def split(
+        self, locations=[0.7, 0.9], incl_start=True, incl_end=True
+    ) -> List[Timeseries]:
         """
         Split data into subsets, e.g. train, val and test
         """
@@ -1055,99 +1122,78 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         return splits
 
     @property
-    def n_features(self):
+    def n_features(self) -> int:
         return len(self._feature_names)
 
     @property
-    def n_targets(self):
+    def n_targets(self) -> int:
         return len(self._target_names)
 
     @property
-    def n_items(self):
+    def n_items(self) -> int:
         return len(self.names)
 
     @property
-    def n_time(self):
+    def n_time(self) -> int:
         return len(self._ds.time)
 
     @property
-    def values(self):
+    def values(self) -> np.ndarray:
         return self.to_dataframe().values
 
     @property
-    def names(self):
-        return list(self._feature_names) + list(self._target_names)
-
-    # _names is different to names as it is a mapped property, allowing setting as well
-    @property
-    def _names(self):
-        return {"X": list(self._feature_names), "Y": list(self._target_names)}
+    def names(self) -> List[str]:
+        return list(self._ds.data_vars)
 
     @property
-    def _attrs(self):
-        attrs_vars = {
-            v: self._ds[v].attrs for v in self._ds.data_vars if v in self.names
+    def _names_by_class(self):
+        return {
+            ItemClass.FEATURE.name: list(self._feature_names),
+            ItemClass.TARGET.name: list(self._target_names),
         }
-        return attrs_vars
 
     @property
-    def attrs(self):
+    def attrs(self) -> Dict:
         """Dictionary of global attributes on this dataset"""
-        if self._ds.attrs is None:
-            self._ds.attrs = {}
-        return self._ds.attrs
+        current_attrs = {v: self._ds[v].attrs for v in self.names}
+        combined_attrs = {k: v for d in current_attrs.values() for k, v in d.items()}
+        if len(combined_attrs) == 0:
+            return None
+        else:
+            return current_attrs
+
+    @property
+    def is_classified(self) -> bool:
+        features_are_defined = self.features is not None
+        targets_are_defined = self.targets is not None
+        assert features_are_defined, "Features are not defined"
+        assert targets_are_defined, "Targets are not defined"
+        self._validate_data()
+        return targets_are_defined and features_are_defined
 
     @values.setter
     def values(self, other: Timeseries):
         for i, key in enumerate(self.names):
             self._ds[key].values = other[:, i]
 
-    @_names.setter
-    def _names(self, value):
-        self._feature_names = value["X"]
-        self._target_names = value["Y"]
-        value_flat = list(value["X"]) + list(value["Y"])
-        self._ds = self._ds.rename_vars(
-            {n0: n1 for n0, n1 in zip(self.names, value_flat)}
-        )
-
-        if not self._validate_names():
-            raise ValueError("Error in renaming")
-
-    def rename(self, rename_dict):
+    def rename(self, renamer_dict: Dict[str, str]) -> Timeseries:
         ts = self.copy()
-        names_ = ts._names.copy()
-        for x in ts._names["X"]:
-            if x in rename_dict:
-                names_["X"][names_["X"].index(x)] = rename_dict[x]
-
-        for y in ts._names["Y"]:
-            if y in rename_dict:
-                names_["Y"][names_["Y"].index(y)] = rename_dict[y]
-
-        ts._feature_names = names_["X"]
-        ts._target_names = names_["Y"]
-        value_flat = list(names_["X"]) + list(names_["Y"])
+        # If name exists as a key in renamer_dict, get(...) returns the corresponding value.
+        # Otherwise, it returns the original name as a fallback.
+        ts._feature_names = [
+            renamer_dict.get(name, name)
+            for name in ts._names_by_class[ItemClass.FEATURE.name]
+        ]
+        ts._target_names = [
+            renamer_dict.get(name, name)
+            for name in ts._names_by_class[ItemClass.TARGET.name]
+        ]
         ts._ds = ts._ds.rename_vars(
-            {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), value_flat)}
+            {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), ts.names)}
         )
-
         return ts
 
-    @_attrs.setter
-    def _attrs(self, value):
-        if value is not None:
-            attrs_vars = {v: value[v] for v in self._ds.data_vars}
-
-            for v in self._ds.data_vars:
-                if v in self._ds and v in attrs_vars:
-                    self._ds[v].attrs = attrs_vars[v]
-
-    @attrs.setter
-    def attrs(self, value):
-        self._ds.attrs = dict(value) if value else None
-
-    def get_item_names_from_attrs(self, **attr_equals):
+    def get_item_names_from_attrs(self, **attr_equals) -> List[str]:
         """For a given Timeseries object, select the items that have the specified attributes
 
         Parameters
@@ -1179,12 +1225,9 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
         attrs = self._ds[item_name].attrs
         return BlueItem.from_name_and_attrs(name=item_name, attrs=attrs)
 
-    def sel_from_attrs(self, **attr_equals):
+    def sel_from_attrs(self, **attr_equals) -> Timeseries:
         name_list = self.get_item_names_from_attrs(**attr_equals)
         return self[name_list]
-
-    def copy(self):
-        return deepcopy(self)
 
     def copy_item_attributes(
         self,
@@ -1214,120 +1257,143 @@ class Timeseries(_BaseFunctions, _TSDataFormatMapper):
 
         self.set_attrs_by_item({to_item.name: new_attributes})
 
+    def set_multihorizon_target(self, horizon: int) -> Timeseries:
+        horizon += 1
+        n_timesteps = self.n_time
 
-class _TimeseriesData(Timeseries):
-    """Hidden class for subset of timeseries data (targets or features)"""
+        if self.n_targets > 1:
+            # Currently, we can only expand from a single variable output
+            return self
+        else:
+            target_name = self._target_names[0]
+            target_attrs = self[target_name].attrs
+            target_item = BlueItem.from_name_and_attrs(
+                name=target_name, attrs=target_attrs
+            )
+
+            original_targets = self.targets.to_dataframe().copy()[target_name]
+
+            next_elements = [
+                original_targets.iloc[i : i + horizon].tolist()
+                for i in range(n_timesteps - horizon)
+            ]
+            column_names = [
+                target_item.update_name(suffix=f"F{n}", appendix_sep=".")
+                for n in range(horizon)
+            ]
+            dfcast = pd.DataFrame(
+                next_elements,
+                columns=column_names,
+                index=original_targets.index[:-horizon],
+            )
+
+            ts = self.sel(time=dfcast.index).copy()
+            ts.add_targets(data=dfcast.iloc[:, 1:])
+            ts._validate_data()
+            return ts
+
+
+class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
+    """Class for subset of timeseries data (targets or features)"""
+
+    def __init__(
+        self,
+        data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
+        item_class: ItemClass,
+    ):
+        self._item_class = item_class
+
+        self._ds = self._type_to_ds(data)
+        if self._item_class == ItemClass.TARGET:
+            self._feature_names = []
+            self._target_names = list(self._ds.data_vars)
+        elif self._item_class == ItemClass.FEATURE:
+            self._feature_names = list(self._ds.data_vars)
+            self._target_names = []
+
+    def contains_item(self, name: str) -> bool:
+        return name in self.names
+
+    def add_items(
+        self,
+        data: Union[
+            np.ndarray,
+            pd.DataFrame,
+            pd.Series,
+            xr.DataArray,
+            xr.Dataset,
+        ],
+        join: str = "inner",
+    ):
+        data = self._type_to_ds(data)
+        self._ds = xr.merge([self._ds, data], join=join)
 
     def __repr__(self):
         return self._ds.__repr__().replace(
-            "xarray.Dataset", f"Timeseries.{self._item_class}View"
+            "xarray.Dataset", f"Timeseries.{self.item_class}View"
         )
 
     def _repr_html_(self):
         return self._ds._repr_html_().replace(
-            "xarray.Dataset", f"Timeseries.{self._item_class}View"
+            "xarray.Dataset", f"Timeseries.{self.item_class}View"
         )
+
+    def __getitem__(
+        self, key: Union[str, Iterable]
+    ) -> Union[Timeseries, TimeseriesItem]:
+        if isinstance(key, str):
+            return TimeseriesItem(self._ds, key)
+        elif isinstance(key, Iterable):
+            tsd = self.copy()
+            tsd._ds = self._ds[key]
+            return tsd
 
     def to_dataframe(self) -> pd.DataFrame:
-        return super().to_dataframe(contains_features_and_targets=False)
+        return self._ds.to_dataframe()
 
     @property
-    def _ds(self):
-        return self.ts._ds[self.names]
-
-
-class TimeseriesFeatures(_TimeseriesData):
-    def __init__(self, ts: Timeseries):
-        self.ts = ts
-
-    def __setitem__(self, key, value):
-        if key in self._feature_names:
-            self.ts._ds[key].values = value
-        else:
-            self.add_features(value, names=[key])
-
-    def contains_item(self, name: str):
-        return super().contains_item(name, item_class=self._item_class)
+    def attrs(self) -> Dict:
+        return {v: self._ds[v].attrs for v in self.names}
 
     @property
-    def _item_class(self):
-        return ItemClass.FEATURE
+    def time(self) -> pd.DatetimeIndex:
+        return self._ds.time
 
     @property
-    def _feature_names(self):
-        return self.ts._feature_names
+    def shape(self) -> pd.DatetimeIndex:
+        return self._ds.to_dataframe().shape
 
     @property
-    def _target_names(self):
-        return []
-
-    def add_features(
-        self,
-        data: mikeio.DataArray | pd.DataFrame | xr.Dataset = None,
-        names: Optional[List[str]] = None,
-        time=None,
-        attrs=None,
-        join="inner",
-    ):
-        self.ts._add_items(
-            data,
-            names=names,
-            time=time,
-            feature_or_target=ItemClass.FEATURE,
-            attrs=attrs,
-            join=join,
-        )
-
-
-class TimeseriesTargets(_TimeseriesData):
-    def __init__(self, ts: Timeseries):
-        self.ts = ts
-
-    def __setitem__(self, key, value):
-        if key in self._target_names:
-            self.ts._ds[key].values = value
-        else:
-            self.add_targets(value, names=[key])
-
-    def contains_item(self, name: str):
-        return super().contains_item(name, item_class=self._item_class)
+    def names(self) -> List[str]:
+        return self.feature_names + self.target_names
 
     @property
-    def _item_class(self):
-        return ItemClass.TARGET
+    def values(self) -> List[str]:
+        return self._ds.to_dataframe().values
 
     @property
-    def _feature_names(self):
-        return []
+    def item_class(self) -> ItemClass:
+        return self._item_class
 
     @property
-    def _target_names(self):
-        return self.ts._target_names
+    def feature_names(self) -> List[str]:
+        return self._feature_names
 
-    def add_targets(
-        self,
-        data,
-        names=None,
-        time=None,
-        attrs=None,
-        join="inner",
-    ):
-        self.ts._add_items(
-            data,
-            names=names,
-            time=time,
-            feature_or_target=ItemClass.TARGET,
-            attrs=attrs,
-            join=join,
-        )
+    @property
+    def target_names(self) -> List[str]:
+        return self._target_names
 
 
-class TimeseriesItem(_BaseFunctions):
+class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     """Non-public xr.DataArray view class for item based operations"""
 
-    def __init__(self, ts: Timeseries, key):
-        self.ts = ts
-        self.key = key
+    def __init__(
+        self,
+        data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
+        key: str,
+    ):
+        ds = self._type_to_ds(data)
+        self._as_array = ds[key]
 
     def _repr_html_(self):
         repr_str = array_repr_html(self, self.key)
@@ -1335,33 +1401,29 @@ class TimeseriesItem(_BaseFunctions):
         return repr_str
 
     def __repr__(self) -> str:
-        return self.ts._ds[self.key].__repr__()
+        return self._as_array.__repr__()
 
     @property
     def values(self):
-        return self.ts._ds[self.key].values
+        return self._as_array.values
 
     @property
     def time(self):
-        return self.ts.time
-
-    @values.setter
-    def values(self, other: Timeseries):
-        self.ts._ds[self.key].values = other
+        return self._as_array.time
 
     @property
     def attrs(self):
-        return self.ts._ds[self.key].attrs
+        return self._as_array.attrs
 
-    @attrs.setter
-    def attrs(self, value):
-        self.ts._ds[self.key].attrs = value
+    @values.setter
+    def values(self, other: TimeseriesItem):
+        self._as_array.values = other
 
     def to_xarray(self) -> xr.DataArray:
-        return self.ts._ds[self.key]
+        return self._as_array
 
     def to_dataframe(self) -> pd.DataFrame:
-        return self.to_xarray().to_dataframe()
+        return self._as_array.to_dataframe()
 
     def to_series(self) -> pd.Series:
-        return self.to_xarray().to_series()
+        return self._as_array.to_series()

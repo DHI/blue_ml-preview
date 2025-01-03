@@ -10,7 +10,7 @@ from sklearn.base import (
 
 from blue_ml.io._io import ZipIO
 
-from .._timeseries import Timeseries, _TimeseriesData
+from .._timeseries import Timeseries, TimeseriesData
 
 
 def read(filename: str):
@@ -96,7 +96,7 @@ class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerM
     def _check_features_format_(self, x: Union[pd.DataFrame, Timeseries]):
         if isinstance(x, pd.DataFrame):
             self.feature_names_in_ = x.columns
-        elif isinstance(x, Timeseries) | isinstance(x, _TimeseriesData):
+        elif isinstance(x, Timeseries) | isinstance(x, TimeseriesData):
             self.feature_names_in_ = x.names
         else:
             raise ValueError(

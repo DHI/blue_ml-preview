@@ -2,7 +2,7 @@ from typing import Dict, List
 from tensorflow.keras.layers import Concatenate, Layer, Dense, LSTM  # type: ignore
 from tensorflow.keras import Model, Input, Sequential  # type: ignore
 
-from blue_ml.timeseries import Timeseries
+from blue_ml.timeseries.timeseries import Timeseries
 from blue_ml.machinelearning.architectures.keras.base_class import (
     BlueKerasSequential,
     BlueKerasFunctional,

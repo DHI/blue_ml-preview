@@ -13,3 +13,31 @@ def test_pipeline_with_two_transforms(
     assert "a_X" in ts.features.names
     assert "a_Y" in ts.features.names
     assert "a" not in ts.features.names
+
+
+def test_pipeline_order(pipeline_modifying_attrs, simple_timeseries_with_units):
+    ts = pipeline_modifying_attrs.fit_transform(simple_timeseries_with_units)
+
+    assert ts.attrs == {
+        "a": {"units": "neg_u"},
+        "b": {"units": "neg_u"},
+        "c": {"units": "u"},
+    }
+    assert np.allclose(ts["a"].values, np.array([-1, -2, -5, -1, -1, -3]))
+    assert np.allclose(ts["b"].values, np.array([-3, -1, -2, -1, -5, -1]))
+    assert np.allclose(ts["c"].values, np.array([6, 4, 1, 0, 2, 0]))
+
+
+def test_pipeline_order_inverted(
+    pipeline_modifying_attrs_inverted, simple_timeseries_with_units
+):
+    ts = pipeline_modifying_attrs_inverted.fit_transform(simple_timeseries_with_units)
+
+    assert ts.attrs == {
+        "a": {"units": "neg_u"},
+        "b": {"units": "neg_u"},
+        "c": {"units": "u"},
+    }
+    assert np.allclose(ts["a"].values, np.array([0, -1, -4, 0, 0, -2]))
+    assert np.allclose(ts["b"].values, np.array([-2, 0, -1, 0, -4, 0]))
+    assert np.allclose(ts["c"].values, np.array([6, 4, 1, 0, 2, 0]))

@@ -50,12 +50,12 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     def __repr__(self):
         return self._ds.__repr__().replace(
-            "xarray.Dataset", f"Timeseries.{self.item_class}View"
+            "xarray.Dataset", f"TimeseriesData.{self.item_class.name}View"
         )
 
     def _repr_html_(self):
         return self._ds._repr_html_().replace(
-            "xarray.Dataset", f"Timeseries.{self.item_class}View"
+            "xarray.Dataset", f"TimeseriesData.{self.item_class.name}View"
         )
 
     def __getitem__(

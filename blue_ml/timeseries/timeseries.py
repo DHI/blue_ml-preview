@@ -16,11 +16,31 @@ from typing import Dict, List, Literal, Optional, Tuple, Union, Sequence, Iterab
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
-from blue_ml.timeseries._report import TimeseriesReport
-from blue_ml.timeseries._repr_hook import (
-    dataset_repr,
-    dataset_repr_html,
+from html import escape
+from xarray.core.formatting_html import (
+    dim_section,
+    coord_section,
+    datavar_section,
+    attr_section,
+    _obj_repr,
+    _get_indexes_dict,
 )
+from xarray.core.formatting import (
+    render_human_readable_nbytes,
+    _calculate_col_width,
+    OPTIONS,
+    pretty_print,
+    dim_summary_limited,
+    coords_repr,
+    unindexed_dims_repr,
+    data_vars_repr,
+    _get_boolean_with_default,
+    filter_nondefault_indexes,
+    indexes_repr,
+    attrs_repr,
+)
+
+from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
 from blue_ml.timeseries.timeseries_data import TimeseriesData
@@ -216,13 +236,76 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             return self.to_dataframe().iloc[:, self._pointer - 1]
         raise StopIteration
 
-    def __repr__(self):
-        repr_str = dataset_repr(self)
-        return repr_str
+    def __repr__(self) -> str:
+        ds = self._ds
 
-    def _repr_html_(self):
-        repr_str = dataset_repr_html(self)
-        return repr_str
+        nbytes_str = render_human_readable_nbytes(ds.nbytes)
+        summary = [f"<blue_ml.Timeseries> Size: {nbytes_str}"]
+
+        col_width = _calculate_col_width(ds.variables)
+        max_rows = OPTIONS["display_max_rows"]
+
+        dims_start = pretty_print("Dimensions:", col_width)
+        dims_values = dim_summary_limited(
+            ds, col_width=col_width + 1, max_rows=max_rows
+        )
+        summary.append(f"{dims_start}({dims_values})")
+
+        if ds.coords:
+            summary.append(
+                coords_repr(ds.coords, col_width=col_width, max_rows=max_rows)
+            )
+
+        unindexed_dims_str = unindexed_dims_repr(ds.dims, ds.coords, max_rows=max_rows)
+        if unindexed_dims_str:
+            summary.append(unindexed_dims_str)
+
+        summary.append(
+            data_vars_repr(
+                self.features._ds,
+                col_width=col_width,
+                max_rows=max_rows,
+                title="Features",
+            )
+        )
+
+        summary.append(
+            data_vars_repr(
+                self.targets._ds,
+                col_width=col_width,
+                max_rows=max_rows,
+                title="Targets",
+            )
+        )
+
+        display_default_indexes = _get_boolean_with_default(
+            "display_default_indexes", False
+        )
+        xindexes = filter_nondefault_indexes(
+            _get_indexes_dict(ds.xindexes), not display_default_indexes
+        )
+        if xindexes:
+            summary.append(indexes_repr(xindexes, max_rows=max_rows))
+
+        if ds.attrs:
+            summary.append(attrs_repr(ds.attrs, max_rows=max_rows))
+
+        return "\n".join(summary)
+
+    def _repr_html_(self) -> str:
+        """xr.core.formatting_html"""
+        ds = self._ds
+        obj_type = "blue_ml.Timeseries"
+        header_components = [f"<div class='xr-obj-type'>{escape(obj_type)}</div>"]
+        sections = [
+            dim_section(ds),
+            coord_section(ds.coords),
+            datavar_section(self.features._ds, name="Features"),
+            datavar_section(self.targets._ds, name="Targets"),
+            attr_section(ds.attrs),
+        ]
+
+        return _obj_repr(ds, header_components, sections)
 
     @property
     def shape(self):

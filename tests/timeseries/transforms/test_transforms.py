@@ -203,6 +203,16 @@ class TestReplaceZeroWithValue:
         assert 1e-8 not in transformed_ts["b"].values
         assert 1e-8 in transformed_ts["c"].values
 
+    def test_keep_attrs(self, simple_timeseries_with_attrs):
+        transformer = ReplaceZerosWithValue(items=["a", "b"])
+        transformed_ts = transformer.fit_transform(simple_timeseries_with_attrs)
+        assert transformed_ts.attrs == {
+            "a": {"k_test": "value_1"},
+            "b": {"k_test": "value_2"},
+            "c": {},
+            "z": {},
+        }
+
 
 class TestFFTHarmonics:
     def test_returns_timeseries(

@@ -302,6 +302,10 @@ class ReplaceZerosWithValue(GenericFeatureTransformer):
         new_target_names = list(set(x.targets.names).intersection(set(df.columns)))
         if len(new_target_names) > 0:
             x_out.add_targets(df[new_target_names], overwrite=True)
+
+        # Set/Update attrs
+        if x.attrs is not None:
+            x_out.set_attrs_by_item(x.attrs)
         return x_out
 
 

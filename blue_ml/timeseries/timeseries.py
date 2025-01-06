@@ -207,22 +207,37 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             else:
                 feature_names = list(set(self._feature_names).intersection(set(key)))
                 target_names = list(set(self._target_names).intersection(set(key)))
+                selected_names = feature_names + target_names
 
                 features_as_df = self.features.to_dataframe()
                 targets_as_df = self.targets.to_dataframe()
 
-                if len(feature_names) > 0 and len(target_names) > 0:
-                    features_as_df = features_as_df.loc[:, feature_names]
-                    targets_as_df = targets_as_df.loc[:, target_names]
-                    return Timeseries(
-                        features=features_as_df, targets=targets_as_df, attrs=self.attrs
-                    )
-                elif len(feature_names) > 0 and len(target_names) == 0:
-                    features_as_df = features_as_df.loc[:, feature_names].copy()
-                    return TimeseriesData(features_as_df, item_class=ItemClass.FEATURE)
-                elif len(feature_names) == 0 and len(target_names) > 0:
-                    targets_as_df = targets_as_df.loc[:, target_names].copy()
-                    return TimeseriesData(targets_as_df, item_class=ItemClass.TARGET)
+                if len(selected_names) > 0:
+                    selected_attrs = {
+                        name_i: self.attrs[name_i] for name_i in selected_names
+                    }
+                    if len(feature_names) > 0 and len(target_names) > 0:
+                        features_as_df = features_as_df.loc[:, feature_names]
+                        targets_as_df = targets_as_df.loc[:, target_names]
+                        return Timeseries(
+                            features=features_as_df,
+                            targets=targets_as_df,
+                            attrs=selected_attrs,
+                        )
+                    elif len(target_names) == 0:
+                        features_as_df = features_as_df.loc[:, feature_names].copy()
+                        tsdata = TimeseriesData(
+                            features_as_df, item_class=ItemClass.FEATURE
+                        )
+                        tsdata.attrs = selected_attrs
+                        return tsdata
+                    elif len(feature_names) == 0:
+                        targets_as_df = targets_as_df.loc[:, target_names].copy()
+                        tsdata = TimeseriesData(
+                            targets_as_df, item_class=ItemClass.TARGET
+                        )
+                        tsdata.attrs = selected_attrs
+                        return tsdata
                 else:
                     raise ValueError("The passed variables are not found in Timeseries")
 

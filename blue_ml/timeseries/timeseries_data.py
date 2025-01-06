@@ -81,6 +81,14 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def attrs(self) -> Dict:
         return {v: self._ds[v].attrs for v in self.names}
 
+    @attrs.setter
+    def attrs(self, attrs: dict):
+        if isinstance(attrs, dict):
+            for item_name_i, attrs_i in attrs.items():
+                self._ds[item_name_i].attrs.update(attrs_i)
+        else:
+            raise ValueError("attrs must be a dictionary")
+
     @property
     def time(self) -> pd.DatetimeIndex:
         return self._ds.time

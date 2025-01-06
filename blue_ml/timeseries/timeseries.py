@@ -109,9 +109,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         attrs: Optional[Dict] = None,
         **kwargs,
     ):
+        passed_attrs = attrs is not None
+        if not passed_attrs:
+            attrs = {}
+
         self._ds = self._load_data_from_similar_class(data)
         if isinstance(data, Timeseries):
-            if attrs is not None and data.attrs is not None:
+            if passed_attrs and data.attrs is not None:
                 warnings.warn(
                     "This type already contains attributes, so the passed 'attrs' argument will be ignored.",
                     UserWarning,
@@ -556,7 +560,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         return ts
 
-    def set_attrs_by_item(self, attrs: Union[None, Dict[str, dict]]):
+    def set_attrs_by_item(self, attrs: Dict[str, dict]):
         """Set metadata for items in Timeseries.
 
         Parameters
@@ -564,9 +568,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         attrs : dictionary
             Mapping between item (str) to attr_dict (dict)
         """
-        if attrs is None:
-            attrs = {}
-
         if isinstance(attrs, dict):
             for item_name_i, attrs_i in attrs.items():
                 self._ds[item_name_i].attrs = attrs_i

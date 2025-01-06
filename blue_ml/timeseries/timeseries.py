@@ -763,23 +763,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                     data = xr.merge([data, ts_data._ds], join=join, compat="override")
                 self.features = TimeseriesData(data, item_class)
 
-        def update_attributes(attrs: Dict[str, Dict]):
-            if attrs is not None:
-                for item_name, attrs_i in attrs.items():
-                    if item_name not in self.names:
-                        raise ValueError(
-                            f"Item '{item_name}' not found in dataset. Attributes must be mapped to items."
-                        )
-                    else:
-                        self._ds[item_name].attrs.update(attrs_i)
-
         incoming_item_names = list(data.data_vars)
-
         item_names = overwrite_existing_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data[incoming_item_names], join)
         update_timeseries_data(data, join)
-        update_attributes(attrs)
+        if attrs is not None:
+            self.set_attrs_by_item(attrs)
         self._validate_data()
 
     def add_features(

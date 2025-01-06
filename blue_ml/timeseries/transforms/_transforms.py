@@ -402,6 +402,8 @@ class FFTHarmonics(LimitedFeatureTransformer):
                 new_name = item.update_name(suffix=f"cos{i}")
                 attributes[new_name] = x_out[item_name].attrs
                 attributes[new_name]["name"] = new_name
+                attributes[new_name]["units"] = None
+                attributes[new_name]["eumUnit"] = None
 
                 new_data.append(
                     xr.DataArray(
@@ -456,16 +458,20 @@ class DecomposeDirections(LimitedFeatureTransformer):
             new_item_name_x = item_alias.update_name(suffix=self.suffix_x)
             new_item_name_y = item_alias.update_name(suffix=self.suffix_y)
 
+            values = x_out[name].values
+            item_attrs = x_out[name].attrs
+            item_attrs["units"] = None
+            item_attrs["eumUnit"] = None
             transformed_data = pd.DataFrame(
                 {
-                    new_item_name_x: np.cos(x_out[name].values),
-                    new_item_name_y: np.sin(x_out[name].values),
+                    new_item_name_x: np.cos(values),
+                    new_item_name_y: np.sin(values),
                 },
                 index=x_out.time,
             )
             new_attrs = {
-                new_item_name_x: x_out[name].attrs,
-                new_item_name_y: x_out[name].attrs,
+                new_item_name_x: item_attrs,
+                new_item_name_y: item_attrs,
             }
             if x_out.contains_item(name, item_class=ItemClass.FEATURE):
                 x_out.add_features(transformed_data, attrs=new_attrs)

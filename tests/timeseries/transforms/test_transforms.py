@@ -286,6 +286,19 @@ class TestDecomposeDirections:
         assert "a_X" in ts_T.names
         assert "a_Y" in ts_T.names
 
+    def test_keep_attributes(
+        self, simple_timeseries_with_attrs, initialized_decompose_directions_transformer
+    ):
+        transformed_ts = initialized_decompose_directions_transformer.fit_transform(
+            simple_timeseries_with_attrs
+        )
+        transformed_ts.attrs == {
+            "a": {"k_test": "value_1"},
+            "b": {"k_test": "value_2"},
+            "c": {},
+            "z": {},
+        }
+
 
 class TestOtherTransforms:
     def test_AssertNames(self, simple_timeseries):

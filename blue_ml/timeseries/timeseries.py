@@ -570,11 +570,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         """
         if isinstance(attrs, dict):
             for item_name_i, attrs_i in attrs.items():
-                self._ds[item_name_i].attrs = attrs_i
+                self._ds[item_name_i].attrs.update(attrs_i)
                 if self.contains_item(item_name_i, ItemClass.FEATURE):
-                    self.features._ds[item_name_i].attrs = attrs_i
+                    self.features._ds[item_name_i].attrs.update(attrs_i)
                 elif self.contains_item(item_name_i, ItemClass.TARGET):
-                    self.targets._ds[item_name_i].attrs = attrs_i
+                    self.targets._ds[item_name_i].attrs.update(attrs_i)
         else:
             raise ValueError("attrs must be a dictionary")
 

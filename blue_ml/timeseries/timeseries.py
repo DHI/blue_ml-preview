@@ -963,12 +963,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     @property
     def attrs(self) -> Dict:
         """Dictionary of global attributes on this dataset"""
-        current_attrs = {v: self._ds[v].attrs for v in self.names}
-        combined_attrs = {k: v for d in current_attrs.values() for k, v in d.items()}
-        if len(combined_attrs) == 0:
+        attrs_ = {v: self._ds[v].attrs for v in self.names}
+        if all([attrs_i == {} for attrs_i in attrs_.values()]):
             return None
         else:
-            return current_attrs
+            return attrs_
 
     @property
     def is_classified(self) -> bool:

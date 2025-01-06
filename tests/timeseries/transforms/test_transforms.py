@@ -292,8 +292,9 @@ class TestDecomposeDirections:
         transformed_ts = initialized_decompose_directions_transformer.fit_transform(
             simple_timeseries_with_attrs
         )
-        transformed_ts.attrs == {
-            "a": {"k_test": "value_1"},
+        assert transformed_ts.attrs == {
+            "a_X": {"k_test": "value_1", "units": None, "eumUnit": None},
+            "a_Y": {"k_test": "value_1", "units": None, "eumUnit": None},
             "b": {"k_test": "value_2"},
             "c": {},
             "z": {},

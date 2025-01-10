@@ -16,6 +16,7 @@ dependencies = [
     "darts>=0.30",
     "plotly",
     "optuna",
+    "seaborn",
 ]
 
 authors = [

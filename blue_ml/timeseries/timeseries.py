@@ -1129,9 +1129,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         Parameters
         ----------
-        from_item : BlueItem
+        from_item : ItemAlias
             Item to copy the attributes from
-        to_item : BlueItem
+        to_item : ItemAlias
             Target item to copy the attributes to
         unchanged : Optional[Union[str, List[str]]], optional
             attributes that should not be changed in the target item, by default ["name"]

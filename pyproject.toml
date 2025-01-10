@@ -15,6 +15,7 @@ dependencies = [
     "mikeio>=2.0",
     "darts>=0.30",
     "plotly",
+    "optuna",
 ]
 
 authors = [

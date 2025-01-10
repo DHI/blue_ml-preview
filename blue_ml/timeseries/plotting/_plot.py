@@ -10,7 +10,7 @@ from typing import Literal, Union, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from blue_ml.timeseries import Timeseries
-    from blue_ml.timeseries.timeseries_item import ItemAlias
+from blue_ml.timeseries.timeseries_item import ItemAlias
 
 
 class _Plotter:

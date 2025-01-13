@@ -31,7 +31,7 @@ import pandas as pd
 from dateutil.relativedelta import relativedelta
 
 if TYPE_CHECKING:
-    from ._timeseries import Timeseries
+    from blue_ml.timeseries import Timeseries
 
 
 class _PrettyReport:

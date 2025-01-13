@@ -7,7 +7,7 @@ import numpy as np
 import plotly.graph_objects as go
 
 if TYPE_CHECKING:
-    from .._timeseries import Timeseries
+    from blue_ml.timeseries import Timeseries
 
 
 class _Plotter:

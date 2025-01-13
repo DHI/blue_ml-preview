@@ -1,7 +1,7 @@
-from abc import ABC, abstractmethod
-from typing import Any, Dict, Iterable, List, Union
-
 import pandas as pd
+
+from abc import ABC, abstractmethod
+from typing import Any, Dict, List, Union
 from sklearn.base import (
     BaseEstimator,
     OneToOneFeatureMixin,
@@ -9,8 +9,7 @@ from sklearn.base import (
 )
 
 from blue_ml.io._io import ZipIO
-
-from .._timeseries import Timeseries, TimeseriesData
+from blue_ml.timeseries.timeseries import Timeseries, TimeseriesData
 
 
 def read(filename: str):
@@ -37,7 +36,9 @@ def write(cls, filename: str):
 setattr(BaseEstimator, "write", write)
 
 
-def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, List]]):
+def select_items_from_attrs(
+    x: Timeseries, attr_equals: Dict[str, Union[str, List]]
+) -> List[str]:
     """For a given Timeseries object, select the items that have the specified attributes
 
     Parameters
@@ -53,40 +54,25 @@ def select_items_from_attrs(x: Timeseries, attr_equals: Dict[str, Union[str, Lis
     items : list of str
         List of matching items
     """
-    data_vars = x.names
     items = []
-    # Loop through the variables in Timeseries
-    for i in data_vars:
-        # Loop through the attribute keys to compare
-        for k, v in attr_equals.items():
-            # Make sure we have a list
-            if not isinstance(v, list):
-                v = [v]
-            # Loop through the list
-            for vi in v:
-                # Compare teh attribute of the variable to the value(s) specified
-                if k in x._ds[i].attrs and vi == x._ds[i].attrs[k]:
-                    # If found, save to list
-                    items.append(i)
+    for name in x.names:
+        for k, v_ in attr_equals.items():
+            if not isinstance(v_, list):
+                v_ = [v_]
+            for v in v_:
+                if k in x[name].attrs.keys() and v == x[name].attrs[k]:
+                    items.append(name)
+
+    if len(items) == 0:
+        raise ValueError("No items were found with matching attributes")
     return items
 
 
 class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
     """Transformer class to be used in the pipeline"""
 
-    def __init__(
-        self,
-        items: Union[Iterable[str], str] = None,
-        attr_equals: Dict[str, Union[str, List]] = None,
-    ):
-        self.items = items
-        self.attr_equals = attr_equals
-
     def fit(self, x: Any = None, y: Any = None):
-        # Custom attribute to track if the estimator is fitted
         self._is_fitted = True
-        self.n_features_in_ = x.shape[1]
-        self.feature_names_in_ = x.names
         return self
 
     @abstractmethod
@@ -124,20 +110,34 @@ class GenericFeatureTransformer(_FeatureTransformer):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
 
-        assert not (
-            items_in_args and attr_equals_in_args
-        ), "Define none or only one of {items, attr_equals}. Not both."
-
-        if items_in_args:
-            self.items = args["items"]
-            self.attr_equals = None
-            assert self.items is not None, "items cannot be None"
-        elif attr_equals_in_args:
-            self.items = None
-            self.attr_equals = args["attr_equals"]
-            assert self.attr_equals is not None, "attr_equals cannot be None"
+        if not (items_in_args and attr_equals_in_args):
+            if items_in_args:
+                items = args["items"]
+                if items is None:
+                    raise ValueError("'items' cannot be None")
+                else:
+                    if not isinstance(items, list):
+                        items = [items]
+                    if all([isinstance(i, str) for i in items]):
+                        self.items = items
+                        self.attr_equals = None
+                    else:
+                        raise ValueError(
+                            "'items' must be a string or a list of strings"
+                        )
+            elif attr_equals_in_args:
+                attr_equals = args["attr_equals"]
+                if attr_equals is None:
+                    raise ValueError("'attr_equals' cannot be None")
+                else:
+                    self.items = None
+                    self.attr_equals = attr_equals
+            else:
+                self.items = self.attr_equals = None
         else:
-            self.items = self.attr_equals = None
+            raise ValueError(
+                "Define none or only one of {items, attr_equals}. Not both."
+            )
 
     def _get_items_to_transform(self, x: Timeseries) -> List:
         items_is_not_none = self.items is not None
@@ -147,21 +147,17 @@ class GenericFeatureTransformer(_FeatureTransformer):
         if items_is_not_none and isinstance(self.items, list):
             items_is_not_none = len(self.items) > 0
         attr_equals_is_not_none = self.attr_equals is not None
-        assert not (
-            items_is_not_none and attr_equals_is_not_none
-        ), "Define none or only one of {items, attr_equals}. Not both."
 
         if items_is_not_none or attr_equals_is_not_none:
             if attr_equals_is_not_none:
                 items = select_items_from_attrs(x, self.attr_equals)
             else:
-                if isinstance(self.items, str):
-                    items = [self.items]
-                else:
-                    assert isinstance(
-                        self.items, list
-                    ), "items must be a string or a list of strings"
-                    items = self.items
+                items = self.items
+                items_not_found = set(items).difference(set(x.names))
+                if len(items_not_found) > 0:
+                    raise ValueError(
+                        f"Too many items were passed. The following are not present in timeseries: {items_not_found}"
+                    )
         else:
             items = x.names
 
@@ -173,18 +169,32 @@ class LimitedFeatureTransformer(_FeatureTransformer):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
 
-        assert (
-            items_in_args != attr_equals_in_args
-        ), "Either items or attr_equals need to be passed, but not both."
-
-        if items_in_args:
-            self.items = args["items"]
-            self.attr_equals = None
-            assert self.items is not None, "items cannot be None"
+        if items_in_args != attr_equals_in_args:
+            if items_in_args:
+                items = args["items"]
+                if items is None:
+                    raise ValueError("'items' cannot be None")
+                else:
+                    if not isinstance(items, list):
+                        items = [items]
+                    if all([isinstance(i, str) for i in items]):
+                        self.items = items
+                        self.attr_equals = None
+                    else:
+                        raise ValueError(
+                            "'items' must be a string or a list of strings"
+                        )
+            else:
+                attr_equals = args["attr_equals"]
+                if attr_equals is None:
+                    raise ValueError("'attr_equals' cannot be None")
+                else:
+                    self.items = None
+                    self.attr_equals = attr_equals
         else:
-            self.items = None
-            self.attr_equals = args["attr_equals"]
-            assert self.attr_equals is not None, "attr_equals cannot be None"
+            raise ValueError(
+                "Either 'items' or 'attr_equals' need to be passed, but not both."
+            )
 
     def _get_items_to_transform(self, x: Timeseries) -> List:
         items_is_none = self.items is None
@@ -193,20 +203,15 @@ class LimitedFeatureTransformer(_FeatureTransformer):
         # where items turns into an empy list
         if (not items_is_none) and isinstance(self.items, list):
             items_is_none = len(self.items) == 0
-        attr_equals_is_none = self.attr_equals is None
-        assert (
-            items_is_none != attr_equals_is_none
-        ), "Either items or attr_equals need to be defined, but not both."
 
         if items_is_none:
             items = select_items_from_attrs(x, self.attr_equals)
         else:
-            if isinstance(self.items, str):
-                items = [self.items]
-            else:
-                items = self.items
-                assert isinstance(
-                    self.items, list
-                ), "items must be a string or a list of strings"
+            items = self.items
+            items_not_found = set(items).difference(set(x.names))
+            if len(items_not_found) > 0:
+                raise ValueError(
+                    f"Too many items were passed. The following are not present in timeseries: {items_not_found}"
+                )
 
         return list(items)

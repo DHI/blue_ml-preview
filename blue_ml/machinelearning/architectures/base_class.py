@@ -43,7 +43,7 @@ class BlueMLModel(ABC):
             pred_values = self.model.predict(X_)
 
         prediction = self._convert_numpy_to_dataarray(pred_values, series.time)
-        ts = Timeseries(features=series.features)
+        ts = Timeseries(features=series.features.to_dataframe())
         # TODO: check if the names of the predictions will always allow for this
         if "lead_time" in prediction.coords:
             for i, name in enumerate(prediction["lead_time"].values):
@@ -114,3 +114,11 @@ class BlueMLModel(ABC):
         None
         """
         ZipIO.write_zip(filename, {"blue_ml_model": self})
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @name.setter
+    def name(self, model_name: str):
+        self._name = model_name

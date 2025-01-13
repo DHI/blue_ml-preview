@@ -10,10 +10,9 @@ from scipy.signal import find_peaks
 from typing import Callable, Dict, List, Literal, Tuple, Union
 
 from blue_ml.analysis.utils import crosscorrelation
-from blue_ml.timeseries.preprocessing import BlueItem
-
-from .._timeseries import Timeseries, ItemClass
-from ._base_class import (
+from blue_ml.timeseries.timeseries_item import ItemAlias
+from blue_ml.timeseries.timeseries import Timeseries, ItemClass
+from blue_ml.timeseries.transforms._base_class import (
     GenericFeatureTransformer,
     LimitedFeatureTransformer,
     _SampleTransformer,
@@ -47,8 +46,15 @@ class AppliedFunction(GenericFeatureTransformer):
         x_out = x.copy()
 
         items = self._get_items_to_transform(x)
-        for item in items:
-            x_out._ds[item].values = self.func(x_out._ds[item].values)
+        new_values = {item: self.func(x_out[item].values) for item in items}
+
+        df = pd.DataFrame(new_values, index=x.time)
+        new_feature_names = list(set(x.features.names).intersection(set(items)))
+        if len(new_feature_names) > 0:
+            x_out.add_features(df[new_feature_names], overwrite=True)
+        new_target_names = list(set(x.targets.names).intersection(set(items)))
+        if len(new_target_names) > 0:
+            x_out.add_targets(df[new_target_names], overwrite=True)
         return x_out
 
 
@@ -69,22 +75,15 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
         x_out = x.copy()
 
         item_names = self._get_items_to_transform(x)
-        for item in item_names:
-            x_out._ds[item].values = (
-                x_out._ds[item].to_dataframe().diff(self.order).values.ravel()
-            )
+        for name in item_names:
+            new_values = x_out[name].to_dataframe().diff(self.order)
+            new_name = ItemAlias.from_variable_name(name).update_name(preffix="d")
+            new_values.columns = [new_name]
+            x_out.add_features(new_values, names=new_name, attrs=x_out[name].attrs)
 
-        x_out._ds = x_out._ds.dropna(dim="time", how="any")
-
-        renamer_dict = {
-            name: BlueItem.from_name_and_attrs(name, x_out[name].attrs).update_name(
-                preffix="d"
-            )
-            for name in item_names
-        }
-        x_out = x_out.rename(renamer_dict)
-
-        return x_out
+        new_features = x_out.features.to_dataframe().iloc[self.order :, :]
+        new_targets = x_out.targets.to_dataframe().iloc[self.order :, :]
+        return Timeseries(features=new_features, targets=new_targets, attrs=x_out.attrs)
 
 
 class CrossCorrelatedFeatures(GenericFeatureTransformer):
@@ -121,15 +120,13 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
             return list(range(max_lag + 1))
 
     @staticmethod
-    def _lagged_variable_name(item: BlueItem, lag: int) -> str:
+    def _lagged_variable_name(item: ItemAlias, lag: int) -> str:
         if lag > 0:
             return item.update_name(suffix=f"L{lag}", appendix_sep=".")
         else:
             return item.name
 
-    def shift_feature(
-        self, y: np.ndarray, feature: pd.Series, feature_attrs: dict
-    ) -> pd.DataFrame:
+    def shift_feature(self, y: np.ndarray, feature: pd.Series) -> pd.DataFrame:
         ccf_as_series = crosscorrelation(x=feature.values, y=y, nlags=self.max_n_lags)
         ccf_as_series.name = feature.name
         corr_is_significant = ccf_as_series.abs().max() > self.cc_threshold
@@ -137,7 +134,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         max_lag = -ccf_as_series.abs().idxmax()
         corr_is_temporally_reasonable = max_lag > 0
         if corr_is_significant and corr_is_temporally_reasonable:
-            item = BlueItem.from_name_and_attrs(feature.name, feature_attrs)
+            item = ItemAlias.from_variable_name(feature.name)
             shifted_features = {}
             for lag in self._lags_to_include(max_lag):
                 new_name = self._lagged_variable_name(item, lag)
@@ -157,8 +154,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
         return data_as_ds
 
     def transform(self, x: Timeseries, **params):
-        datavars = x.names
-        attributes = {var: x._ds[var].attrs for var in datavars}
+        attributes = {var: x[var].attrs for var in x.names}
 
         features_as_df = x.features.to_dataframe().copy()
         targets_as_df = x.targets.to_dataframe().copy()
@@ -169,8 +165,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
                 y = targets_as_df.iloc[:, 0].values
                 for name in x._feature_names:
                     x_i = x.features.to_dataframe()[name]
-                    attrs_i = x.features[name].attrs
-                    shifted_feature = self.shift_feature(y, x_i, attrs_i)
+                    shifted_feature = self.shift_feature(y, x_i)
                     for new_name in shifted_feature.columns:
                         if name != new_name:
                             attributes[new_name] = attributes[name]
@@ -217,7 +212,6 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
     ):
         self._load_items_and_attr_equals(kwargs)
 
-        # Parse kw
         if isinstance(lags, int):
             lags = [lags]
         self.lags = lags
@@ -234,9 +228,9 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
             idx = items_ordered.index(item)
             for lag in self.lags:
                 ds_lagged = x[item].to_series().shift(-lag)
-                name_lagged = BlueItem.from_name_and_attrs(
-                    item, x[item].attrs
-                ).update_name(suffix=f"T{lag}")
+                name_lagged = ItemAlias.from_variable_name(item).update_name(
+                    suffix=f"T{lag}"
+                )
                 # Load and udpate attrs per item
                 attrs = x[item].attrs
                 attrs.update({"lag": lag})
@@ -287,12 +281,18 @@ class ReplaceZerosWithValue(GenericFeatureTransformer):
 
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
-
         items = self._get_items_to_transform(x)
-        for item in items:
-            x_out._ds[item].values = self.replace_zero_with_value(
-                x_out._ds[item].values
-            )
+        new_values = {
+            item: self.replace_zero_with_value(x_out[item].values) for item in items
+        }
+
+        df = pd.DataFrame(new_values, index=x.time)
+        new_feature_names = list(set(x.features.names).intersection(set(df.columns)))
+        if len(new_feature_names) > 0:
+            x_out.add_features(df[new_feature_names], overwrite=True)
+        new_target_names = list(set(x.targets.names).intersection(set(df.columns)))
+        if len(new_target_names) > 0:
+            x_out.add_targets(df[new_target_names], overwrite=True)
         return x_out
 
 
@@ -331,10 +331,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
         self._peak_distance = peak_distance
         self._peak_prominence = peak_prominence
 
-    def important_periods(self) -> List[float]:
-        return [1 / f for f in self.important_frequencies]
-
-    def get_frequency_arrays(
+    def _get_frequency_arrays(
         self, signal: np.ndarray
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         def _extract_positive_frequencies(a: np.array) -> np.array:
@@ -351,17 +348,17 @@ class FFTHarmonics(LimitedFeatureTransformer):
 
         return xf_plus, yf_plus, yf_plus_n
 
-    def get_peak_indices(self, yf_n: np.ndarray) -> np.ndarray:
+    def _get_peak_indices(self, yf_n: np.ndarray) -> np.ndarray:
         peak_indices, _ = find_peaks(
             yf_n, prominence=self._peak_prominence, distance=self._peak_distance
         )
 
         return peak_indices
 
-    def get_important_components(self, signal: np.ndarray) -> np.ndarray:
+    def _get_important_components(self, signal: np.ndarray) -> np.ndarray:
         n_steps = len(signal)
-        xf, yf, yf_n = self.get_frequency_arrays(signal)
-        freq_peak_indices = self.get_peak_indices(yf_n)
+        xf, yf, yf_n = self._get_frequency_arrays(signal)
+        freq_peak_indices = self._get_peak_indices(yf_n)
         important_freqs = [(xf * self._PERIOD) for xf in xf[freq_peak_indices]]
         important_phases = [np.angle(yf) for yf in yf[freq_peak_indices]]
         important_amplitudes = [
@@ -382,11 +379,9 @@ class FFTHarmonics(LimitedFeatureTransformer):
         attributes = {}
         new_data = []
         for item_name in item_names:
-            signal = x_out._ds[item_name].values
-            item = BlueItem.from_name_and_attrs(
-                name=item_name, attrs=x_out._ds[item_name].attrs
-            )
-            important_components = self.get_important_components(signal)
+            signal = x_out[item_name].values
+            item = ItemAlias.from_variable_name(name=item_name)
+            important_components = self._get_important_components(signal)
             for i, components_i in enumerate(important_components, start=1):
                 freq_i, phase_i, amp_i = components_i
                 # We only select the cosine columns since they correspond to the real component
@@ -444,24 +439,25 @@ class DecomposeDirections(LimitedFeatureTransformer):
 
         item_names = self._get_items_to_transform(x)
         for name in item_names:
-            transform_data = x_out._ds[name]
-
-            mood_item = BlueItem.from_name_and_attrs(name, attrs=x_out[name].attrs)
-            new_item_name_x = mood_item.update_name(suffix=self.suffix_x)
-            new_item_name_y = mood_item.update_name(suffix=self.suffix_y)
+            item_alias = ItemAlias.from_variable_name(name)
+            new_item_name_x = item_alias.update_name(suffix=self.suffix_x)
+            new_item_name_y = item_alias.update_name(suffix=self.suffix_y)
 
             transformed_data = pd.DataFrame(
                 {
-                    new_item_name_x: np.cos(transform_data),
-                    new_item_name_y: np.sin(transform_data),
+                    new_item_name_x: np.cos(x_out[name].values),
+                    new_item_name_y: np.sin(x_out[name].values),
                 },
                 index=x_out.time,
             )
-
+            new_attrs = {
+                new_item_name_x: x_out[name].attrs,
+                new_item_name_y: x_out[name].attrs,
+            }
             if x_out.contains_item(name, item_class=ItemClass.FEATURE):
-                x_out.add_features(transformed_data)
+                x_out.add_features(transformed_data, attrs=new_attrs)
             elif x_out.contains_item(name, item_class=ItemClass.TARGET):
-                x_out.add_targets(transformed_data)
+                x_out.add_targets(transformed_data, attrs=new_attrs)
 
             x_out = x_out.drop(name)
 
@@ -722,8 +718,11 @@ class _SkScalerWrapper(GenericFeatureTransformer):
     def transform(self, x: Timeseries, **params):
         # [Timeseries | Timeseries.features | Timeseries.targets] to Timeseries
         x_out = x.copy()
-        # Fit scaler per item
         for item in self.item_method.keys():
+            # TODO: This might raise an error when running _validate_data() since the
+            # values are updated only at item level. The solution is to use add_features()
+            # (or add_targets()) method instead. See other transformers for reference.
+            # (for instance AppliedFunction)
             if item in x_out.names:
                 sktrans = self.item_method[item]
                 old_values = x[item].values
@@ -740,6 +739,10 @@ class _SkScalerWrapper(GenericFeatureTransformer):
     def inverse_transform(self, x: Timeseries):
         x_out = x.copy()
         for item in self.item_method.keys():
+            # TODO: This might raise an error when running _validate_data() since the
+            # values are updated only at item level. The solution is to use add_features()
+            # (or add_targets()) method instead. See other transformers for reference.
+            # (for instance AppliedFunction)
             if item in x_out.names:
                 x_out[item].values = (
                     self.item_method[item]

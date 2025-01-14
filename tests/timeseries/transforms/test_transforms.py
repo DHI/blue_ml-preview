@@ -374,6 +374,27 @@ class TestOtherTransforms:
         assert "b" in ts_T.names
 
 
+class TestMinMaxScaler:
+    def test_returns_timeseries(self, simple_timeseries):
+        scaler = MinMaxScaler()
+        transformed_ts = scaler.fit_transform(simple_timeseries)
+        ts = scaler.inverse_transform(transformed_ts)
+
+        assert isinstance(transformed_ts, Timeseries)
+        assert isinstance(ts, Timeseries)
+        assert set(transformed_ts.names) == set(simple_timeseries.names)
+        assert ts == simple_timeseries
+
+    def test_transformation(self, timeseries_of_integers):
+        scaler = MinMaxScaler()
+        transformed_ts = scaler.fit_transform(timeseries_of_integers)
+        np.testing.assert_almost_equal(transformed_ts["a"].values[2], 1)
+        np.testing.assert_almost_equal(transformed_ts["a"].values[0], 0)
+        np.testing.assert_almost_equal(transformed_ts["a"].values[3], 0)
+        np.testing.assert_almost_equal(transformed_ts["c"].values[0], 1)
+        np.testing.assert_almost_equal(transformed_ts["c"].values[-1], 0)
+
+
 class TestScalers:
     @pytest.mark.parametrize(
         "trans",
@@ -390,8 +411,4 @@ class TestScalers:
         ts_T = trans.fit_transform(simple_timeseries)
         ts_iT = trans.inverse_transform(ts_T)
 
-        assert isinstance(ts_T, Timeseries)
-        assert isinstance(ts_iT, Timeseries)
-        assert ts_T.names == simple_timeseries.names
-        assert ts_iT.names == simple_timeseries.names
-        assert np.allclose(simple_timeseries.features.values, ts_iT.features.values)
+        assert simple_timeseries == ts_iT

@@ -75,7 +75,9 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return self._ds
 
     def drop(self, names: Union[List[str], str]):
-        self._ds = self._ds.drop_vars(names)
+        ts_data = self.copy()
+        ts_data._ds = ts_data._ds.drop_vars(names)
+        return ts_data
 
     def rename(self, renamer_dict: Dict[str, str]) -> TimeseriesData:
         ts_data = self.copy()

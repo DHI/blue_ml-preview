@@ -893,11 +893,31 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                     data = xr.merge([data, ts_data._ds], join=join, compat="override")
                 self.features = TimeseriesData(data, item_class)
 
+        def drop_cross_overwritten_items(incoming_item_names):
+            def drop_cross_overwritten_items_from_item_class(item_class_opposite):
+                if item_class_opposite is not None:
+                    names_already_present = set(item_class_opposite.names).intersection(
+                        set(incoming_item_names)
+                    )
+                    return item_class_opposite.drop(names_already_present)
+                else:
+                    return item_class_opposite
+
+            if item_class == ItemClass.FEATURE:
+                self.targets = drop_cross_overwritten_items_from_item_class(
+                    self.targets
+                )
+            elif item_class == ItemClass.TARGET:
+                self.features = drop_cross_overwritten_items_from_item_class(
+                    self.features
+                )
+
         incoming_item_names = list(data.data_vars)
         item_names = overwrite_existing_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data[incoming_item_names], join)
         update_timeseries_data(data, join)
+        drop_cross_overwritten_items(incoming_item_names)
         if attrs is not None:
             self.set_attrs_by_item(attrs)
         self._validate_data()

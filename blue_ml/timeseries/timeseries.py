@@ -187,13 +187,21 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._target_names = []
 
     def __eq__(self, other: Timeseries) -> bool:
-        values_are_equal = np.allclose(self.values, other.values)
-        names_are_equal = np.all(self.names == other.names)
+        # TODO: This is not sufficient. We change the order
+        have_same_variables = (
+            len(set(self.names).symmetric_difference(set(other.names))) == 0
+        )
+        values_are_equal = all(
+            [np.allclose(self[name].values, other[name].values) for name in self.names]
+        )
         time_is_equal = np.all(self.time == other.time)
         attrs_are_equal = np.all(self.attrs == other.attrs)
 
         return (
-            values_are_equal and names_are_equal and time_is_equal and attrs_are_equal
+            have_same_variables
+            and values_are_equal
+            and time_is_equal
+            and attrs_are_equal
         )
 
     def __getitem__(
@@ -674,15 +682,21 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         else:
             raise ValueError("attrs must be a dictionary")
 
-    def to_dataframe(self, contains_features_and_targets: bool = True) -> pd.DataFrame:
+    def to_dataframe(self) -> pd.DataFrame:
         df_out = self._ds.to_dataframe()
-        if contains_features_and_targets:
-            midx = [("Features", l) for l in self._feature_names] + [  # noqa: E741
-                ("Targets", l)
-                for l in self._target_names  # noqa: E741
-            ]
-
-            df_out.columns = pd.MultiIndex.from_tuples(midx)
+        feature_cols = [
+            col for col in df_out.columns if self.contains_item(col, ItemClass.FEATURE)
+        ]
+        target_cols = [
+            col for col in df_out.columns if self.contains_item(col, ItemClass.TARGET)
+        ]
+        midx = [("Features", col) for col in feature_cols] + [
+            ("Targets", col) for col in target_cols
+        ]
+        # The variables from _ds might be scrambled, so we need to make sure that
+        # we match values with columns
+        df_out = df_out[feature_cols + target_cols]
+        df_out.columns = pd.MultiIndex.from_tuples(midx)
 
         return df_out
 

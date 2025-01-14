@@ -483,6 +483,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
         return x_out
 
 
+# TODO: Delete? It looks redundant with MinMaxScaler
 class Scale(GenericFeatureTransformer):
     """Transformer to scale data
 
@@ -725,8 +726,7 @@ class _SkScalerWrapper(GenericFeatureTransformer):
         self.method = method
         self.method_args = method_args
 
-    def fit(self, x: Timeseries, y=None, **params):
-        items = self._get_items_to_transform(x)
+    def _set_item_method(self, x: Timeseries, items: List[str]):
         item_method = {}
         for item in items:
             item_method[item] = self.method(**self.method_args)
@@ -734,41 +734,36 @@ class _SkScalerWrapper(GenericFeatureTransformer):
             item_method[item].fit(x[item].values.reshape(-1, 1))
         self.item_method = item_method
 
-    def transform(self, x: Timeseries, **params):
-        # [Timeseries | Timeseries.features | Timeseries.targets] to Timeseries
-        x_out = x.copy()
-        for item in self.item_method.keys():
-            # TODO: This might raise an error when running _validate_data() since the
-            # values are updated only at item level. The solution is to use add_features()
-            # (or add_targets()) method instead. See other transformers for reference.
-            # (for instance AppliedFunction)
-            if item in x_out.names:
-                sktrans = self.item_method[item]
-                old_values = x[item].values
-                x_out[item].values = sktrans.transform(
-                    old_values.reshape(-1, 1)
-                ).reshape(-1)
+    def _replace_ts_values(self, x: Timeseries, inverse: bool = False):
+        for name_i, method_i in self.item_method.items():
+            if inverse:
+                new_values = method_i.inverse_transform(x[name_i].values.reshape(-1, 1))
+            else:
+                new_values = method_i.transform(x[name_i].values.reshape(-1, 1))
+            new_series = pd.Series(new_values.reshape(-1), name=name_i, index=x.time)
+            item_attrs = x[name_i].attrs
+            new_attrs = {name_i: item_attrs}
+            if x.contains_item(name_i, ItemClass.FEATURE):
+                x.add_features(new_series, overwrite=True, attrs=new_attrs)
+            elif x.contains_item(name_i, ItemClass.TARGET):
+                x.add_targets(new_series, overwrite=True, attrs=new_attrs)
 
+        return x
+
+    def fit(self, x: Timeseries, y=None, **params):
+        items = self._get_items_to_transform(x)
+        self._set_item_method(x, items)
+
+    def transform(self, x: Timeseries, **params):
+        x_out = self._replace_ts_values(x.copy())
         return x_out
 
-    def fit_transform(self, series, y=None, **params):
-        self.fit(series)
-        return self.transform(series)
+    def fit_transform(self, x: Timeseries, y=None, **params):
+        self.fit(x)
+        return self.transform(x)
 
     def inverse_transform(self, x: Timeseries):
-        x_out = x.copy()
-        for item in self.item_method.keys():
-            # TODO: This might raise an error when running _validate_data() since the
-            # values are updated only at item level. The solution is to use add_features()
-            # (or add_targets()) method instead. See other transformers for reference.
-            # (for instance AppliedFunction)
-            if item in x_out.names:
-                x_out[item].values = (
-                    self.item_method[item]
-                    .inverse_transform(x[item].values.reshape(-1, 1))
-                    .reshape(-1)
-                )
-
+        x_out = self._replace_ts_values(x.copy(), inverse=True)
         return x_out
 
 

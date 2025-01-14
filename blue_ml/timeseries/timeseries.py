@@ -1114,7 +1114,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             renamer_dict.get(name, name)
             for name in ts._names_by_class[ItemClass.TARGET.name]
         ]
-        ts._ds = ts._ds.rename_vars(renamer_dict)
+        ts._ds = ts._ds.rename_vars(
+            {name: renamer_dict.get(name, name) for name in ts._ds.data_vars}
+        )
+        # Currently, features/targets are not dynamicly linked in the dataset
+        if ts.features is not None:
+            ts.features = ts.features.rename(renamer_dict)
+        if ts.targets is not None:
+            ts.targets = ts.targets.rename(renamer_dict)
 
         return ts
 

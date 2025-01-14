@@ -1123,6 +1123,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         if ts.targets is not None:
             ts.targets = ts.targets.rename(renamer_dict)
 
+        ts._validate_data()
+
         return ts
 
     def get_item_names_from_attrs(self, **attr_equals) -> List[str]:

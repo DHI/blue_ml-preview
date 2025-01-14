@@ -144,6 +144,12 @@ def test_overwrite_existing_feature(simple_timeseries, other_df):
     assert all(simple_timeseries["a"].values == other_df["a"].values)
 
 
+def test_overwrite_existing_feature_as_target(simple_timeseries, other_df):
+    other_df.rename(columns={"e": "a"}, inplace=True)
+    simple_timeseries.add_targets(other_df[["a"]], overwrite=True)
+    assert all(simple_timeseries["a"].values == other_df["a"].values)
+
+
 def test_drop_item(simple_timeseries):
     simple_timeseries = simple_timeseries.drop("a")
     assert "a" not in simple_timeseries.names

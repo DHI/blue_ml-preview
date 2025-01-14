@@ -835,6 +835,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         """Non-public method to add features or targets to the dataset"""
 
         def overwrite_existing_names(item_names: List[str]) -> List[str]:
+            """Create list of new names to add to the dataset"""
             names_already_present = set(self.names).intersection(set(item_names))
             if not overwrite and len(names_already_present) > 0:
                 raise ValueError(
@@ -843,12 +844,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             return list(set(item_names).symmetric_difference(names_already_present))
 
         def include_new_names(item_names: List[str]):
+            """Add new names to the dataset"""
             if item_class == ItemClass.FEATURE:
                 self._feature_names.extend(item_names)
             elif item_class == ItemClass.TARGET:
                 self._target_names.extend(item_names)
 
         def merge_new_data_and_store(data: xr.Dataset, join: str):
+            """Merge new data with existing data and store it"""
             if not self.is_empty:
                 if self.n_time != len(data.time):
                     warnings.warn(

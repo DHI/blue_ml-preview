@@ -187,7 +187,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._target_names = []
 
     def __eq__(self, other: Timeseries) -> bool:
-        # TODO: This is not sufficient. We change the order
         have_same_variables = (
             len(set(self.names).symmetric_difference(set(other.names))) == 0
         )
@@ -221,9 +220,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 targets_as_df = self.targets.to_dataframe()
 
                 if len(selected_names) > 0:
-                    selected_attrs = {
-                        name_i: self.attrs[name_i] for name_i in selected_names
-                    }
+                    if self.attrs is not None:
+                        selected_attrs = {
+                            name_i: self.attrs[name_i] for name_i in selected_names
+                        }
+                    else:
+                        selected_attrs = None
                     if len(feature_names) > 0 and len(target_names) > 0:
                         features_as_df = features_as_df.loc[:, feature_names]
                         targets_as_df = targets_as_df.loc[:, target_names]
@@ -237,14 +239,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                         tsdata = TimeseriesData(
                             features_as_df, item_class=ItemClass.FEATURE
                         )
-                        tsdata.attrs = selected_attrs
+                        if selected_attrs is not None:
+                            tsdata.attrs = selected_attrs
                         return tsdata
                     elif len(feature_names) == 0:
                         targets_as_df = targets_as_df.loc[:, target_names].copy()
                         tsdata = TimeseriesData(
                             targets_as_df, item_class=ItemClass.TARGET
                         )
-                        tsdata.attrs = selected_attrs
+                        if selected_attrs is not None:
+                            tsdata.attrs = selected_attrs
                         return tsdata
                 else:
                     raise ValueError("The passed variables are not found in Timeseries")
@@ -690,13 +694,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         target_cols = [
             col for col in df_out.columns if self.contains_item(col, ItemClass.TARGET)
         ]
-        midx = [("Features", col) for col in feature_cols] + [
-            ("Targets", col) for col in target_cols
-        ]
-        # The variables from _ds might be scrambled, so we need to make sure that
-        # we match values with columns
-        df_out = df_out[feature_cols + target_cols]
-        df_out.columns = pd.MultiIndex.from_tuples(midx)
+        if len(feature_cols + target_cols) > 0:
+            midx = [("Features", col) for col in feature_cols] + [
+                ("Targets", col) for col in target_cols
+            ]
+            # The variables from _ds might be scrambled, so we need to make sure that
+            # we match values with columns
+            df_out = df_out.loc[:, feature_cols + target_cols].copy()
+            df_out.columns = pd.MultiIndex.from_tuples(midx)
 
         return df_out
 
@@ -1051,7 +1056,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     @property
     def names(self) -> List[str]:
-        return list(self._ds.data_vars)
+        if self.is_empty:
+            return []
+        else:
+            return self.to_dataframe().columns.droplevel(level=0).tolist()
 
     @property
     def _names_by_class(self):

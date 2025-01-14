@@ -339,7 +339,6 @@ class TestOtherTransforms:
     def test_Resample(self, simple_timeseries):
         trans = Resample(resample_freq="1d")
         ts_T = trans.fit_transform(simple_timeseries)
-
         assert isinstance(ts_T, Timeseries)
         assert ts_T.time.freq == pd.Timedelta("1d")
 

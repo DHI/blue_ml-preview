@@ -160,9 +160,6 @@ def column_levels_map(df: pd.DataFrame, how: Literal["var2mod", "mod2var"] = "mo
     }
 
 
-# TODO: find a way to prioritize the models in priority models (whenever a variable is found in two models)
-
-
 def prune_variables(
     df: pd.DataFrame,
     priority_models: Optional[Union[str, List[str]]] = [],

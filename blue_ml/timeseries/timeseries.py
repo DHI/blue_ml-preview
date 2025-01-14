@@ -17,6 +17,7 @@ from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
 from html import escape
+from fnmatch import fnmatch
 from xarray.core.formatting_html import (
     dim_section,
     coord_section,
@@ -666,13 +667,24 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         attrs : dictionary
             Mapping between item (str) to attr_dict (dict)
         """
+
+        def set_item_attr(self, item_name_i, attrs_i):
+            self._ds[item_name_i].attrs.update(attrs_i)
+            if self.contains_item(item_name_i, ItemClass.FEATURE):
+                self.features._ds[item_name_i].attrs.update(attrs_i)
+            elif self.contains_item(item_name_i, ItemClass.TARGET):
+                self.targets._ds[item_name_i].attrs.update(attrs_i)
+
         if isinstance(attrs, dict):
             for item_name_i, attrs_i in attrs.items():
-                self._ds[item_name_i].attrs.update(attrs_i)
-                if self.contains_item(item_name_i, ItemClass.FEATURE):
-                    self.features._ds[item_name_i].attrs.update(attrs_i)
-                elif self.contains_item(item_name_i, ItemClass.TARGET):
-                    self.targets._ds[item_name_i].attrs.update(attrs_i)
+                if "*" in item_name_i:
+                    items_found = [
+                        item for item in list(self.names) if fnmatch(item, item_name_i)
+                    ]
+                    for item_name_j in items_found:
+                        set_item_attr(self, item_name_j, attrs_i)
+                else:
+                    set_item_attr(self, item_name_i, attrs_i)
         else:
             raise ValueError("attrs must be a dictionary")
 

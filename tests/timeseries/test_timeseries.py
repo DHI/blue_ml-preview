@@ -166,6 +166,16 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     }
 
 
+def test_set_attrs_by_wildcard_item(wildcard_timeseries, wildcard_attributes):
+    wildcard_timeseries.set_attrs_by_item(wildcard_attributes)
+    assert wildcard_timeseries.attrs == {
+        "a_1": {"k_test": "value_1"},
+        "a_2": {"k_test": "value_1"},
+        "b_1": {},
+        "z": {},
+    }
+
+
 def test_init_ts_from_index_and_values(time_index, ndarray_10x3):
     ts = Timeseries.from_index_and_values(
         ndarray_10x3, time_index, target_names="c", column_names=["a", "b", "c"]

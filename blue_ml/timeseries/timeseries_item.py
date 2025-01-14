@@ -15,11 +15,22 @@ if sys.version_info < (3, 11):  # Self is not available in typing module before 
 else:
     from typing import Self
 
+from xarray.core.formatting_html import (
+    coord_section,
+    OrderedDict,
+    format_dims,
+    array_section,
+    index_section,
+    attr_section,
+    _obj_repr,
+    _get_indexes_dict,
+)
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 from blue_ml.config import CONFIG
-from blue_ml.timeseries._repr_hook import array_repr_html
+
+
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
@@ -99,10 +110,35 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._as_array = ds[name]
         self._alias = ItemAlias.from_variable_name(name)
 
-    def _repr_html_(self):
-        repr_str = array_repr_html(self, self.key)
+    def _repr_html_(self) -> str:
+        arr = self._as_array
+        dims = OrderedDict((k, v) for k, v in zip(arr.dims, arr.shape))
+        if hasattr(arr, "xindexes"):
+            indexed_dims = arr.xindexes.dims
+        else:
+            indexed_dims = {}
 
-        return repr_str
+        obj_type = "<blue_ml.TimeseriesItem>"
+        arr_name = f"'{arr.name}'" if getattr(arr, "name", None) else ""
+
+        header_components = [
+            f"<div class='xr-obj-type'>{obj_type}</div>",
+            f"<div class='xr-array-name'>{arr_name}</div>",
+            format_dims(dims, indexed_dims),
+        ]
+
+        sections = [array_section(arr)]
+
+        if hasattr(arr, "coords"):
+            sections.append(coord_section(arr.coords))
+
+        if hasattr(arr, "xindexes"):
+            indexes = _get_indexes_dict(arr.xindexes)
+            sections.append(index_section(indexes))
+
+        sections.append(attr_section(arr.attrs))
+
+        return _obj_repr(arr, header_components, sections)
 
     def __repr__(self) -> str:
         return self._as_array.__repr__()

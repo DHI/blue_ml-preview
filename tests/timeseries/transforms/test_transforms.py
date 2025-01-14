@@ -150,6 +150,30 @@ class TestAppliedFunction:
         assert all(transformed_ts["b"].values == np.array([-3, -1, -2, -1, -5, -1]))
         assert all(transformed_ts["c"].values == np.array([7, 5, 2, 1, 3, 1]))
 
+    def test_keep_attrs(self, simple_timeseries_with_attrs, negative_function):
+        transformer = AppliedFunction(negative_function, items=["a", "b"])
+        transformed_ts = transformer.fit_transform(simple_timeseries_with_attrs)
+        assert transformed_ts.attrs == {
+            "a": {"k_test": "value_1"},
+            "b": {"k_test": "value_2"},
+            "c": {},
+            "z": {},
+        }
+
+    def test_update_attrs(self, simple_timeseries_with_attrs, negative_function):
+        transformer = AppliedFunction(
+            negative_function,
+            items=["a", "b"],
+            new_attrs={"other_k": "value_3"},
+        )
+        transformed_ts = transformer.fit_transform(simple_timeseries_with_attrs)
+        assert transformed_ts.attrs == {
+            "a": {"k_test": "value_1", "other_k": "value_3"},
+            "b": {"k_test": "value_2", "other_k": "value_3"},
+            "c": {},
+            "z": {},
+        }
+
 
 class TestReplaceZeroWithValue:
     def test_returns_timeseries(self, simple_timeseries):
@@ -178,6 +202,16 @@ class TestReplaceZeroWithValue:
         assert 1e-8 in transformed_ts["a"].values
         assert 1e-8 not in transformed_ts["b"].values
         assert 1e-8 in transformed_ts["c"].values
+
+    def test_keep_attrs(self, simple_timeseries_with_attrs):
+        transformer = ReplaceZerosWithValue(items=["a", "b"])
+        transformed_ts = transformer.fit_transform(simple_timeseries_with_attrs)
+        assert transformed_ts.attrs == {
+            "a": {"k_test": "value_1"},
+            "b": {"k_test": "value_2"},
+            "c": {},
+            "z": {},
+        }
 
 
 class TestFFTHarmonics:
@@ -251,6 +285,20 @@ class TestDecomposeDirections:
         assert "a" not in ts_T.names
         assert "a_X" in ts_T.names
         assert "a_Y" in ts_T.names
+
+    def test_keep_attributes(
+        self, simple_timeseries_with_attrs, initialized_decompose_directions_transformer
+    ):
+        transformed_ts = initialized_decompose_directions_transformer.fit_transform(
+            simple_timeseries_with_attrs
+        )
+        assert transformed_ts.attrs == {
+            "a_X": {"k_test": "value_1", "units": None, "eumUnit": None},
+            "a_Y": {"k_test": "value_1", "units": None, "eumUnit": None},
+            "b": {"k_test": "value_2"},
+            "c": {},
+            "z": {},
+        }
 
 
 class TestOtherTransforms:

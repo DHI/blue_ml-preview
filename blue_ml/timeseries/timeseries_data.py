@@ -50,12 +50,12 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     def __repr__(self):
         return self._ds.__repr__().replace(
-            "xarray.Dataset", f"Timeseries.{self.item_class}View"
+            "xarray.Dataset", f"TimeseriesData.{self.item_class.name}View"
         )
 
     def _repr_html_(self):
         return self._ds._repr_html_().replace(
-            "xarray.Dataset", f"Timeseries.{self.item_class}View"
+            "xarray.Dataset", f"TimeseriesData.{self.item_class.name}View"
         )
 
     def __getitem__(
@@ -80,6 +80,14 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     @property
     def attrs(self) -> Dict:
         return {v: self._ds[v].attrs for v in self.names}
+
+    @attrs.setter
+    def attrs(self, attrs: dict):
+        if isinstance(attrs, dict):
+            for item_name_i, attrs_i in attrs.items():
+                self._ds[item_name_i].attrs.update(attrs_i)
+        else:
+            raise ValueError("attrs must be a dictionary")
 
     @property
     def time(self) -> pd.DatetimeIndex:

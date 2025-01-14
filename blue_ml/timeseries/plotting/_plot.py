@@ -1,13 +1,16 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, Union
-
-import matplotlib.pyplot as plt
 import numpy as np
+
+import seaborn as sns
+import matplotlib.pyplot as plt
 import plotly.graph_objects as go
+
+from typing import Literal, Union, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from blue_ml.timeseries import Timeseries
+from blue_ml.timeseries.timeseries_item import ItemAlias
 
 
 class _Plotter:
@@ -19,7 +22,6 @@ class _Plotter:
     def __call__(self, group_by_attr=None, figsize=None):
         self.plot(group_by_attr=group_by_attr, figsize=figsize)
 
-    # Plotting
     def plot(self, group_by_attr=None, figsize=None, include_empties=True):
         """Plotting all items as timeseries"""
 
@@ -324,3 +326,57 @@ class _Plotter:
                 ax.spines[pos].set_visible(True)
 
         return fig
+
+    def target_comparison(self, other_model: str):
+        if len(self.ts.targets.names) > 1:
+            raise NotImplementedError(
+                "This method is only valid for Timeseries with one single target"
+            )
+        else:
+            target_name = self.ts.targets.names[0]
+            alias_other = ItemAlias(
+                variable=self.ts[target_name].variable, source=other_model
+            )
+            if alias_other.name in self.ts.names:
+                columns = [
+                    target_name,
+                    alias_other.name,
+                ]
+
+                features = self.ts.features.to_dataframe()
+                targets = self.ts.targets.to_dataframe()
+                df = features.merge(targets, left_index=True, right_index=True)[
+                    columns
+                ].rename(columns=lambda x: self.ts[x].source)
+
+                fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+                hp = sns.histplot(
+                    data=df.melt(var_name="Model"),
+                    x="value",
+                    hue="Model",
+                    bins=np.linspace(0, 5, 40),
+                    kde=True,
+                    ax=axes[0],
+                )
+                sns.regplot(
+                    data=df,
+                    x=self.ts[target_name].source,
+                    y=other_model,
+                    lowess=True,
+                    scatter_kws=dict(alpha=0.05, color="dodgerblue"),
+                    line_kws=dict(linewidth=3, color="blue"),
+                    ax=axes[1],
+                )
+                sns.move_legend(hp, "upper right", frameon=False)
+                axes[1].axline((0, 0), (1, 1), linestyle="--", c="black")
+                axes[1].set_xlabel(self.ts[target_name].source)
+                axes[1].set_ylabel(other_model)
+                axes[0].grid(False), axes[1].grid(False)
+                fig.suptitle(self.ts[target_name].variable)
+
+                plt.tight_layout()
+                return fig
+            else:
+                raise ValueError(
+                    f"Invalid other model name: {alias_other.name} was not found in timeseries"
+                )

@@ -7,7 +7,7 @@ from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
-from typing import Callable, Dict, List, Literal, Tuple, Union
+from typing import Callable, Dict, List, Literal, Tuple, Union, Optional
 
 from blue_ml.analysis.utils import crosscorrelation
 from blue_ml.timeseries.timeseries_item import ItemAlias
@@ -37,14 +37,15 @@ class AppliedFunction(GenericFeatureTransformer):
     def __init__(
         self,
         func: Callable,
+        new_attrs: Optional[dict] = None,
         **kwargs,
     ):
         self._load_items_and_attr_equals(kwargs)
+        self._new_attrs = new_attrs
         self.func = func
 
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
-
         items = self._get_items_to_transform(x)
         new_values = {item: self.func(x_out[item].values) for item in items}
 
@@ -55,6 +56,14 @@ class AppliedFunction(GenericFeatureTransformer):
         new_target_names = list(set(x.targets.names).intersection(set(items)))
         if len(new_target_names) > 0:
             x_out.add_targets(df[new_target_names], overwrite=True)
+
+        # Set/Update attrs
+        final_attrs = x.attrs.copy() if x.attrs is not None else {}
+        if self._new_attrs is not None:
+            for name_i in items:
+                final_attrs[name_i] = final_attrs.get(name_i, {}).copy()
+                final_attrs[name_i].update(self._new_attrs)
+        x_out.set_attrs_by_item(final_attrs)
         return x_out
 
 
@@ -293,6 +302,10 @@ class ReplaceZerosWithValue(GenericFeatureTransformer):
         new_target_names = list(set(x.targets.names).intersection(set(df.columns)))
         if len(new_target_names) > 0:
             x_out.add_targets(df[new_target_names], overwrite=True)
+
+        # Set/Update attrs
+        if x.attrs is not None:
+            x_out.set_attrs_by_item(x.attrs)
         return x_out
 
 
@@ -389,6 +402,8 @@ class FFTHarmonics(LimitedFeatureTransformer):
                 new_name = item.update_name(suffix=f"cos{i}")
                 attributes[new_name] = x_out[item_name].attrs
                 attributes[new_name]["name"] = new_name
+                attributes[new_name]["units"] = None
+                attributes[new_name]["eumUnit"] = None
 
                 new_data.append(
                     xr.DataArray(
@@ -443,16 +458,20 @@ class DecomposeDirections(LimitedFeatureTransformer):
             new_item_name_x = item_alias.update_name(suffix=self.suffix_x)
             new_item_name_y = item_alias.update_name(suffix=self.suffix_y)
 
+            values = x_out[name].values
+            item_attrs = x_out[name].attrs
+            item_attrs["units"] = None
+            item_attrs["eumUnit"] = None
             transformed_data = pd.DataFrame(
                 {
-                    new_item_name_x: np.cos(x_out[name].values),
-                    new_item_name_y: np.sin(x_out[name].values),
+                    new_item_name_x: np.cos(values),
+                    new_item_name_y: np.sin(values),
                 },
                 index=x_out.time,
             )
             new_attrs = {
-                new_item_name_x: x_out[name].attrs,
-                new_item_name_y: x_out[name].attrs,
+                new_item_name_x: item_attrs,
+                new_item_name_y: item_attrs,
             }
             if x_out.contains_item(name, item_class=ItemClass.FEATURE):
                 x_out.add_features(transformed_data, attrs=new_attrs)

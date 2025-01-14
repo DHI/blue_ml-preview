@@ -16,11 +16,31 @@ from typing import Dict, List, Literal, Optional, Tuple, Union, Sequence, Iterab
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
-from blue_ml.timeseries._report import TimeseriesReport
-from blue_ml.timeseries._repr_hook import (
-    dataset_repr,
-    dataset_repr_html,
+from html import escape
+from xarray.core.formatting_html import (
+    dim_section,
+    coord_section,
+    datavar_section,
+    attr_section,
+    _obj_repr,
+    _get_indexes_dict,
 )
+from xarray.core.formatting import (
+    render_human_readable_nbytes,
+    _calculate_col_width,
+    OPTIONS,
+    pretty_print,
+    dim_summary_limited,
+    coords_repr,
+    unindexed_dims_repr,
+    data_vars_repr,
+    _get_boolean_with_default,
+    filter_nondefault_indexes,
+    indexes_repr,
+    attrs_repr,
+)
+
+from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
 from blue_ml.timeseries.timeseries_data import TimeseriesData
@@ -109,9 +129,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         attrs: Optional[Dict] = None,
         **kwargs,
     ):
+        passed_attrs = attrs is not None
+        if not passed_attrs:
+            attrs = {}
+
         self._ds = self._load_data_from_similar_class(data)
         if isinstance(data, Timeseries):
-            if attrs is not None and data.attrs is not None:
+            if passed_attrs and data.attrs is not None:
                 warnings.warn(
                     "This type already contains attributes, so the passed 'attrs' argument will be ignored.",
                     UserWarning,
@@ -183,22 +207,37 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             else:
                 feature_names = list(set(self._feature_names).intersection(set(key)))
                 target_names = list(set(self._target_names).intersection(set(key)))
+                selected_names = feature_names + target_names
 
                 features_as_df = self.features.to_dataframe()
                 targets_as_df = self.targets.to_dataframe()
 
-                if len(feature_names) > 0 and len(target_names) > 0:
-                    features_as_df = features_as_df.loc[:, feature_names]
-                    targets_as_df = targets_as_df.loc[:, target_names]
-                    return Timeseries(
-                        features=features_as_df, targets=targets_as_df, attrs=self.attrs
-                    )
-                elif len(feature_names) > 0 and len(target_names) == 0:
-                    features_as_df = features_as_df.loc[:, feature_names].copy()
-                    return TimeseriesData(features_as_df, item_class=ItemClass.FEATURE)
-                elif len(feature_names) == 0 and len(target_names) > 0:
-                    targets_as_df = targets_as_df.loc[:, target_names].copy()
-                    return TimeseriesData(targets_as_df, item_class=ItemClass.TARGET)
+                if len(selected_names) > 0:
+                    selected_attrs = {
+                        name_i: self.attrs[name_i] for name_i in selected_names
+                    }
+                    if len(feature_names) > 0 and len(target_names) > 0:
+                        features_as_df = features_as_df.loc[:, feature_names]
+                        targets_as_df = targets_as_df.loc[:, target_names]
+                        return Timeseries(
+                            features=features_as_df,
+                            targets=targets_as_df,
+                            attrs=selected_attrs,
+                        )
+                    elif len(target_names) == 0:
+                        features_as_df = features_as_df.loc[:, feature_names].copy()
+                        tsdata = TimeseriesData(
+                            features_as_df, item_class=ItemClass.FEATURE
+                        )
+                        tsdata.attrs = selected_attrs
+                        return tsdata
+                    elif len(feature_names) == 0:
+                        targets_as_df = targets_as_df.loc[:, target_names].copy()
+                        tsdata = TimeseriesData(
+                            targets_as_df, item_class=ItemClass.TARGET
+                        )
+                        tsdata.attrs = selected_attrs
+                        return tsdata
                 else:
                     raise ValueError("The passed variables are not found in Timeseries")
 
@@ -212,13 +251,76 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             return self.to_dataframe().iloc[:, self._pointer - 1]
         raise StopIteration
 
-    def __repr__(self):
-        repr_str = dataset_repr(self)
-        return repr_str
+    def __repr__(self) -> str:
+        ds = self._ds
 
-    def _repr_html_(self):
-        repr_str = dataset_repr_html(self)
-        return repr_str
+        nbytes_str = render_human_readable_nbytes(ds.nbytes)
+        summary = [f"<blue_ml.Timeseries> Size: {nbytes_str}"]
+
+        col_width = _calculate_col_width(ds.variables)
+        max_rows = OPTIONS["display_max_rows"]
+
+        dims_start = pretty_print("Dimensions:", col_width)
+        dims_values = dim_summary_limited(
+            ds, col_width=col_width + 1, max_rows=max_rows
+        )
+        summary.append(f"{dims_start}({dims_values})")
+
+        if ds.coords:
+            summary.append(
+                coords_repr(ds.coords, col_width=col_width, max_rows=max_rows)
+            )
+
+        unindexed_dims_str = unindexed_dims_repr(ds.dims, ds.coords, max_rows=max_rows)
+        if unindexed_dims_str:
+            summary.append(unindexed_dims_str)
+
+        summary.append(
+            data_vars_repr(
+                self.features._ds,
+                col_width=col_width,
+                max_rows=max_rows,
+                title="Features",
+            )
+        )
+
+        summary.append(
+            data_vars_repr(
+                self.targets._ds,
+                col_width=col_width,
+                max_rows=max_rows,
+                title="Targets",
+            )
+        )
+
+        display_default_indexes = _get_boolean_with_default(
+            "display_default_indexes", False
+        )
+        xindexes = filter_nondefault_indexes(
+            _get_indexes_dict(ds.xindexes), not display_default_indexes
+        )
+        if xindexes:
+            summary.append(indexes_repr(xindexes, max_rows=max_rows))
+
+        if ds.attrs:
+            summary.append(attrs_repr(ds.attrs, max_rows=max_rows))
+
+        return "\n".join(summary)
+
+    def _repr_html_(self) -> str:
+        """xr.core.formatting_html"""
+        ds = self._ds
+        obj_type = "blue_ml.Timeseries"
+        header_components = [f"<div class='xr-obj-type'>{escape(obj_type)}</div>"]
+        sections = [
+            dim_section(ds),
+            coord_section(ds.coords),
+            datavar_section(self.features._ds, name="Features"),
+            datavar_section(self.targets._ds, name="Targets"),
+            attr_section(ds.attrs),
+        ]
+
+        return _obj_repr(ds, header_components, sections)
 
     @property
     def shape(self):
@@ -556,7 +658,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         return ts
 
-    def set_attrs_by_item(self, attrs: Union[None, Dict[str, dict]]):
+    def set_attrs_by_item(self, attrs: Dict[str, dict]):
         """Set metadata for items in Timeseries.
 
         Parameters
@@ -564,16 +666,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         attrs : dictionary
             Mapping between item (str) to attr_dict (dict)
         """
-        if attrs is None:
-            attrs = {}
-
         if isinstance(attrs, dict):
             for item_name_i, attrs_i in attrs.items():
-                self._ds[item_name_i].attrs = attrs_i
+                self._ds[item_name_i].attrs.update(attrs_i)
                 if self.contains_item(item_name_i, ItemClass.FEATURE):
-                    self.features._ds[item_name_i].attrs = attrs_i
+                    self.features._ds[item_name_i].attrs.update(attrs_i)
                 elif self.contains_item(item_name_i, ItemClass.TARGET):
-                    self.targets._ds[item_name_i].attrs = attrs_i
+                    self.targets._ds[item_name_i].attrs.update(attrs_i)
         else:
             raise ValueError("attrs must be a dictionary")
 
@@ -762,23 +861,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                     data = xr.merge([data, ts_data._ds], join=join, compat="override")
                 self.features = TimeseriesData(data, item_class)
 
-        def update_attributes(attrs: Dict[str, Dict]):
-            if attrs is not None:
-                for item_name, attrs_i in attrs.items():
-                    if item_name not in self.names:
-                        raise ValueError(
-                            f"Item '{item_name}' not found in dataset. Attributes must be mapped to items."
-                        )
-                    else:
-                        self._ds[item_name].attrs.update(attrs_i)
-
         incoming_item_names = list(data.data_vars)
-
         item_names = overwrite_existing_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data[incoming_item_names], join)
         update_timeseries_data(data, join)
-        update_attributes(attrs)
+        if attrs is not None:
+            self.set_attrs_by_item(attrs)
         self._validate_data()
 
     def add_features(
@@ -962,12 +1051,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     @property
     def attrs(self) -> Dict:
         """Dictionary of global attributes on this dataset"""
-        current_attrs = {v: self._ds[v].attrs for v in self.names}
-        combined_attrs = {k: v for d in current_attrs.values() for k, v in d.items()}
-        if len(combined_attrs) == 0:
+        attrs_ = {v: self._ds[v].attrs for v in self.names}
+        if all([attrs_i == {} for attrs_i in attrs_.values()]):
             return None
         else:
-            return current_attrs
+            return attrs_
 
     @property
     def is_classified(self) -> bool:
@@ -1041,9 +1129,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         Parameters
         ----------
-        from_item : BlueItem
+        from_item : ItemAlias
             Item to copy the attributes from
-        to_item : BlueItem
+        to_item : ItemAlias
             Target item to copy the attributes to
         unchanged : Optional[Union[str, List[str]]], optional
             attributes that should not be changed in the target item, by default ["name"]

@@ -50,10 +50,10 @@ class AppliedFunction(GenericFeatureTransformer):
         new_values = {item: self.func(x_out[item].values) for item in items}
 
         df = pd.DataFrame(new_values, index=x.time)
-        new_feature_names = list(set(x.features.names).intersection(set(items)))
+        new_feature_names = [x for x in x.features.names if x in df.columns]
         if len(new_feature_names) > 0:
             x_out.add_features(df[new_feature_names], overwrite=True)
-        new_target_names = list(set(x.targets.names).intersection(set(items)))
+        new_target_names = [x for x in x.targets.names if x in df.columns]
         if len(new_target_names) > 0:
             x_out.add_targets(df[new_target_names], overwrite=True)
 
@@ -296,10 +296,10 @@ class ReplaceZerosWithValue(GenericFeatureTransformer):
         }
 
         df = pd.DataFrame(new_values, index=x.time)
-        new_feature_names = list(set(x.features.names).intersection(set(df.columns)))
+        new_feature_names = [x for x in x.features.names if x in df.columns]
         if len(new_feature_names) > 0:
             x_out.add_features(df[new_feature_names], overwrite=True)
-        new_target_names = list(set(x.targets.names).intersection(set(df.columns)))
+        new_target_names = [x for x in x.targets.names if x in df.columns]
         if len(new_target_names) > 0:
             x_out.add_targets(df[new_target_names], overwrite=True)
 

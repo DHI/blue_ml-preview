@@ -874,7 +874,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                     warnings.warn(
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
-                data = xr.merge([self._ds, data], join=join, compat="override")
+                data = xr.merge([data, self._ds], join=join, compat="override")
             self._ds = self._load_data_from_similar_class(data)
 
         def update_timeseries_data(data: xr.Dataset, join: str):
@@ -884,13 +884,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             if item_is_target:
                 ts_data = self.targets
                 if ts_data is not None:
-                    data = xr.merge([ts_data._ds, data], join=join, compat="override")
+                    data = xr.merge([data, ts_data._ds], join=join, compat="override")
                 self.targets = TimeseriesData(data, item_class)
 
             elif item_is_feature:
                 ts_data = self.features
                 if ts_data is not None:
-                    data = xr.merge([ts_data._ds, data], join=join, compat="override")
+                    data = xr.merge([data, ts_data._ds], join=join, compat="override")
                 self.features = TimeseriesData(data, item_class)
 
         incoming_item_names = list(data.data_vars)

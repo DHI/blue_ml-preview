@@ -627,12 +627,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         def set_target_dataset(
             datasets: List[Dfs0Dataset],
         ) -> Tuple[Dfs0Dataset, List[Dfs0Dataset]]:
-            is_reference = [md.filename == target_filename for md in datasets]
+            is_target = [md.filename == target_filename for md in datasets]
 
-            assert (
-                sum(is_reference) == 1
-            ), "There needs to be exactly one target dataset"
-            idx_ref = np.where(is_reference)[0][0]
+            assert sum(is_target) == 1, "There needs to be exactly one target dataset"
+            idx_ref = np.where(is_target)[0][0]
 
             target_ds = datasets[idx_ref]
             other_ds = np.delete(datasets, idx_ref)

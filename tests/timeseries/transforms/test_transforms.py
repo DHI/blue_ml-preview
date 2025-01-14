@@ -2,13 +2,25 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from blue_ml import Timeseries, transforms
+from blue_ml import Timeseries
 from blue_ml.timeseries.transforms import (
     AppliedFunction,
     FFTHarmonics,
     ReplaceZerosWithValue,
     DecomposeDirections,
     IncludeTemporalDifference,
+    StandardScaler,
+    MinMaxScaler,
+    RobustScaler,
+    MaxAbsScaler,
+    QuantileTransformer,
+    PowerTransformer,
+    Resample,
+    TimeAsFeature,
+    AssertNames,
+    DropNaN,
+    DropVars,
+    FillMissing,
 )
 from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
 
@@ -303,15 +315,13 @@ class TestDecomposeDirections:
 
 class TestOtherTransforms:
     def test_AssertNames(self, simple_timeseries):
-        trans = transforms.AssertNames(
-            feature_names=["a", "b", "c"], target_names=["z"]
-        )
+        trans = AssertNames(feature_names=["a", "b", "c"], target_names=["z"])
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
 
         with pytest.raises(Exception):
-            trans = transforms.AssertNames(
+            trans = AssertNames(
                 feature_names=["this", "should", "fail"], target_names=["z"]
             )
             ts_T = trans.fit_transform(simple_timeseries)
@@ -319,7 +329,7 @@ class TestOtherTransforms:
             assert isinstance(ts_T, Timeseries)
 
     def test_TimeAsFeature(self, simple_timeseries):
-        trans = transforms.TimeAsFeature(period="356d")
+        trans = TimeAsFeature(period="356d")
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
@@ -327,21 +337,21 @@ class TestOtherTransforms:
         assert "time_sin_356d" in ts_T.names
 
     def test_Resample(self, simple_timeseries):
-        trans = transforms.Resample(resample_freq="1d")
+        trans = Resample(resample_freq="1d")
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
         assert ts_T.time.freq == pd.Timedelta("1d")
 
     def test_FillMissing(self, simple_timeseries_with_nans):
-        trans = transforms.FillMissing()
+        trans = FillMissing()
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
         assert np.isnan(ts_T.values).sum() == 0
 
     def test_DropNaN(self, simple_timeseries_with_nans):
-        trans = transforms.DropNaN()
+        trans = DropNaN()
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
@@ -349,14 +359,14 @@ class TestOtherTransforms:
         assert not ts_T.report.time.is_equidistant
 
     def test_DropVars(self, simple_timeseries_with_nans):
-        trans = transforms.DropVars(items="b")
+        trans = DropVars(items="b")
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
         assert "a" in ts_T.names
         assert "b" not in ts_T.names
 
-        trans = transforms.DropVars(attr_equals={"k_test": "value_1"})
+        trans = DropVars(attr_equals={"k_test": "value_1"})
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
@@ -368,12 +378,12 @@ class TestScalers:
     @pytest.mark.parametrize(
         "trans",
         [
-            transforms.StandardScaler(),
-            transforms.MinMaxScaler(),
-            transforms.RobustScaler(),
-            transforms.MaxAbsScaler(),
-            transforms.QuantileTransformer(),
-            transforms.PowerTransformer(),
+            StandardScaler(),
+            MinMaxScaler(),
+            RobustScaler(),
+            MaxAbsScaler(),
+            QuantileTransformer(),
+            PowerTransformer(),
         ],
     )
     def test_fit_transform(self, trans, simple_timeseries):

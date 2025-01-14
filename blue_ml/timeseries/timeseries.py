@@ -841,7 +841,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 raise ValueError(
                     f"'{names_already_present}' already exist in dataset, and 'overwrite' is set to {overwrite}."
                 )
-            return list(set(item_names).symmetric_difference(names_already_present))
+            return [x for x in item_names if x not in names_already_present]
 
         def include_new_names(item_names: List[str]):
             """Add new names to the dataset"""
@@ -857,7 +857,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                     warnings.warn(
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
-                data = xr.merge([data, self._ds], join=join, compat="override")
+                data = xr.merge([self._ds, data], join=join, compat="override")
             self._ds = self._load_data_from_similar_class(data)
 
         def update_timeseries_data(data: xr.Dataset, join: str):
@@ -867,13 +867,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             if item_is_target:
                 ts_data = self.targets
                 if ts_data is not None:
-                    data = xr.merge([data, ts_data._ds], join=join, compat="override")
+                    data = xr.merge([ts_data._ds, data], join=join, compat="override")
                 self.targets = TimeseriesData(data, item_class)
 
             elif item_is_feature:
                 ts_data = self.features
                 if ts_data is not None:
-                    data = xr.merge([data, ts_data._ds], join=join, compat="override")
+                    data = xr.merge([ts_data._ds, data], join=join, compat="override")
                 self.features = TimeseriesData(data, item_class)
 
         incoming_item_names = list(data.data_vars)
@@ -1094,9 +1094,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             renamer_dict.get(name, name)
             for name in ts._names_by_class[ItemClass.TARGET.name]
         ]
-        ts._ds = ts._ds.rename_vars(
-            {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), ts.names)}
-        )
+        ts._ds = ts._ds.rename_vars(renamer_dict)
+
         return ts
 
     def get_item_names_from_attrs(self, **attr_equals) -> List[str]:

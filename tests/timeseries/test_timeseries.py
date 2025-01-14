@@ -150,6 +150,21 @@ def test_overwrite_existing_feature_as_target(simple_timeseries, other_df):
     assert all(simple_timeseries["a"].values == other_df["a"].values)
 
 
+def test_rename_feature(simple_timeseries):
+    renamed_timeseries = simple_timeseries.rename({"a": "new_name"})
+    assert renamed_timeseries._feature_names == ["new_name", "b", "c"]
+    assert renamed_timeseries.features.names == ["new_name", "b", "c"]
+
+
+def test_item_name_ordering(simple_timeseries, simple_feature_names):
+    assert simple_timeseries._feature_names == simple_feature_names
+    assert simple_timeseries.features.names == simple_feature_names
+    assert (
+        simple_timeseries.to_dataframe()["Features"].columns.tolist()
+        == simple_feature_names
+    )
+
+
 def test_drop_item(simple_timeseries):
     simple_timeseries = simple_timeseries.drop("a")
     assert "a" not in simple_timeseries.names

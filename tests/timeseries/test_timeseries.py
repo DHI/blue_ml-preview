@@ -190,13 +190,31 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     }
 
 
-def test_set_attrs_by_wildcard_item(wildcard_timeseries, wildcard_attributes):
-    wildcard_timeseries.set_attrs_by_item(wildcard_attributes)
+def test_set_attrs_by_wildcard_item(
+    wildcard_timeseries,
+    wildcard_attributes_features,
+    wildcard_attributes_targets,
+    other_dataset_with_attrs,
+):
+    wildcard_timeseries.set_attrs_by_item(wildcard_attributes_features)
     assert wildcard_timeseries.attrs == {
         "a_1": {"k_test": "value_1"},
         "a_2": {"k_test": "value_1"},
         "b_1": {},
         "z": {},
+    }
+
+    wildcard_timeseries.add_targets(
+        other_dataset_with_attrs, attrs=wildcard_attributes_targets
+    )
+
+    assert wildcard_timeseries.attrs == {
+        "a_1": {"k_test": "value_1"},
+        "a_2": {"k_test": "value_1"},
+        "b_1": {},
+        "e": {"var_attr": "attr_value", "k_test": "value_2"},
+        "f": {"k_test": "value_2"},
+        "z": {"k_test": "value_2"},
     }
 
 

@@ -900,7 +900,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         item_names = list_new_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data[incoming_item_names], join)
-        self.update_features_and_targets_from_ds()
+        self._update_features_and_targets_from_ds()
         if attrs is not None:
             self.set_attrs_by_item(attrs)
         self._validate_data()

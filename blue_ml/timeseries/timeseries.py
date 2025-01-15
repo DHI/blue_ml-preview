@@ -851,13 +851,19 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     ):
         """Non-public method to add features or targets to the dataset"""
 
-        def overwrite_existing_names(item_names: List[str]) -> List[str]:
+        def drop_exisiting_vars(item_names: List[str]):
             """Create list of new names to add to the dataset"""
             names_already_present = set(self.names).intersection(set(item_names))
             if not overwrite and len(names_already_present) > 0:
                 raise ValueError(
                     f"'{names_already_present}' already exist in dataset, and 'overwrite' is set to {overwrite}."
                 )
+            elif overwrite and len(names_already_present) > 0:
+                self.drop(names_already_present, inplace=True)
+
+        def list_new_names(item_names: List[str]) -> List[str]:
+            """Create list of new names to add to the dataset"""
+            names_already_present = set(self.names).intersection(set(item_names))
             return [x for x in item_names if x not in names_already_present]
 
         def include_new_names(item_names: List[str]):
@@ -885,39 +891,22 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 ts_data = self.targets
                 if ts_data is not None:
                     data = xr.merge([data, ts_data._ds], join=join, compat="override")
+                    data = data[self._target_names]
                 self.targets = TimeseriesData(data, item_class)
 
             elif item_is_feature:
                 ts_data = self.features
                 if ts_data is not None:
                     data = xr.merge([data, ts_data._ds], join=join, compat="override")
+                    data = data[self._feature_names]
                 self.features = TimeseriesData(data, item_class)
 
-        def drop_cross_overwritten_items(incoming_item_names):
-            def drop_cross_overwritten_items_from_item_class(item_class_opposite):
-                if item_class_opposite is not None:
-                    names_already_present = set(item_class_opposite.names).intersection(
-                        set(incoming_item_names)
-                    )
-                    return item_class_opposite.drop(names_already_present)
-                else:
-                    return item_class_opposite
-
-            if item_class == ItemClass.FEATURE:
-                self.targets = drop_cross_overwritten_items_from_item_class(
-                    self.targets
-                )
-            elif item_class == ItemClass.TARGET:
-                self.features = drop_cross_overwritten_items_from_item_class(
-                    self.features
-                )
-
         incoming_item_names = list(data.data_vars)
-        item_names = overwrite_existing_names(incoming_item_names)
+        drop_exisiting_vars(incoming_item_names)
+        item_names = list_new_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data[incoming_item_names], join)
         update_timeseries_data(data, join)
-        drop_cross_overwritten_items(incoming_item_names)
         if attrs is not None:
             self.set_attrs_by_item(attrs)
         self._validate_data()
@@ -974,24 +963,27 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             join=join,
         )
 
-    def drop(self, values: Union[str, List[str]]) -> Timeseries:
+    def drop(ts, values: Union[str, List[str]], inplace: bool = False) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data
-        ts = self.copy()
+        if not inplace:
+            ts = ts.copy()
         ts._ds = ts._ds.drop_vars(values)
 
         features_to_keep = [num for num in ts._feature_names if num in ts._ds.data_vars]
         features_to_drop = set(ts._feature_names).difference(set(features_to_keep))
-        ts.features.drop(features_to_drop)
-        ts._feature_names = features_to_keep
+        if len(features_to_drop) > 0 and ts.features is not None:
+            ts.features = ts.features.drop(features_to_drop)
+            ts._feature_names = features_to_keep
 
         targets_to_keep = [num for num in ts._target_names if num in ts._ds.data_vars]
         targets_to_drop = set(ts._target_names).difference(set(targets_to_keep))
-        ts.targets.drop(targets_to_drop)
-        ts._target_names = targets_to_keep
+        if len(targets_to_drop) > 0 and ts.targets is not None:
+            ts.targets = ts.targets.drop(targets_to_drop)
+            ts._target_names = targets_to_keep
 
         ts._validate_data()
-
-        return ts
+        if not inplace:
+            return ts
 
     def sel(
         self,

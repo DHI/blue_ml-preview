@@ -101,6 +101,21 @@ def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
     assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
 
 
+def test_add_target_with_wildcard_attrs(
+    wildcard_df, other_df, wildcard_attributes_features, wildcard_attributes_targets
+):
+    timeseries = Timeseries()
+    timeseries.add_features(wildcard_df, attrs=wildcard_attributes_features)
+    timeseries.add_targets(other_df, attrs=wildcard_attributes_targets)
+    assert timeseries.attrs == {
+        "a_1": {"k_test": "value_1"},
+        "a_2": {"k_test": "value_1"},
+        "b_1": {},
+        "e": {"k_test": "value_2"},
+        "f": {"k_test": "value_2"},
+    }
+
+
 def test_add_feature_from_dataframe(simple_timeseries, other_df):
     simple_timeseries.add_features(other_df)
     assert set(simple_timeseries.features.names) == {"a", "b", "c", "e", "f"}
@@ -187,34 +202,6 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
         "b": {"k_test": "value_2"},
         "c": {},
         "z": {},
-    }
-
-
-def test_set_attrs_by_wildcard_item(
-    wildcard_timeseries,
-    wildcard_attributes_features,
-    wildcard_attributes_targets,
-    other_dataset_with_attrs,
-):
-    wildcard_timeseries.set_attrs_by_item(wildcard_attributes_features)
-    assert wildcard_timeseries.attrs == {
-        "a_1": {"k_test": "value_1"},
-        "a_2": {"k_test": "value_1"},
-        "b_1": {},
-        "z": {},
-    }
-
-    wildcard_timeseries.add_targets(
-        other_dataset_with_attrs, attrs=wildcard_attributes_targets
-    )
-
-    assert wildcard_timeseries.attrs == {
-        "a_1": {"k_test": "value_1"},
-        "a_2": {"k_test": "value_1"},
-        "b_1": {},
-        "e": {"var_attr": "attr_value", "k_test": "value_2"},
-        "f": {"k_test": "value_2"},
-        "z": {"k_test": "value_2"},
     }
 
 

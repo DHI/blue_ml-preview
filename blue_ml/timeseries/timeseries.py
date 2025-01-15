@@ -76,6 +76,20 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
             raise ValueError("Invalid item class: try `target` or `feature`")
 
 
+def _match_attrs_wildcard(attrs: Dict[str, dict], item_names: List[str]) -> Dict:
+    matched_attrs = {}
+    for item_name_i, attrs_i in attrs.items():
+        if "*" in item_name_i:
+            items_found = [
+                item for item in list(item_names) if fnmatch(item, item_name_i)
+            ]
+            for item_name_j in items_found:
+                matched_attrs.update({item_name_j: attrs_i})
+        else:
+            matched_attrs.update({item_name_i: attrs_i})
+    return matched_attrs
+
+
 class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     """Xarray based timeseries data structure with features and targets
 
@@ -678,42 +692,22 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         return ts
 
-    def set_attrs_by_item(
-        self, attrs: Dict[str, dict], item_class: Optional[ItemClass] = None
-    ) -> None:
+    def set_attrs_by_item(self, attrs: Dict[str, dict]) -> None:
         """Set metadata for items in Timeseries.
 
         Parameters
         ----------
         attrs : dictionary
             Mapping between item (str) to attr_dict (dict)
-        item_class : ItemClass, optional
-            In the event of wildcard matching, optionally limit to features/targets, by default None
         """
 
-        def set_item_attr(self, item_name_i, attrs_i):
-            self._ds[item_name_i].attrs.update(attrs_i)
-            if self.contains_item(item_name_i, ItemClass.FEATURE):
-                self.features._ds[item_name_i].attrs.update(attrs_i)
-            elif self.contains_item(item_name_i, ItemClass.TARGET):
-                self.targets._ds[item_name_i].attrs.update(attrs_i)
-
         if isinstance(attrs, dict):
-            item_names = self.names
-            if item_class == ItemClass.FEATURE:
-                item_names = self._feature_names
-            elif item_class == ItemClass.TARGET:
-                item_names = self._target_names
-
             for item_name_i, attrs_i in attrs.items():
-                if "*" in item_name_i:
-                    items_found = [
-                        item for item in list(item_names) if fnmatch(item, item_name_i)
-                    ]
-                    for item_name_j in items_found:
-                        set_item_attr(self, item_name_j, attrs_i)
-                else:
-                    set_item_attr(self, item_name_i, attrs_i)
+                self._ds[item_name_i].attrs.update(attrs_i)
+                if self.contains_item(item_name_i, ItemClass.FEATURE):
+                    self.features._ds[item_name_i].attrs.update(attrs_i)
+                elif self.contains_item(item_name_i, ItemClass.TARGET):
+                    self.targets._ds[item_name_i].attrs.update(attrs_i)
         else:
             raise ValueError("attrs must be a dictionary")
 
@@ -912,7 +906,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         merge_new_data_and_store(data[incoming_item_names], join)
         self._update_features_and_targets_from_ds()
         if attrs is not None:
-            self.set_attrs_by_item(attrs, item_class=item_class)
+            matched_attrs = _match_attrs_wildcard(attrs, incoming_item_names)
+            self.set_attrs_by_item(matched_attrs)
         self._validate_data()
 
     def add_features(

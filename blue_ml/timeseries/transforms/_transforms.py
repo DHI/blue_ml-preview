@@ -172,7 +172,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
             if x.n_targets == 1:
                 list_of_lagged_features = []
                 y = targets_as_df.iloc[:, 0].values
-                for name in x._feature_names:
+                for name in x.features.names:
                     x_i = x.features.to_dataframe()[name]
                     shifted_feature = self.shift_feature(y, x_i)
                     for new_name in shifted_feature.columns:
@@ -557,17 +557,17 @@ class AssertNames(GenericFeatureTransformer):
 
     def transform(self, x, **params):
         if self.feature_names is not None:
-            same_features = set(self.feature_names) == set(x._feature_names)
+            same_features = set(self.feature_names) == set(x.features.names)
             if not same_features:
                 different_features = set(self.feature_names).symmetric_difference(
-                    set(x._feature_names)
+                    set(x.features.names)
                 )
                 raise ValueError(f"Mismatch in features: '{different_features}'")
         if self.target_names is not None:
-            same_targets = set(self.target_names) == set(x._target_names)
+            same_targets = set(self.target_names) == set(x.targets.names)
             if not same_targets:
                 different_targets = set(self.target_names).symmetric_difference(
-                    set(x._target_names)
+                    set(x.targets.names)
                 )
                 raise ValueError(f"Mismatch in targets: '{different_targets}'")
 

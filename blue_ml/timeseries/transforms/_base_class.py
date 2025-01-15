@@ -68,7 +68,7 @@ def select_items_from_attrs(
     return items
 
 
-class _FeatureTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
+class _VariableTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
     """Transformer class to be used in the pipeline"""
 
     def fit(self, x: Any = None, y: Any = None):
@@ -105,7 +105,7 @@ class _SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
         return self
 
 
-class GenericFeatureTransformer(_FeatureTransformer):
+class GenericFeatureTransformer(_VariableTransformer):
     def _load_items_and_attr_equals(self, args: Dict):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
@@ -164,7 +164,7 @@ class GenericFeatureTransformer(_FeatureTransformer):
         return list(items)
 
 
-class LimitedFeatureTransformer(_FeatureTransformer):
+class LimitedFeatureTransformer(_VariableTransformer):
     def _load_items_and_attr_equals(self, args: Dict):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()

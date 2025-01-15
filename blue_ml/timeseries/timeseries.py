@@ -895,15 +895,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 data = xr.merge([data, self._ds], join=join, compat="override")
             self._ds = self._load_data_from_similar_class(data)
 
-        def update_timeseries_data(data: xr.Dataset, join: str):
-            self._update_features_and_targets_from_ds()
-
         incoming_item_names = list(data.data_vars)
         drop_exisiting_vars(incoming_item_names)
         item_names = list_new_names(incoming_item_names)
         include_new_names(item_names)
         merge_new_data_and_store(data[incoming_item_names], join)
-        update_timeseries_data(data, join)
+        self.update_features_and_targets_from_ds()
         if attrs is not None:
             self.set_attrs_by_item(attrs)
         self._validate_data()

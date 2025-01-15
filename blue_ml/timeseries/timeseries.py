@@ -175,6 +175,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         if targets is not None:
             self.add_targets(targets, join="inner", overwrite=True)
 
+    def _update_features_and_targets_from_ds(self):
+        feature_names = self._feature_names
+        target_names = self._target_names
+
+        self.features = TimeseriesData(self._ds[feature_names], ItemClass.FEATURE)
+        self.targets = TimeseriesData(self._ds[target_names], ItemClass.TARGET)
+
     def _copy_other_timeseries(self, data: Timeseries):
         self.features = data.features
         self.targets = data.targets
@@ -821,6 +828,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         """
         x = self.copy()
         x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
+        x._validate_data()
         return x
 
     def _validate_data(self):

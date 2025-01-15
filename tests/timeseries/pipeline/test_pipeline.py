@@ -41,3 +41,14 @@ def test_pipeline_order_inverted(
     assert np.allclose(ts["a"].values, np.array([0, -1, -4, 0, 0, -2]))
     assert np.allclose(ts["b"].values, np.array([-2, 0, -1, 0, -4, 0]))
     assert np.allclose(ts["c"].values, np.array([6, 4, 1, 0, 2, 0]))
+
+
+def test_scaler_pipeline_has_inverse_transform(
+    pipeline_of_multiple_scalers, timeseries_of_integers
+):
+    pipeline_of_multiple_scalers.fit(timeseries_of_integers)
+    transformed_ts = pipeline_of_multiple_scalers.transform(timeseries_of_integers)
+    ts = pipeline_of_multiple_scalers.inverse_transform(transformed_ts)
+
+    assert np.allclose(ts["a"].values, timeseries_of_integers["a"].values)
+    assert np.allclose(ts["b"].values, timeseries_of_integers["b"].values)

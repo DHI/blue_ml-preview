@@ -2,13 +2,25 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from blue_ml import Timeseries, transforms
+from blue_ml import Timeseries
 from blue_ml.timeseries.transforms import (
     AppliedFunction,
     FFTHarmonics,
     ReplaceZerosWithValue,
     DecomposeDirections,
     IncludeTemporalDifference,
+    StandardScaler,
+    MinMaxScaler,
+    RobustScaler,
+    MaxAbsScaler,
+    QuantileTransformer,
+    PowerTransformer,
+    Resample,
+    TimeAsFeature,
+    AssertNames,
+    DropNaN,
+    DropVars,
+    FillMissing,
 )
 from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
 
@@ -33,46 +45,44 @@ def test_select_no_items_from_attrs(simple_timeseries, attrs_item_b):
     assert "No items" in str(e)
 
 
-def test_generic_load_items_as_str(negative_function):
-    transformer = AppliedFunction(negative_function, items="a")
+def test_generic_load_items_as_str():
+    transformer = AppliedFunction(np.negative, items="a")
 
     assert transformer.attr_equals is None
     assert transformer.items == ["a"]
 
 
-def test_generic_load_items_as_list(negative_function):
-    transformer = AppliedFunction(negative_function, items=["a", "b"])
+def test_generic_load_items_as_list():
+    transformer = AppliedFunction(np.negative, items=["a", "b"])
 
     assert transformer.attr_equals is None
     assert transformer.items == ["a", "b"]
 
 
-def test_generic_load_faulty_items(negative_function):
+def test_generic_load_faulty_items():
     with pytest.raises(ValueError) as e:
-        AppliedFunction(negative_function, items=1)
+        AppliedFunction(np.negative, items=1)
     assert "must be a string" in str(e)
 
 
-def test_generic_load_attr_equals(negative_function):
-    transformer = AppliedFunction(negative_function, attr_equals={"k_test": "value_1"})
+def test_generic_load_attr_equals():
+    transformer = AppliedFunction(np.negative, attr_equals={"k_test": "value_1"})
 
     assert transformer.attr_equals == {"k_test": "value_1"}
     assert transformer.items is None
 
 
-def test_generic_load_both_items_and_attr_equals(negative_function):
+def test_generic_load_both_items_and_attr_equals():
     with pytest.raises(ValueError) as e:
-        AppliedFunction(negative_function, items="a", attr_equals={"k_test": "value_1"})
+        AppliedFunction(np.negative, items="a", attr_equals={"k_test": "value_1"})
     assert "Not both" in str(e)
 
 
 @pytest.mark.parametrize(
     "attr_equals", [{"k_test": "value_1000"}, {"w_test": "value_1"}]
 )
-def test_generic_load_not_found_attrs(
-    simple_timeseries_with_attrs, negative_function, attr_equals
-):
-    transformer = AppliedFunction(negative_function, attr_equals=attr_equals)
+def test_generic_load_not_found_attrs(simple_timeseries_with_attrs, attr_equals):
+    transformer = AppliedFunction(np.negative, attr_equals=attr_equals)
     transformer.fit()
     with pytest.raises(ValueError) as e:
         transformer.transform(simple_timeseries_with_attrs)
@@ -143,15 +153,15 @@ class TestAppliedFunction:
         assert all(transformed_ts["b"].values == np.array([-3, -1, -2, -1, -5, -1]))
         assert all(transformed_ts["c"].values == np.array([-7, -5, -2, -1, -3, -1]))
 
-    def test_transform_some(self, timeseries_of_integers, negative_function):
-        transformer = AppliedFunction(negative_function, items=["a", "b"])
+    def test_transform_some(self, timeseries_of_integers):
+        transformer = AppliedFunction(np.negative, items=["a", "b"])
         transformed_ts = transformer.fit_transform(timeseries_of_integers)
         assert all(transformed_ts["a"].values == np.array([-1, -2, -5, -1, -1, -3]))
         assert all(transformed_ts["b"].values == np.array([-3, -1, -2, -1, -5, -1]))
         assert all(transformed_ts["c"].values == np.array([7, 5, 2, 1, 3, 1]))
 
-    def test_keep_attrs(self, simple_timeseries_with_attrs, negative_function):
-        transformer = AppliedFunction(negative_function, items=["a", "b"])
+    def test_keep_attrs(self, simple_timeseries_with_attrs):
+        transformer = AppliedFunction(np.negative, items=["a", "b"])
         transformed_ts = transformer.fit_transform(simple_timeseries_with_attrs)
         assert transformed_ts.attrs == {
             "a": {"k_test": "value_1"},
@@ -160,9 +170,9 @@ class TestAppliedFunction:
             "z": {},
         }
 
-    def test_update_attrs(self, simple_timeseries_with_attrs, negative_function):
+    def test_update_attrs(self, simple_timeseries_with_attrs):
         transformer = AppliedFunction(
-            negative_function,
+            np.negative,
             items=["a", "b"],
             new_attrs={"other_k": "value_3"},
         )
@@ -303,15 +313,13 @@ class TestDecomposeDirections:
 
 class TestOtherTransforms:
     def test_AssertNames(self, simple_timeseries):
-        trans = transforms.AssertNames(
-            feature_names=["a", "b", "c"], target_names=["z"]
-        )
+        trans = AssertNames(feature_names=["a", "b", "c"], target_names=["z"])
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
 
         with pytest.raises(Exception):
-            trans = transforms.AssertNames(
+            trans = AssertNames(
                 feature_names=["this", "should", "fail"], target_names=["z"]
             )
             ts_T = trans.fit_transform(simple_timeseries)
@@ -319,7 +327,7 @@ class TestOtherTransforms:
             assert isinstance(ts_T, Timeseries)
 
     def test_TimeAsFeature(self, simple_timeseries):
-        trans = transforms.TimeAsFeature(period="356d")
+        trans = TimeAsFeature(period="356d")
         ts_T = trans.fit_transform(simple_timeseries)
 
         assert isinstance(ts_T, Timeseries)
@@ -327,21 +335,20 @@ class TestOtherTransforms:
         assert "time_sin_356d" in ts_T.names
 
     def test_Resample(self, simple_timeseries):
-        trans = transforms.Resample(resample_freq="1d")
+        trans = Resample(resample_freq="1d")
         ts_T = trans.fit_transform(simple_timeseries)
-
         assert isinstance(ts_T, Timeseries)
         assert ts_T.time.freq == pd.Timedelta("1d")
 
     def test_FillMissing(self, simple_timeseries_with_nans):
-        trans = transforms.FillMissing()
+        trans = FillMissing()
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
         assert np.isnan(ts_T.values).sum() == 0
 
     def test_DropNaN(self, simple_timeseries_with_nans):
-        trans = transforms.DropNaN()
+        trans = DropNaN()
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
@@ -349,14 +356,14 @@ class TestOtherTransforms:
         assert not ts_T.report.time.is_equidistant
 
     def test_DropVars(self, simple_timeseries_with_nans):
-        trans = transforms.DropVars(items="b")
+        trans = DropVars(items="b")
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
         assert "a" in ts_T.names
         assert "b" not in ts_T.names
 
-        trans = transforms.DropVars(attr_equals={"k_test": "value_1"})
+        trans = DropVars(attr_equals={"k_test": "value_1"})
         ts_T = trans.fit_transform(simple_timeseries_with_nans)
 
         assert isinstance(ts_T, Timeseries)
@@ -364,24 +371,41 @@ class TestOtherTransforms:
         assert "b" in ts_T.names
 
 
+class TestMinMaxScaler:
+    def test_returns_timeseries(self, simple_timeseries):
+        scaler = MinMaxScaler()
+        transformed_ts = scaler.fit_transform(simple_timeseries)
+        ts = scaler.inverse_transform(transformed_ts)
+
+        assert isinstance(transformed_ts, Timeseries)
+        assert isinstance(ts, Timeseries)
+        assert set(transformed_ts.names) == set(simple_timeseries.names)
+        assert ts == simple_timeseries
+
+    def test_transformation(self, timeseries_of_integers):
+        scaler = MinMaxScaler()
+        transformed_ts = scaler.fit_transform(timeseries_of_integers)
+        np.testing.assert_almost_equal(transformed_ts["a"].values[2], 1)
+        np.testing.assert_almost_equal(transformed_ts["a"].values[0], 0)
+        np.testing.assert_almost_equal(transformed_ts["a"].values[3], 0)
+        np.testing.assert_almost_equal(transformed_ts["c"].values[0], 1)
+        np.testing.assert_almost_equal(transformed_ts["c"].values[-1], 0)
+
+
 class TestScalers:
     @pytest.mark.parametrize(
         "trans",
         [
-            transforms.StandardScaler(),
-            transforms.MinMaxScaler(),
-            transforms.RobustScaler(),
-            transforms.MaxAbsScaler(),
-            transforms.QuantileTransformer(),
-            transforms.PowerTransformer(),
+            StandardScaler(),
+            MinMaxScaler(),
+            RobustScaler(),
+            MaxAbsScaler(),
+            QuantileTransformer(),
+            PowerTransformer(),
         ],
     )
     def test_fit_transform(self, trans, simple_timeseries):
         ts_T = trans.fit_transform(simple_timeseries)
         ts_iT = trans.inverse_transform(ts_T)
 
-        assert isinstance(ts_T, Timeseries)
-        assert isinstance(ts_iT, Timeseries)
-        assert ts_T.names == simple_timeseries.names
-        assert ts_iT.names == simple_timeseries.names
-        assert np.allclose(simple_timeseries.features.values, ts_iT.features.values)
+        assert simple_timeseries == ts_iT

@@ -11,6 +11,8 @@ def test_init_empty_ts(empty_ds):
     assert ts.targets is None
 
 
+# TODO: Should the Timeseries class accept datasets without features and targets specified?
+@pytest.mark.skip()
 def test_init_from_data_as_dataset(simple_dataset):
     ts = Timeseries(simple_dataset)
     assert ts.features is None

@@ -187,13 +187,20 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._target_names = []
 
     def __eq__(self, other: Timeseries) -> bool:
-        values_are_equal = np.allclose(self.values, other.values)
-        names_are_equal = np.all(self.names == other.names)
+        have_same_variables = (
+            len(set(self.names).symmetric_difference(set(other.names))) == 0
+        )
+        values_are_equal = all(
+            [np.allclose(self[name].values, other[name].values) for name in self.names]
+        )
         time_is_equal = np.all(self.time == other.time)
         attrs_are_equal = np.all(self.attrs == other.attrs)
 
         return (
-            values_are_equal and names_are_equal and time_is_equal and attrs_are_equal
+            have_same_variables
+            and values_are_equal
+            and time_is_equal
+            and attrs_are_equal
         )
 
     def __getitem__(
@@ -213,9 +220,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 targets_as_df = self.targets.to_dataframe()
 
                 if len(selected_names) > 0:
-                    selected_attrs = {
-                        name_i: self.attrs[name_i] for name_i in selected_names
-                    }
+                    if self.attrs is not None:
+                        selected_attrs = {
+                            name_i: self.attrs[name_i] for name_i in selected_names
+                        }
+                    else:
+                        selected_attrs = None
                     if len(feature_names) > 0 and len(target_names) > 0:
                         features_as_df = features_as_df.loc[:, feature_names]
                         targets_as_df = targets_as_df.loc[:, target_names]
@@ -229,14 +239,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                         tsdata = TimeseriesData(
                             features_as_df, item_class=ItemClass.FEATURE
                         )
-                        tsdata.attrs = selected_attrs
+                        if selected_attrs is not None:
+                            tsdata.attrs = selected_attrs
                         return tsdata
                     elif len(feature_names) == 0:
                         targets_as_df = targets_as_df.loc[:, target_names].copy()
                         tsdata = TimeseriesData(
                             targets_as_df, item_class=ItemClass.TARGET
                         )
-                        tsdata.attrs = selected_attrs
+                        if selected_attrs is not None:
+                            tsdata.attrs = selected_attrs
                         return tsdata
                 else:
                     raise ValueError("The passed variables are not found in Timeseries")
@@ -627,12 +639,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         def set_target_dataset(
             datasets: List[Dfs0Dataset],
         ) -> Tuple[Dfs0Dataset, List[Dfs0Dataset]]:
-            is_reference = [md.filename == target_filename for md in datasets]
+            is_target = [md.filename == target_filename for md in datasets]
 
-            assert (
-                sum(is_reference) == 1
-            ), "There needs to be exactly one target dataset"
-            idx_ref = np.where(is_reference)[0][0]
+            assert sum(is_target) == 1, "There needs to be exactly one target dataset"
+            idx_ref = np.where(is_target)[0][0]
 
             target_ds = datasets[idx_ref]
             other_ds = np.delete(datasets, idx_ref)
@@ -676,14 +686,21 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         else:
             raise ValueError("attrs must be a dictionary")
 
-    def to_dataframe(self, contains_features_and_targets: bool = True) -> pd.DataFrame:
+    def to_dataframe(self) -> pd.DataFrame:
         df_out = self._ds.to_dataframe()
-        if contains_features_and_targets:
-            midx = [("Features", l) for l in self._feature_names] + [  # noqa: E741
-                ("Targets", l)
-                for l in self._target_names  # noqa: E741
+        feature_cols = [
+            col for col in df_out.columns if self.contains_item(col, ItemClass.FEATURE)
+        ]
+        target_cols = [
+            col for col in df_out.columns if self.contains_item(col, ItemClass.TARGET)
+        ]
+        if len(feature_cols + target_cols) > 0:
+            midx = [("Features", col) for col in feature_cols] + [
+                ("Targets", col) for col in target_cols
             ]
-
+            # The variables from _ds might be scrambled, so we need to make sure that
+            # we match values with columns
+            df_out = df_out.loc[:, feature_cols + target_cols].copy()
             df_out.columns = pd.MultiIndex.from_tuples(midx)
 
         return df_out
@@ -1039,7 +1056,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     @property
     def names(self) -> List[str]:
-        return list(self._ds.data_vars)
+        if self.is_empty:
+            return []
+        else:
+            return self.to_dataframe().columns.droplevel(level=0).tolist()
 
     @property
     def _names_by_class(self):

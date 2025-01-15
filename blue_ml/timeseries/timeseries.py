@@ -179,8 +179,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         feature_names = self._feature_names
         target_names = self._target_names
 
-        self.features = TimeseriesData(self._ds[feature_names], ItemClass.FEATURE)
-        self.targets = TimeseriesData(self._ds[target_names], ItemClass.TARGET)
+        if len(feature_names) > 0:
+            self.features = TimeseriesData(self._ds[feature_names], ItemClass.FEATURE)
+        if len(target_names) > 0:
+            self.targets = TimeseriesData(self._ds[target_names], ItemClass.TARGET)
 
     def _copy_other_timeseries(self, data: Timeseries):
         self.features = data.features
@@ -894,22 +896,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             self._ds = self._load_data_from_similar_class(data)
 
         def update_timeseries_data(data: xr.Dataset, join: str):
-            item_is_target = item_class == ItemClass.TARGET
-            item_is_feature = item_class == ItemClass.FEATURE
-
-            if item_is_target:
-                ts_data = self.targets
-                if ts_data is not None:
-                    data = xr.merge([data, ts_data._ds], join=join, compat="override")
-                    data = data[self._target_names]
-                self.targets = TimeseriesData(data, item_class)
-
-            elif item_is_feature:
-                ts_data = self.features
-                if ts_data is not None:
-                    data = xr.merge([data, ts_data._ds], join=join, compat="override")
-                    data = data[self._feature_names]
-                self.features = TimeseriesData(data, item_class)
+            self._update_features_and_targets_from_ds()
 
         incoming_item_names = list(data.data_vars)
         drop_exisiting_vars(incoming_item_names)

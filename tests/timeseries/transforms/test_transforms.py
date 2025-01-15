@@ -45,46 +45,44 @@ def test_select_no_items_from_attrs(simple_timeseries, attrs_item_b):
     assert "No items" in str(e)
 
 
-def test_generic_load_items_as_str(negative_function):
-    transformer = AppliedFunction(negative_function, items="a")
+def test_generic_load_items_as_str():
+    transformer = AppliedFunction(np.negative, items="a")
 
     assert transformer.attr_equals is None
     assert transformer.items == ["a"]
 
 
-def test_generic_load_items_as_list(negative_function):
-    transformer = AppliedFunction(negative_function, items=["a", "b"])
+def test_generic_load_items_as_list():
+    transformer = AppliedFunction(np.negative, items=["a", "b"])
 
     assert transformer.attr_equals is None
     assert transformer.items == ["a", "b"]
 
 
-def test_generic_load_faulty_items(negative_function):
+def test_generic_load_faulty_items():
     with pytest.raises(ValueError) as e:
-        AppliedFunction(negative_function, items=1)
+        AppliedFunction(np.negative, items=1)
     assert "must be a string" in str(e)
 
 
-def test_generic_load_attr_equals(negative_function):
-    transformer = AppliedFunction(negative_function, attr_equals={"k_test": "value_1"})
+def test_generic_load_attr_equals():
+    transformer = AppliedFunction(np.negative, attr_equals={"k_test": "value_1"})
 
     assert transformer.attr_equals == {"k_test": "value_1"}
     assert transformer.items is None
 
 
-def test_generic_load_both_items_and_attr_equals(negative_function):
+def test_generic_load_both_items_and_attr_equals():
     with pytest.raises(ValueError) as e:
-        AppliedFunction(negative_function, items="a", attr_equals={"k_test": "value_1"})
+        AppliedFunction(np.negative, items="a", attr_equals={"k_test": "value_1"})
     assert "Not both" in str(e)
 
 
 @pytest.mark.parametrize(
     "attr_equals", [{"k_test": "value_1000"}, {"w_test": "value_1"}]
 )
-def test_generic_load_not_found_attrs(
-    simple_timeseries_with_attrs, negative_function, attr_equals
-):
-    transformer = AppliedFunction(negative_function, attr_equals=attr_equals)
+def test_generic_load_not_found_attrs(simple_timeseries_with_attrs, attr_equals):
+    transformer = AppliedFunction(np.negative, attr_equals=attr_equals)
     transformer.fit()
     with pytest.raises(ValueError) as e:
         transformer.transform(simple_timeseries_with_attrs)
@@ -155,15 +153,15 @@ class TestAppliedFunction:
         assert all(transformed_ts["b"].values == np.array([-3, -1, -2, -1, -5, -1]))
         assert all(transformed_ts["c"].values == np.array([-7, -5, -2, -1, -3, -1]))
 
-    def test_transform_some(self, timeseries_of_integers, negative_function):
-        transformer = AppliedFunction(negative_function, items=["a", "b"])
+    def test_transform_some(self, timeseries_of_integers):
+        transformer = AppliedFunction(np.negative, items=["a", "b"])
         transformed_ts = transformer.fit_transform(timeseries_of_integers)
         assert all(transformed_ts["a"].values == np.array([-1, -2, -5, -1, -1, -3]))
         assert all(transformed_ts["b"].values == np.array([-3, -1, -2, -1, -5, -1]))
         assert all(transformed_ts["c"].values == np.array([7, 5, 2, 1, 3, 1]))
 
-    def test_keep_attrs(self, simple_timeseries_with_attrs, negative_function):
-        transformer = AppliedFunction(negative_function, items=["a", "b"])
+    def test_keep_attrs(self, simple_timeseries_with_attrs):
+        transformer = AppliedFunction(np.negative, items=["a", "b"])
         transformed_ts = transformer.fit_transform(simple_timeseries_with_attrs)
         assert transformed_ts.attrs == {
             "a": {"k_test": "value_1"},
@@ -172,9 +170,9 @@ class TestAppliedFunction:
             "z": {},
         }
 
-    def test_update_attrs(self, simple_timeseries_with_attrs, negative_function):
+    def test_update_attrs(self, simple_timeseries_with_attrs):
         transformer = AppliedFunction(
-            negative_function,
+            np.negative,
             items=["a", "b"],
             new_attrs={"other_k": "value_3"},
         )

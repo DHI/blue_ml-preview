@@ -828,7 +828,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         """
         x = self.copy()
         x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
+        x._update_features_and_targets_from_ds()
         x._validate_data()
+
         return x
 
     def _validate_data(self):

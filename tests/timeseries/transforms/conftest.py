@@ -1,5 +1,5 @@
 from pytest import fixture
-
+from numpy import negative
 from blue_ml.timeseries.transforms import (
     AppliedFunction,
     DecomposeDirections,
@@ -18,16 +18,8 @@ def attrs_item_a_b():
 
 
 @fixture
-def negative_function():
-    def foo(x):
-        return -x
-
-    return foo
-
-
-@fixture
-def initialized_applied_fun_transformer(negative_function):
-    return AppliedFunction(negative_function)
+def initialized_applied_fun_transformer():
+    return AppliedFunction(negative)
 
 
 @fixture

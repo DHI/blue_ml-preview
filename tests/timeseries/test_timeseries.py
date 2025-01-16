@@ -17,8 +17,8 @@ def test_init_from_data_as_dataset(simple_dataset):
     ts = Timeseries(simple_dataset)
     assert ts.features is None
     assert ts.targets is None
-    assert ts._feature_names == []
-    assert ts._target_names == []
+    assert ts.features.names == []
+    assert ts.targets.names == []
     assert ts.attrs is None
     assert set(ts.names) == {"a", "b", "c", "z"}
 
@@ -27,8 +27,8 @@ def test_init_from_data_as_timeseries(simple_timeseries_with_attrs):
     ts = Timeseries(simple_timeseries_with_attrs)
     assert ts.features._ds.equals(simple_timeseries_with_attrs.features._ds)
     assert ts.targets._ds.equals(simple_timeseries_with_attrs.targets._ds)
-    assert set(ts._feature_names) == {"a", "b", "c"}
-    assert set(ts._target_names) == {"z"}
+    assert set(ts.features.names) == {"a", "b", "c"}
+    assert set(ts.targets.names) == {"z"}
     assert ts.attrs == {
         "a": {"k_test": "value_1"},
         "b": {"k_test": "value_2"},
@@ -58,8 +58,8 @@ def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
     ts = Timeseries(features=dataset_10x3, targets=dataset_10x1)
     assert ts.features._ds.equals(dataset_10x3)
     assert ts.targets._ds.equals(dataset_10x1)
-    assert set(ts._feature_names) == {"a", "b", "c"}
-    assert set(ts._target_names) == {"z"}
+    assert set(ts.features.names) == {"a", "b", "c"}
+    assert set(ts.targets.names) == {"z"}
     assert ts.attrs is None
     assert set(ts.names) == {"a", "b", "c", "z"}
 
@@ -152,7 +152,7 @@ def test_add_features_from_dataset(simple_timeseries, other_dataset_with_attrs):
 def test_add_feature_with_existing_name(simple_timeseries, simple_df):
     with pytest.raises(ValueError) as e_info:
         ts = simple_timeseries.add_features(simple_df[["a"]])  # noqa: F841
-        assert "overwrite" in e_info
+    assert "overwrite" in str(e_info)
 
 
 def test_overwrite_existing_feature(simple_timeseries, other_df):
@@ -210,8 +210,8 @@ def test_init_ts_from_index_and_values(time_index, ndarray_10x3):
         ndarray_10x3, time_index, target_names="c", column_names=["a", "b", "c"]
     )
     assert set(ts.names) == {"a", "b", "c"}
-    assert set(ts._feature_names) == {"a", "b"}
-    assert set(ts._target_names) == {"c"}
+    assert set(ts.features.names) == {"a", "b"}
+    assert set(ts.targets.names) == {"c"}
 
 
 def test_init_ts_from_dataframe(simple_df):
@@ -220,8 +220,8 @@ def test_init_ts_from_dataframe(simple_df):
         target_names="c",
     )
     assert set(ts.names) == {"a", "b", "c"}
-    assert set(ts._feature_names) == {"a", "b"}
-    assert set(ts._target_names) == {"c"}
+    assert set(ts.features.names) == {"a", "b"}
+    assert set(ts.targets.names) == {"c"}
 
 
 def test_shape(simple_timeseries):

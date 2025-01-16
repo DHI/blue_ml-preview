@@ -13,14 +13,14 @@ from blue_ml.analysis.utils import crosscorrelation
 from blue_ml.timeseries.timeseries_item import ItemAlias
 from blue_ml.timeseries.timeseries import Timeseries, ItemClass
 from blue_ml.timeseries.transforms._base_class import (
-    GenericFeatureTransformer,
-    LimitedFeatureTransformer,
+    GenericVariableTransformer,
+    LimitedVariableTransformer,
     _SampleTransformer,
 )
 import sklearn.preprocessing as sk_scalers
 
 
-class AppliedFunction(GenericFeatureTransformer):
+class AppliedFunction(GenericVariableTransformer):
     """Apply a function to each data variable in this dataset
 
     Parameters
@@ -67,7 +67,7 @@ class AppliedFunction(GenericFeatureTransformer):
         return x_out
 
 
-class IncludeTemporalDifference(GenericFeatureTransformer):
+class IncludeTemporalDifference(GenericVariableTransformer):
     """Transformer that adds the temporal differences of the passed features
 
     Parameters
@@ -95,7 +95,7 @@ class IncludeTemporalDifference(GenericFeatureTransformer):
         return Timeseries(features=new_features, targets=new_targets, attrs=x_out.attrs)
 
 
-class CrossCorrelatedFeatures(GenericFeatureTransformer):
+class CrossCorrelatedFeatures(GenericVariableTransformer):
     """Transformer that finds relevant cross correlations and include
     lagged variables accordingly
 
@@ -201,7 +201,7 @@ class CrossCorrelatedFeatures(GenericFeatureTransformer):
             raise ValueError("Timeseries is too short for the max_n_lags")
 
 
-class IncludeLaggedFeatures(LimitedFeatureTransformer):
+class IncludeLaggedFeatures(LimitedVariableTransformer):
     """Transformer that lags passed features
 
     Parameters
@@ -267,7 +267,7 @@ class IncludeLaggedFeatures(LimitedFeatureTransformer):
         return x_out
 
 
-class ReplaceZerosWithValue(GenericFeatureTransformer):
+class ReplaceZerosWithValue(GenericVariableTransformer):
     """Replace exact zeros with a value. By default, zeros will
     be replaced by a small positive number
 
@@ -309,7 +309,7 @@ class ReplaceZerosWithValue(GenericFeatureTransformer):
         return x_out
 
 
-class FFTHarmonics(LimitedFeatureTransformer):
+class FFTHarmonics(LimitedVariableTransformer):
     """Extract peak oscilating signals from signal
 
     Parameters
@@ -421,7 +421,7 @@ class FFTHarmonics(LimitedFeatureTransformer):
         return x_out
 
 
-class DecomposeDirections(LimitedFeatureTransformer):
+class DecomposeDirections(LimitedVariableTransformer):
     """Transformer to convert a direction to vector components (x and y vectors)
 
     Parameters
@@ -484,7 +484,7 @@ class DecomposeDirections(LimitedFeatureTransformer):
 
 
 # TODO: Delete? It looks redundant with MinMaxScaler
-class Scale(GenericFeatureTransformer):
+class Scale(GenericVariableTransformer):
     """Transformer to scale data
 
     Parameters
@@ -522,7 +522,7 @@ class Scale(GenericFeatureTransformer):
         return x_out
 
 
-class Rename(GenericFeatureTransformer):
+class Rename(GenericVariableTransformer):
     """Transformer to rename items in the data
 
     Parameters
@@ -541,7 +541,7 @@ class Rename(GenericFeatureTransformer):
         return x_out
 
 
-class AssertNames(GenericFeatureTransformer):
+class AssertNames(GenericVariableTransformer):
     """Component to assert that the input and output names are the same
 
     Parameters
@@ -601,7 +601,7 @@ class Resample(_SampleTransformer):
         return x_out
 
 
-class FillMissing(GenericFeatureTransformer):
+class FillMissing(GenericVariableTransformer):
     # TODO: Add docstring
     def __init__(self, fill: str | float = "auto", **kwargs):
         self._load_items_and_attr_equals(kwargs)
@@ -613,7 +613,7 @@ class FillMissing(GenericFeatureTransformer):
         return x_out
 
 
-class TimeAsFeature(GenericFeatureTransformer):
+class TimeAsFeature(GenericVariableTransformer):
     """Creates sin/cos features based on the time of the day
 
     Parameters
@@ -676,7 +676,7 @@ class TimeAsFeature(GenericFeatureTransformer):
         return ts_out
 
 
-class DropNaN(GenericFeatureTransformer):
+class DropNaN(GenericVariableTransformer):
     # TODO: Add docstring
 
     def transform(self, x: Timeseries, **params):
@@ -685,7 +685,7 @@ class DropNaN(GenericFeatureTransformer):
         return x_out
 
 
-class DropVars(LimitedFeatureTransformer):
+class DropVars(LimitedVariableTransformer):
     # TODO: Add docstring
     def __init__(self, **kwargs):
         self._load_items_and_attr_equals(kwargs)
@@ -701,7 +701,7 @@ class DropVars(LimitedFeatureTransformer):
         return x_out
 
 
-class _SkScalerWrapper(GenericFeatureTransformer):
+class _SkScalerWrapper(GenericVariableTransformer):
     """
     While we are technically able to use SkLearn scalers directly,
     by using this wrapper we are able to fit on a Timeseries of (features, targets)

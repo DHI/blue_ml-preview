@@ -189,14 +189,21 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         if targets is not None:
             self.add_targets(targets, join="inner", overwrite=True)
 
-    def _update_features_and_targets_from_ds(self):
-        feature_names = self._feature_names
-        target_names = self._target_names
-
-        if len(feature_names) > 0:
+    def _update_features_and_targets_from_ds(
+        self, feature_names=None, target_names=None
+    ):
+        """
+        'Self-aligns` features and targets with base dataset.
+        Especially required if there is a length-mismatch` in the data, or the data has changed.
+        """
+        if self.features is not None and len(self.features.names) > 0:
+            if feature_names is None:
+                feature_names = self.features.names
             self.features = TimeseriesData(self._ds[feature_names], ItemClass.FEATURE)
-        if len(target_names) > 0:
-            self.targets = TimeseriesData(self._ds[target_names], ItemClass.TARGET)
+        if self.targets is not None and len(self.targets.names) > 0:
+            if target_names is None:
+                target_names = self.targets.names
+            self.targets = TimeseriesData(self._ds[target_names], ItemClass.FEATURE)
 
     def _copy_other_timeseries(self, data: Timeseries):
         self.features = data.features
@@ -872,17 +879,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             elif overwrite and len(names_already_present) > 0:
                 self.drop(names_already_present, inplace=True)
 
-        def list_new_names(item_names: List[str]) -> List[str]:
-            """Create list of new names to add to the dataset"""
-            names_already_present = set(self.names).intersection(set(item_names))
-            return [x for x in item_names if x not in names_already_present]
+        def create_name_lists():
+            """Important to preserve order of names"""
+            existing_names = list(self.names)  # TODO: check if self.names suffice
+            incoming_item_names = list(data.data_vars)
+            names_already_present = [
+                name for name in existing_names if name in incoming_item_names
+            ]
 
-        def include_new_names(item_names: List[str]):
-            """Add new names to the dataset"""
-            if item_class == ItemClass.FEATURE:
-                self._feature_names.extend(item_names)
-            elif item_class == ItemClass.TARGET:
-                self._target_names.extend(item_names)
+            return names_already_present, incoming_item_names
 
         def merge_new_data_and_store(data: xr.Dataset, join: str):
             """Merge new data with existing data and store it"""
@@ -894,15 +899,48 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 data = xr.merge([data, self._ds], join=join, compat="override")
             self._ds = self._load_data_from_similar_class(data)
 
-        incoming_item_names = list(data.data_vars)
-        drop_exisiting_vars(incoming_item_names)
-        item_names = list_new_names(incoming_item_names)
-        include_new_names(item_names)
+        def update_timeseries_data(data: xr.Dataset, join: str):
+            item_is_target = item_class == ItemClass.TARGET
+            item_is_feature = item_class == ItemClass.FEATURE
+
+            if item_is_target:
+                ts_data = self.targets
+
+            elif item_is_feature:
+                ts_data = self.features
+
+            existing_names_in_item_class = []
+            if ts_data is not None:
+                existing_names_in_item_class = ts_data.names
+                new_names = [
+                    name
+                    for name in incoming_item_names
+                    if name not in existing_names_in_item_class
+                ]
+                data = self._ds[existing_names_in_item_class + new_names]
+
+            if item_is_target:
+                self.targets = TimeseriesData(data, item_class)
+            elif item_is_feature:
+                self.features = TimeseriesData(data, item_class)
+
+        def sort_ds():
+            feature_names, target_names = [], []
+            if self.features is not None:
+                feature_names = self.features.names
+            if self.targets is not None:
+                target_names = self.targets.names
+            self._ds = self._ds[feature_names + target_names]
+
+        names_already_present, incoming_item_names = create_name_lists()
+        drop_exisiting_vars(names_already_present)
         merge_new_data_and_store(data[incoming_item_names], join)
+        update_timeseries_data(data, join)
         self._update_features_and_targets_from_ds()
         if attrs is not None:
             matched_attrs = _match_attrs_wildcard(attrs, incoming_item_names)
             self.set_attrs_by_item(matched_attrs)
+        sort_ds()
         self._validate_data()
 
     def add_features(
@@ -964,16 +1002,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         ts._ds = ts._ds.drop_vars(values)
 
         features_to_keep = [num for num in ts.features.names if num in ts._ds.data_vars]
-        features_to_drop = set(ts._feature_names).difference(set(features_to_keep))
+        features_to_drop = set(ts.features.names).difference(set(features_to_keep))
         if len(features_to_drop) > 0 and ts.features is not None:
             ts.features = ts.features.drop(features_to_drop)
-            ts._feature_names = features_to_keep
 
         targets_to_keep = [num for num in ts.targets.names if num in ts._ds.data_vars]
-        targets_to_drop = set(ts._target_names).difference(set(targets_to_keep))
+        targets_to_drop = set(ts.targets.names).difference(set(targets_to_keep))
         if len(targets_to_drop) > 0 and ts.targets is not None:
             ts.targets = ts.targets.drop(targets_to_drop)
-            ts._target_names = targets_to_keep
 
         ts._validate_data()
         if not inplace:

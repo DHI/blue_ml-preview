@@ -155,6 +155,15 @@ def test_add_feature_with_existing_name(simple_timeseries, simple_df):
     assert "overwrite" in str(e_info)
 
 
+def test_add_long_feature(simple_timeseries, long_single_col_df):
+    long_single_col_df.rename(columns={"z": "long_item"}, inplace=True)
+    simple_timeseries.add_features(
+        long_single_col_df,
+        join="outer",
+    )
+    assert len(simple_timeseries) == len(long_single_col_df)
+
+
 def test_overwrite_existing_feature(simple_timeseries, other_df):
     other_df.rename(columns={"e": "a"}, inplace=True)
     simple_timeseries.add_features(other_df[["a"]], overwrite=True)
@@ -164,18 +173,26 @@ def test_overwrite_existing_feature(simple_timeseries, other_df):
 def test_overwrite_existing_feature_as_target(simple_timeseries, other_df):
     other_df.rename(columns={"e": "a"}, inplace=True)
     simple_timeseries.add_targets(other_df[["a"]], overwrite=True)
-    assert simple_timeseries.targets.names == simple_timeseries._target_names
     assert all(simple_timeseries["a"].values == other_df["a"].values)
+    assert "a" not in simple_timeseries.features.names
+    assert (
+        simple_timeseries.features.names + simple_timeseries.targets.names
+        == simple_timeseries.names
+    )
 
 
 def test_rename_feature(simple_timeseries):
     renamed_timeseries = simple_timeseries.rename({"a": "new_name"})
-    assert renamed_timeseries._feature_names == ["new_name", "b", "c"]
     assert renamed_timeseries.features.names == ["new_name", "b", "c"]
+    assert "a" not in renamed_timeseries.features.names
+    assert "a" not in renamed_timeseries.names
+    assert (
+        simple_timeseries.features.names + simple_timeseries.targets.names
+        == simple_timeseries.names
+    )
 
 
 def test_item_name_ordering(simple_timeseries, simple_feature_names):
-    assert simple_timeseries._feature_names == simple_feature_names
     assert simple_timeseries.features.names == simple_feature_names
     assert (
         simple_timeseries.to_dataframe()["Features"].columns.tolist()

@@ -17,7 +17,6 @@ from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 
 from html import escape
-from fnmatch import fnmatch
 from xarray.core.formatting_html import (
     dim_section,
     coord_section,
@@ -41,6 +40,7 @@ from xarray.core.formatting import (
     attrs_repr,
 )
 
+from blue_ml.dataprocessing.utils import match_attrs_wildcard
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
@@ -74,20 +74,6 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
             return ItemClass.FEATURE
         else:
             raise ValueError("Invalid item class: try `target` or `feature`")
-
-
-def _match_attrs_wildcard(attrs: Dict[str, dict], item_names: List[str]) -> Dict:
-    matched_attrs = {}
-    for item_name_i, attrs_i in attrs.items():
-        if "*" in item_name_i:
-            items_found = [
-                item for item in list(item_names) if fnmatch(item, item_name_i)
-            ]
-            for item_name_j in items_found:
-                matched_attrs.update({item_name_j: attrs_i})
-        else:
-            matched_attrs.update({item_name_i: attrs_i})
-    return matched_attrs
 
 
 class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
@@ -938,7 +924,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         update_timeseries_data(data, join)
         self._update_features_and_targets_from_ds()
         if attrs is not None:
-            matched_attrs = _match_attrs_wildcard(attrs, incoming_item_names)
+            matched_attrs = match_attrs_wildcard(attrs, incoming_item_names)
             self.set_attrs_by_item(matched_attrs)
         sort_ds()
         self._validate_data()

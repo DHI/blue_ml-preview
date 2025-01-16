@@ -48,13 +48,13 @@ class BlueAdapter:
                 index = X_output.time
                 columns_ = X_output.names
                 attrs_ = X_output._attrs
-                target_names = X_output._target_names
+                target_names = X_output.targets.names
 
             elif isinstance(X_original, Timeseries):
                 index = X_original.time
                 columns_ = X_original.names
                 attrs_ = X_original._attrs
-                target_names = X_original._target_names
+                target_names = X_original.targets.names
 
             else:
                 index = None

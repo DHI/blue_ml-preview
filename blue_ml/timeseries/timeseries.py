@@ -177,14 +177,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def _copy_other_timeseries(self, data: Timeseries):
         self.features = data.features
         self.targets = data.targets
-        self._feature_names = data._feature_names
-        self._target_names = data._target_names
 
     def _initialize_empty_attributes(self):
         self.features = None
         self.targets = None
-        self._feature_names = []
-        self._target_names = []
 
     def __eq__(self, other: Timeseries) -> bool:
         have_same_variables = (
@@ -212,8 +208,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             if len(key) == 1:
                 return TimeseriesItem(self._ds, key[0])
             else:
-                feature_names = list(set(self._feature_names).intersection(set(key)))
-                target_names = list(set(self._target_names).intersection(set(key)))
+                feature_names = list(set(self.features.names).intersection(set(key)))
+                target_names = list(set(self.targets.names).intersection(set(key)))
                 selected_names = feature_names + target_names
 
                 features_as_df = self.features.to_dataframe()
@@ -407,12 +403,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         # We need to add the _vartype attribute to the data variables
         # in order for the .read() function to work properly
         # We save  target/feature tags as a _vartype attribute
-        features, targets = self._feature_names, self._target_names
         ds = self._ds.copy()
 
-        for name in features:
+        for name in self.features.names:
             ds[name].attrs.update({"_vartype": ItemClass.FEATURE.name.lower()})
-        for name in targets:
+        for name in self.targets.names:
             ds[name].attrs.update({"_vartype": ItemClass.TARGET.name.lower()})
 
         ds.to_netcdf(filename)
@@ -455,7 +450,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             values=df.values,
             index=df.index,
             column_names=self.names,
-            target_names=self._target_names,
+            target_names=self.targets.names,
             attrs=self.attrs,
         )
         return ts
@@ -470,9 +465,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         else:
             item_class = _parse_item_class(item_class)
             if item_class == ItemClass.FEATURE:
-                return name in self._feature_names
+                return self.features is not None and name in self.features.names
             elif item_class == ItemClass.TARGET:
-                return name in self._target_names
+                return self.targets is not None and name in self.targets.names
             else:
                 raise ValueError("Invalid item class")
 
@@ -839,19 +834,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     ):
         """Non-public method to add features or targets to the dataset"""
 
-        def overwrite_existing_names(item_names: List[str]) -> List[str]:
+        def check_existing_names(item_names: List[str]):
             names_already_present = set(self.names).intersection(set(item_names))
             if not overwrite and len(names_already_present) > 0:
                 raise ValueError(
                     f"'{names_already_present}' already exist in dataset, and 'overwrite' is set to {overwrite}."
                 )
-            return list(set(item_names).symmetric_difference(names_already_present))
-
-        def include_new_names(item_names: List[str]):
-            if item_class == ItemClass.FEATURE:
-                self._feature_names.extend(item_names)
-            elif item_class == ItemClass.TARGET:
-                self._target_names.extend(item_names)
 
         def merge_new_data_and_store(data: xr.Dataset, join: str):
             if not self.is_empty:
@@ -879,8 +867,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 self.features = TimeseriesData(data, item_class)
 
         incoming_item_names = list(data.data_vars)
-        item_names = overwrite_existing_names(incoming_item_names)
-        include_new_names(item_names)
+        check_existing_names(incoming_item_names)
         merge_new_data_and_store(data[incoming_item_names], join)
         update_timeseries_data(data, join)
         if attrs is not None:
@@ -944,15 +931,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         ts = self.copy()
         ts._ds = ts._ds.drop_vars(values)
 
-        features_to_keep = [num for num in ts._feature_names if num in ts._ds.data_vars]
-        features_to_drop = set(ts._feature_names).difference(set(features_to_keep))
+        features_to_keep = [
+            num for num in self.features.names if num in ts._ds.data_vars
+        ]
+        features_to_drop = set(ts.features.names).difference(set(features_to_keep))
         ts.features.drop(features_to_drop)
-        ts._feature_names = features_to_keep
 
-        targets_to_keep = [num for num in ts._target_names if num in ts._ds.data_vars]
-        targets_to_drop = set(ts._target_names).difference(set(targets_to_keep))
+        targets_to_keep = [num for num in ts.targets.names if num in ts._ds.data_vars]
+        targets_to_drop = set(ts.targets.names).difference(set(targets_to_keep))
         ts.targets.drop(targets_to_drop)
-        ts._target_names = targets_to_keep
 
         ts._validate_data()
 
@@ -974,8 +961,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             **indexers_kwargs,
         )
         return Timeseries(
-            features=ds[self._feature_names],
-            targets=ds[self._target_names],
+            features=ds[self.features.names],
+            targets=ds[self.targets.names],
             attrs=self.attrs,
         )
 
@@ -990,8 +977,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
         return Timeseries(
-            features=ds[self._feature_names],
-            targets=ds[self._target_names],
+            features=ds[self.features.names],
+            targets=ds[self.targets.names],
             attrs=self.attrs,
         )
 
@@ -1036,11 +1023,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     @property
     def n_features(self) -> int:
-        return len(self._feature_names)
+        return len(self.features.names)
 
     @property
     def n_targets(self) -> int:
-        return len(self._target_names)
+        return len(self.targets.names)
 
     @property
     def n_items(self) -> int:
@@ -1064,8 +1051,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     @property
     def _names_by_class(self):
         return {
-            ItemClass.FEATURE.name: list(self._feature_names),
-            ItemClass.TARGET.name: list(self._target_names),
+            ItemClass.FEATURE.name: list(self.features.names),
+            ItemClass.TARGET.name: list(self.targets.names),
         }
 
     @property
@@ -1091,14 +1078,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         ts = self.copy()
         # If name exists as a key in renamer_dict, get(...) returns the corresponding value.
         # Otherwise, it returns the original name as a fallback.
-        ts._feature_names = [
-            renamer_dict.get(name, name)
-            for name in ts._names_by_class[ItemClass.FEATURE.name]
-        ]
-        ts._target_names = [
-            renamer_dict.get(name, name)
-            for name in ts._names_by_class[ItemClass.TARGET.name]
-        ]
         ts._ds = ts._ds.rename_vars(
             {n0: n1 for n0, n1 in zip(list(ts._ds.data_vars), ts.names)}
         )
@@ -1175,7 +1154,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             # Currently, we can only expand from a single variable output
             return self
         else:
-            target_name = self._target_names[0]
+            target_name = self.targets.names[0]
             target_attrs = self[target_name].attrs
             target_item = ItemAlias.from_variable_name(name=target_name)
 

@@ -195,6 +195,10 @@ def test_rename_feature(simple_timeseries):
 def test_item_name_ordering(simple_timeseries, simple_feature_names):
     assert simple_timeseries.features.names == simple_feature_names
     assert (
+        simple_timeseries.features.to_dataframe().columns.to_list()
+        == simple_feature_names
+    )
+    assert (
         simple_timeseries.to_dataframe()["Features"].columns.tolist()
         == simple_feature_names
     )

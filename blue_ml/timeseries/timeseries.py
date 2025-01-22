@@ -175,21 +175,19 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         if targets is not None:
             self.add_targets(targets, join="inner", overwrite=True)
 
-    def _update_features_and_targets_from_ds(
-        self, feature_names=None, target_names=None
-    ):
+    def _update_features_and_targets_from_ds(self):
         """
         'Self-aligns` features and targets with base dataset.
         Especially required if there is a length-mismatch` in the data, or the data has changed.
         """
-        if self.features is not None and len(self.features.names) > 0:
-            if feature_names is None:
-                feature_names = self.features.names
-            self.features = TimeseriesData(self._ds[feature_names], ItemClass.FEATURE)
-        if self.targets is not None and len(self.targets.names) > 0:
-            if target_names is None:
-                target_names = self.targets.names
-            self.targets = TimeseriesData(self._ds[target_names], ItemClass.FEATURE)
+        if self.features is not None:
+            self.features = TimeseriesData(
+                self._ds[self.features.names], ItemClass.FEATURE
+            )
+        if self.targets is not None:
+            self.targets = TimeseriesData(
+                self._ds[self.targets.names], ItemClass.FEATURE
+            )
 
     def _copy_other_timeseries(self, data: Timeseries):
         self.features = data.features
@@ -907,8 +905,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
             if item_is_target:
                 self.targets = TimeseriesData(data, item_class)
+                if self.features is not None:
+                    self.features = TimeseriesData(
+                        self._ds[self.features.names], ItemClass.FEATURE
+                    )
             elif item_is_feature:
                 self.features = TimeseriesData(data, item_class)
+                if self.targets is not None:
+                    self.targets = TimeseriesData(
+                        self._ds[self.targets.names], ItemClass.TARGET
+                    )
 
         def sort_ds():
             feature_names, target_names = [], []
@@ -922,7 +928,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         drop_exisiting_vars(names_already_present)
         merge_new_data_and_store(data[incoming_item_names], join)
         update_timeseries_data(data, join)
-        self._update_features_and_targets_from_ds()
         if attrs is not None:
             matched_attrs = match_attrs_wildcard(attrs, incoming_item_names)
             self.set_attrs_by_item(matched_attrs)

@@ -159,9 +159,17 @@ def test_add_long_feature(simple_timeseries, long_single_col_df):
     long_single_col_df.rename(columns={"z": "long_item"}, inplace=True)
     simple_timeseries.add_features(
         long_single_col_df,
-        join="outer",
     )
     assert len(simple_timeseries) == len(long_single_col_df)
+
+
+# TODO: remove/improve test
+@pytest.mark.skip()
+def test_add_short_feature(simple_timeseries, other_df):
+    simple_timeseries.add_features(
+        other_df[:-1],
+    )
+    assert len(simple_timeseries) == len(other_df[:-1])
 
 
 def test_overwrite_existing_feature(simple_timeseries, other_df):

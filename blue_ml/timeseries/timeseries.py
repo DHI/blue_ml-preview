@@ -89,9 +89,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         Data for Targets, by default None
     attrs : dict, optional
         Attributes for the dataset, by default None
-    join : {"outer", "inner", "left", "right"}, optional
-        How to combine objects with different indexes.
-        see `xarray.Dataset.merge`
 
     Examples
     --------
@@ -120,6 +117,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     plotter = _Plotter
     transform = None
     _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+    _join_method = "outer"
 
     def __init__(
         self,
@@ -171,23 +169,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         targets: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
     ):
         if features is not None:
-            self.add_features(features, join="inner", overwrite=True)
+            self.add_features(features, overwrite=True)
         if targets is not None:
-            self.add_targets(targets, join="inner", overwrite=True)
-
-    def _update_features_and_targets_from_ds(self):
-        """
-        'Self-aligns` features and targets with base dataset.
-        Especially required if there is a length-mismatch` in the data, or the data has changed.
-        """
-        if self.features is not None:
-            self.features = TimeseriesData(
-                self._ds[self.features.names], ItemClass.FEATURE
-            )
-        if self.targets is not None:
-            self.targets = TimeseriesData(
-                self._ds[self.targets.names], ItemClass.FEATURE
-            )
+            self.add_targets(targets, overwrite=True)
 
     def _copy_other_timeseries(self, data: Timeseries):
         self.features = data.features
@@ -818,19 +802,21 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         Timeseries
             A new Timeseries with missing values dropped.
         """
-        x = self.copy()
-        x._ds = x._ds.dropna(dim="time", how=how, thresh=thresh)
-        x._update_features_and_targets_from_ds()
-        x._validate_data()
+        ts = self.copy()
+        ts._ds = ts._ds.dropna(dim="time", how=how, thresh=thresh)
+        new_features = ts.features._ds.dropna(dim="time", how=how, thresh=thresh)
+        ts.features = TimeseriesData(new_features, ItemClass.FEATURE)
+        new_targets = ts.targets._ds.dropna(dim="time", how=how, thresh=thresh)
+        ts.targets = TimeseriesData(new_targets, ItemClass.TARGET)
 
-        return x
+        return ts
 
     def _validate_data(self):
         ts_data = self._ds.copy()
         if self.features is not None and self.targets is not None:
             features_data = self.features._ds.copy()
             targets_data = self.targets._ds.copy()
-            combined_data = features_data.merge(targets_data, join="inner")
+            combined_data = features_data.merge(targets_data, join=self._join_method)
         elif self.features is None and self.targets is not None:
             combined_data = self.targets._ds.copy()
         elif self.features is not None and self.targets is None:
@@ -849,18 +835,18 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         item_class: ItemClass,
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
-        join: str = "inner",
     ):
         """Non-public method to add features or targets to the dataset"""
 
         def drop_exisiting_vars(names_already_present: List[str]):
             """Create list of new names to add to the dataset"""
-            if not overwrite and len(names_already_present) > 0:
-                raise ValueError(
-                    f"'{names_already_present}' already exist in dataset, and 'overwrite' is set to {overwrite}."
-                )
-            elif overwrite and len(names_already_present) > 0:
-                self.drop(names_already_present, inplace=True)
+            if len(names_already_present) > 0:
+                if overwrite:
+                    self.drop(names_already_present, inplace=True)
+                else:
+                    raise ValueError(
+                        f"'{names_already_present}' already exist in dataset, and 'overwrite' is set to {overwrite}."
+                    )
 
         def create_name_lists():
             """Important to preserve order of names"""
@@ -872,17 +858,19 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
             return names_already_present, incoming_item_names
 
-        def merge_new_data_and_store(data: xr.Dataset, join: str):
+        def merge_new_data_and_store(data: xr.Dataset):
             """Merge new data with existing data and store it"""
             if not self.is_empty:
                 if self.n_time != len(data.time):
                     warnings.warn(
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
-                data = xr.merge([data, self._ds], join=join, compat="override")
+                data = xr.merge(
+                    [data, self._ds], join=self._join_method, compat="override"
+                )
             self._ds = self._load_data_from_similar_class(data)
 
-        def update_timeseries_data(data: xr.Dataset, join: str):
+        def update_timeseries_data(data: xr.Dataset):
             item_is_target = item_class == ItemClass.TARGET
             item_is_feature = item_class == ItemClass.FEATURE
 
@@ -903,16 +891,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
             if item_is_target:
                 self.targets = TimeseriesData(data, item_class)
-                if self.features is not None:
-                    self.features = TimeseriesData(
-                        self._ds[self.features.names], ItemClass.FEATURE
-                    )
+
             elif item_is_feature:
                 self.features = TimeseriesData(data, item_class)
-                if self.targets is not None:
-                    self.targets = TimeseriesData(
-                        self._ds[self.targets.names], ItemClass.TARGET
-                    )
 
         def sort_ds_variable_names():
             feature_names, target_names = [], []
@@ -924,8 +905,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         names_already_present, incoming_item_names = create_name_lists()
         drop_exisiting_vars(names_already_present)
-        merge_new_data_and_store(data[incoming_item_names], join)
-        update_timeseries_data(data, join)
+        merge_new_data_and_store(data[incoming_item_names])
+        update_timeseries_data(data)
         if attrs is not None:
             matched_attrs = match_attrs_wildcard(attrs, incoming_item_names)
             self.set_attrs_by_item(matched_attrs)
@@ -947,7 +928,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         time: Optional[pd.Index] = None,
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
-        join: str = "inner",
     ):
         data = self._type_to_ds(data, names=names, time=time)
         self._add_items(
@@ -955,7 +935,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             item_class=ItemClass.FEATURE,
             attrs=attrs,
             overwrite=overwrite,
-            join=join,
         )
 
     def add_targets(
@@ -973,7 +952,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         time: Optional[pd.Index] = None,
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
-        join: str = "inner",
     ):
         data = self._type_to_ds(data, names=names, time=time)
         self._add_items(
@@ -981,7 +959,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             item_class=ItemClass.TARGET,
             attrs=attrs,
             overwrite=overwrite,
-            join=join,
         )
 
     def drop(ts, values: Union[str, List[str]], inplace: bool = False) -> Timeseries:

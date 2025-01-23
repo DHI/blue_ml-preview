@@ -853,9 +853,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     ):
         """Non-public method to add features or targets to the dataset"""
 
-        def drop_exisiting_vars(item_names: List[str]):
+        def drop_exisiting_vars(names_already_present: List[str]):
             """Create list of new names to add to the dataset"""
-            names_already_present = set(self.names).intersection(set(item_names))
             if not overwrite and len(names_already_present) > 0:
                 raise ValueError(
                     f"'{names_already_present}' already exist in dataset, and 'overwrite' is set to {overwrite}."
@@ -893,7 +892,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             elif item_is_feature:
                 ts_data = self.features
 
-            existing_names_in_item_class = []
             if ts_data is not None:
                 existing_names_in_item_class = ts_data.names
                 new_names = [
@@ -916,7 +914,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                         self._ds[self.targets.names], ItemClass.TARGET
                     )
 
-        def sort_ds():
+        def sort_ds_variable_names():
             feature_names, target_names = [], []
             if self.features is not None:
                 feature_names = self.features.names
@@ -931,7 +929,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         if attrs is not None:
             matched_attrs = match_attrs_wildcard(attrs, incoming_item_names)
             self.set_attrs_by_item(matched_attrs)
-        sort_ds()
+        sort_ds_variable_names()
         self._validate_data()
 
     def add_features(

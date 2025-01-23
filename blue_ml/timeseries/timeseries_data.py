@@ -43,10 +43,9 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             xr.DataArray,
             xr.Dataset,
         ],
-        join: str = "inner",
     ):
         data = self._type_to_ds(data)
-        self._ds = xr.merge([self._ds, data], join=join)
+        self._ds = xr.merge([self._ds, data], join="outer")
 
     def __repr__(self):
         return self._ds.__repr__().replace(
@@ -75,7 +74,16 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return self._ds
 
     def drop(self, names: Union[List[str], str]):
-        self._ds = self._ds.drop_vars(names)
+        ts_data = self.copy()
+        ts_data._ds = ts_data._ds.drop_vars(names)
+        return ts_data
+
+    def rename(self, renamer_dict: Dict[str, str]) -> TimeseriesData:
+        ts_data = self.copy()
+        ts_data._ds = ts_data._ds.rename_vars(
+            {name: renamer_dict.get(name, name) for name in ts_data._ds.data_vars}
+        )
+        return ts_data
 
     @property
     def attrs(self) -> Dict:

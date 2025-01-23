@@ -376,6 +376,11 @@ def simple_feature_names():
 
 
 @fixture
+def wildcard_feature_names():
+    return ["a_1", "a_2", "b_1"]
+
+
+@fixture
 def other_feature_names():
     return ["e", "f"]
 
@@ -393,6 +398,11 @@ def other_target_names():
 @fixture
 def simple_df(ndarray_10x3, time_index, simple_feature_names):
     return pd.DataFrame(ndarray_10x3, index=time_index, columns=simple_feature_names)
+
+
+@fixture
+def wildcard_df(ndarray_10x3, time_index, wildcard_feature_names):
+    return pd.DataFrame(ndarray_10x3, index=time_index, columns=wildcard_feature_names)
 
 
 @fixture
@@ -476,8 +486,23 @@ def simple_attributes():
 
 
 @fixture
+def wildcard_attributes_features():
+    return {"a*": {"k_test": "value_1"}}
+
+
+@fixture
+def wildcard_attributes_targets():
+    return {"*": {"k_test": "value_2"}}
+
+
+@fixture
 def simple_timeseries(simple_df, single_column_df):
     return Timeseries(features=simple_df, targets=single_column_df)
+
+
+@fixture
+def wildcard_timeseries(wildcard_df, single_column_df):
+    return Timeseries(features=wildcard_df, targets=single_column_df)
 
 
 @fixture

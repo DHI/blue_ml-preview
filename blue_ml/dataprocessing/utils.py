@@ -5,12 +5,14 @@ import warnings
 import xarray as xr
 import pandas as pd
 import numpy as np
+
 import matplotlib.pyplot as plt
 
-from typing import List, Literal, Optional, Union
+from typing import List, Literal, Optional, Union, Dict, Any
 
 from darts import TimeSeries as DartsTimeSeries
 from sklearn.decomposition import PCA
+from fnmatch import fnmatch
 
 
 from blue_ml.dataprocessing.variables import variable_dictionary
@@ -333,3 +335,35 @@ def plot_variables_by_model(df: pd.DataFrame):
     for i, vn in enumerate(variables):
         df.reorder_levels(["variable", "model"], axis=1)[vn].plot(ax=axes[i])
     plt.tight_layout()
+
+
+def match_attrs_wildcard(attrs: Dict[str, Any], item_names: List[str]) -> Dict:
+    """Compares dictionary keys to list of item names
+    Where entries are matched, the list name is returned with the corresponding key value.
+
+    e.g. keys{"a*":"foo", "c":"bar"} on list["a1", "a2", "b", "c"] will
+    return keys{"a1":"foo", "a2":"foo", "c":"bar"}
+
+    Parameters
+    ----------
+    attrs : dictionary
+        Dictionary of (str, Any) pairs, where the key van be absolute or contain a wildcard "*"
+    item_names : List[str]
+        List of strings to compare to the keys of the attrs dictionary
+
+    Returns
+    -------
+    Dict(str,Any)
+        Dictionary with the matched items and their corresponding attributes
+    """
+    matched_attrs = {}
+    for item_name_i, attrs_i in attrs.items():
+        if "*" in item_name_i:
+            items_found = [
+                item for item in list(item_names) if fnmatch(item, item_name_i)
+            ]
+            for item_name_j in items_found:
+                matched_attrs.update({item_name_j: attrs_i})
+        else:
+            matched_attrs.update({item_name_i: attrs_i})
+    return matched_attrs

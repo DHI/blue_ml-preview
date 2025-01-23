@@ -43,10 +43,9 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             xr.DataArray,
             xr.Dataset,
         ],
-        join: str = "inner",
     ):
         data = self._type_to_ds(data)
-        self._ds = xr.merge([self._ds, data], join=join)
+        self._ds = xr.merge([self._ds, data], join="outer")
 
     def __repr__(self):
         return self._ds.__repr__().replace(

@@ -89,9 +89,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         Data for Targets, by default None
     attrs : dict, optional
         Attributes for the dataset, by default None
-    join : {"outer", "inner", "left", "right"}, optional
-        How to combine objects with different indexes.
-        see `xarray.Dataset.merge`
 
     Examples
     --------
@@ -120,6 +117,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     plotter = _Plotter
     transform = None
     _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+    _join_method = "outer"
 
     def __init__(
         self,
@@ -171,9 +169,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         targets: Optional[Union[mikeio.DataArray, pd.DataFrame, xr.Dataset]] = None,
     ):
         if features is not None:
-            self.add_features(features, join="inner", overwrite=True)
+            self.add_features(features, overwrite=True)
         if targets is not None:
-            self.add_targets(targets, join="inner", overwrite=True)
+            self.add_targets(targets, overwrite=True)
 
     def _copy_other_timeseries(self, data: Timeseries):
         self.features = data.features
@@ -818,7 +816,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         if self.features is not None and self.targets is not None:
             features_data = self.features._ds.copy()
             targets_data = self.targets._ds.copy()
-            combined_data = features_data.merge(targets_data, join="outer")
+            combined_data = features_data.merge(targets_data, join=self._join_method)
         elif self.features is None and self.targets is not None:
             combined_data = self.targets._ds.copy()
         elif self.features is not None and self.targets is None:
@@ -837,7 +835,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         item_class: ItemClass,
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
-        join: str = "inner",
     ):
         """Non-public method to add features or targets to the dataset"""
 
@@ -861,17 +858,19 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
             return names_already_present, incoming_item_names
 
-        def merge_new_data_and_store(data: xr.Dataset, join: str):
+        def merge_new_data_and_store(data: xr.Dataset):
             """Merge new data with existing data and store it"""
             if not self.is_empty:
                 if self.n_time != len(data.time):
                     warnings.warn(
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
-                data = xr.merge([data, self._ds], join=join, compat="override")
+                data = xr.merge(
+                    [data, self._ds], join=self._join_method, compat="override"
+                )
             self._ds = self._load_data_from_similar_class(data)
 
-        def update_timeseries_data(data: xr.Dataset, join: str):
+        def update_timeseries_data(data: xr.Dataset):
             item_is_target = item_class == ItemClass.TARGET
             item_is_feature = item_class == ItemClass.FEATURE
 
@@ -906,8 +905,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         names_already_present, incoming_item_names = create_name_lists()
         drop_exisiting_vars(names_already_present)
-        merge_new_data_and_store(data[incoming_item_names], join)
-        update_timeseries_data(data, join)
+        merge_new_data_and_store(data[incoming_item_names])
+        update_timeseries_data(data)
         if attrs is not None:
             matched_attrs = match_attrs_wildcard(attrs, incoming_item_names)
             self.set_attrs_by_item(matched_attrs)
@@ -929,7 +928,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         time: Optional[pd.Index] = None,
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
-        join: str = "inner",
     ):
         data = self._type_to_ds(data, names=names, time=time)
         self._add_items(
@@ -937,7 +935,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             item_class=ItemClass.FEATURE,
             attrs=attrs,
             overwrite=overwrite,
-            join=join,
         )
 
     def add_targets(
@@ -955,7 +952,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         time: Optional[pd.Index] = None,
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
-        join: str = "inner",
     ):
         data = self._type_to_ds(data, names=names, time=time)
         self._add_items(
@@ -963,7 +959,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             item_class=ItemClass.TARGET,
             attrs=attrs,
             overwrite=overwrite,
-            join=join,
         )
 
     def drop(ts, values: Union[str, List[str]], inplace: bool = False) -> Timeseries:

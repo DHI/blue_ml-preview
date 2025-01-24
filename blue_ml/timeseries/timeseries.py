@@ -178,8 +178,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self.targets = data.targets
 
     def _initialize_empty_attributes(self):
-        self.features = None
-        self.targets = None
+        self.features: Optional[TimeseriesData] = None
+        self.targets: Optional[TimeseriesData] = None
 
     def __eq__(self, other: Timeseries) -> bool:
         have_same_variables = (

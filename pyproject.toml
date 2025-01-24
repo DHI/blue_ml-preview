@@ -70,8 +70,4 @@ dev-dependencies = [
 [tool.coverage.run]
 omit = [
     "*/__init__.py",
-    # Omitting modules that face the user directly
-    "*/timeseries/plotting/*",
-    "*/timeseries/_report.py",
-    "*/machinelearning/interface.py",
     ]

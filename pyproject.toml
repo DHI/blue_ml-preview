@@ -66,8 +66,3 @@ dev-dependencies = [
     "pytest",
     "ruff>=0.6.2",
 ]
-
-[tool.coverage.run]
-omit = [
-    "*/__init__.py",
-    ]

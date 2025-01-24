@@ -872,21 +872,23 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         def update_timeseries_data(data: xr.Dataset):
             if item_class == ItemClass.TARGET:
-                ts_data = self.targets
-                if ts_data is not None:
+                if self.targets is not None:
                     new_names = [
-                        name for name in data.data_vars if name not in ts_data.names
+                        name
+                        for name in data.data_vars
+                        if name not in self.targets.names
                     ]
-                    data = self._ds[ts_data.names + new_names]
+                    data = self._ds[self.targets.names + new_names]
                 self.targets = TimeseriesData(data, item_class)
 
             elif item_class == ItemClass.FEATURE:
-                ts_data = self.features
-                if ts_data is not None:
+                if self.features is not None:
                     new_names = [
-                        name for name in data.data_vars if name not in ts_data.names
+                        name
+                        for name in data.data_vars
+                        if name not in self.features.names
                     ]
-                    data = self._ds[ts_data.names + new_names]
+                    data = self._ds[self.features.names + new_names]
                 self.features = TimeseriesData(data, item_class)
 
         def sort_ds_variable_names():

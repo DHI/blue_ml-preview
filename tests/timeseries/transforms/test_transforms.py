@@ -143,6 +143,14 @@ class TestAppliedFunction:
         )
         assert isinstance(transformed_ts, Timeseries)
 
+    def test_returns_same_order(
+        self, simple_timeseries, initialized_applied_fun_transformer
+    ):
+        transformed_ts = initialized_applied_fun_transformer.fit_transform(
+            simple_timeseries
+        )
+        assert transformed_ts.names == simple_timeseries.names
+
     def test_transform_all(
         self, timeseries_of_integers, initialized_applied_fun_transformer
     ):
@@ -190,6 +198,11 @@ class TestReplaceZeroWithValue:
         transformer = ReplaceZerosWithValue()
         transformed_ts = transformer.fit_transform(simple_timeseries)
         assert isinstance(transformed_ts, Timeseries)
+
+    def test_returns_same_order(self, simple_timeseries):
+        transformer = ReplaceZerosWithValue()
+        transformed_ts = transformer.fit_transform(simple_timeseries)
+        assert transformed_ts.names == simple_timeseries.names
 
     @pytest.mark.parametrize("value", [47, -999])
     def test_transformation_with_value(self, value, simple_timeseries_with_zeros):

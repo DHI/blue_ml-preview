@@ -17,8 +17,8 @@ def test_init_from_data_as_dataset(simple_dataset):
     ts = Timeseries(simple_dataset)
     assert ts.features is None
     assert ts.targets is None
-    assert ts._feature_names == []
-    assert ts._target_names == []
+    assert ts.features.names == []
+    assert ts.targets.names == []
     assert ts.attrs is None
     assert set(ts.names) == {"a", "b", "c", "z"}
 
@@ -27,8 +27,8 @@ def test_init_from_data_as_timeseries(simple_timeseries_with_attrs):
     ts = Timeseries(simple_timeseries_with_attrs)
     assert ts.features._ds.equals(simple_timeseries_with_attrs.features._ds)
     assert ts.targets._ds.equals(simple_timeseries_with_attrs.targets._ds)
-    assert set(ts._feature_names) == {"a", "b", "c"}
-    assert set(ts._target_names) == {"z"}
+    assert set(ts.features.names) == {"a", "b", "c"}
+    assert set(ts.targets.names) == {"z"}
     assert ts.attrs == {
         "a": {"k_test": "value_1"},
         "b": {"k_test": "value_2"},
@@ -58,8 +58,8 @@ def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
     ts = Timeseries(features=dataset_10x3, targets=dataset_10x1)
     assert ts.features._ds.equals(dataset_10x3)
     assert ts.targets._ds.equals(dataset_10x1)
-    assert set(ts._feature_names) == {"a", "b", "c"}
-    assert set(ts._target_names) == {"z"}
+    assert set(ts.features.names) == {"a", "b", "c"}
+    assert set(ts.targets.names) == {"z"}
     assert ts.attrs is None
     assert set(ts.names) == {"a", "b", "c", "z"}
 
@@ -101,6 +101,21 @@ def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
     assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
 
 
+def test_add_target_with_wildcard_attrs(
+    wildcard_df, other_df, wildcard_attributes_features, wildcard_attributes_targets
+):
+    timeseries = Timeseries()
+    timeseries.add_features(wildcard_df, attrs=wildcard_attributes_features)
+    timeseries.add_targets(other_df, attrs=wildcard_attributes_targets)
+    assert timeseries.attrs == {
+        "a_1": {"k_test": "value_1"},
+        "a_2": {"k_test": "value_1"},
+        "b_1": {},
+        "e": {"k_test": "value_2"},
+        "f": {"k_test": "value_2"},
+    }
+
+
 def test_add_feature_from_dataframe(simple_timeseries, other_df):
     simple_timeseries.add_features(other_df)
     assert set(simple_timeseries.features.names) == {"a", "b", "c", "e", "f"}
@@ -137,13 +152,64 @@ def test_add_features_from_dataset(simple_timeseries, other_dataset_with_attrs):
 def test_add_feature_with_existing_name(simple_timeseries, simple_df):
     with pytest.raises(ValueError) as e_info:
         ts = simple_timeseries.add_features(simple_df[["a"]])  # noqa: F841
-        assert "overwrite" in e_info
+    assert "overwrite" in str(e_info)
+
+
+def test_add_long_feature(simple_timeseries, long_single_col_df):
+    long_single_col_df.rename(columns={"z": "long_item"}, inplace=True)
+    simple_timeseries.add_features(
+        long_single_col_df,
+    )
+    assert len(simple_timeseries) == len(long_single_col_df)
+
+
+# TODO: remove/improve test
+@pytest.mark.skip()
+def test_add_short_feature(simple_timeseries, other_df):
+    simple_timeseries.add_features(
+        other_df[:-1],
+    )
+    assert len(simple_timeseries) == len(other_df[:-1])
 
 
 def test_overwrite_existing_feature(simple_timeseries, other_df):
     other_df.rename(columns={"e": "a"}, inplace=True)
     simple_timeseries.add_features(other_df[["a"]], overwrite=True)
     assert all(simple_timeseries["a"].values == other_df["a"].values)
+
+
+def test_overwrite_existing_feature_as_target(simple_timeseries, other_df):
+    other_df.rename(columns={"e": "a"}, inplace=True)
+    simple_timeseries.add_targets(other_df[["a"]], overwrite=True)
+    assert all(simple_timeseries["a"].values == other_df["a"].values)
+    assert "a" not in simple_timeseries.features.names
+    assert (
+        simple_timeseries.features.names + simple_timeseries.targets.names
+        == simple_timeseries.names
+    )
+
+
+def test_rename_feature(simple_timeseries):
+    renamed_timeseries = simple_timeseries.rename({"a": "new_name"})
+    assert renamed_timeseries.features.names == ["new_name", "b", "c"]
+    assert "a" not in renamed_timeseries.features.names
+    assert "a" not in renamed_timeseries.names
+    assert (
+        simple_timeseries.features.names + simple_timeseries.targets.names
+        == simple_timeseries.names
+    )
+
+
+def test_item_name_ordering(simple_timeseries, simple_feature_names):
+    assert simple_timeseries.features.names == simple_feature_names
+    assert (
+        simple_timeseries.features.to_dataframe().columns.to_list()
+        == simple_feature_names
+    )
+    assert (
+        simple_timeseries.to_dataframe()["Features"].columns.tolist()
+        == simple_feature_names
+    )
 
 
 def test_drop_item(simple_timeseries):
@@ -173,8 +239,8 @@ def test_init_ts_from_index_and_values(time_index, ndarray_10x3):
         ndarray_10x3, time_index, target_names="c", column_names=["a", "b", "c"]
     )
     assert set(ts.names) == {"a", "b", "c"}
-    assert set(ts._feature_names) == {"a", "b"}
-    assert set(ts._target_names) == {"c"}
+    assert set(ts.features.names) == {"a", "b"}
+    assert set(ts.targets.names) == {"c"}
 
 
 def test_init_ts_from_dataframe(simple_df):
@@ -183,8 +249,8 @@ def test_init_ts_from_dataframe(simple_df):
         target_names="c",
     )
     assert set(ts.names) == {"a", "b", "c"}
-    assert set(ts._feature_names) == {"a", "b"}
-    assert set(ts._target_names) == {"c"}
+    assert set(ts.features.names) == {"a", "b"}
+    assert set(ts.targets.names) == {"c"}
 
 
 def test_shape(simple_timeseries):

@@ -178,8 +178,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self.targets = data.targets
 
     def _initialize_empty_attributes(self):
-        self.features = None
-        self.targets = None
+        self.features: Optional[TimeseriesData] = None
+        self.targets: Optional[TimeseriesData] = None
 
     def __eq__(self, other: Timeseries) -> bool:
         have_same_variables = (
@@ -871,28 +871,24 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             self._ds = self._load_data_from_similar_class(data)
 
         def update_timeseries_data(data: xr.Dataset):
-            item_is_target = item_class == ItemClass.TARGET
-            item_is_feature = item_class == ItemClass.FEATURE
-
-            if item_is_target:
-                ts_data = self.targets
-
-            elif item_is_feature:
-                ts_data = self.features
-
-            if ts_data is not None:
-                existing_names_in_item_class = ts_data.names
-                new_names = [
-                    name
-                    for name in incoming_item_names
-                    if name not in existing_names_in_item_class
-                ]
-                data = self._ds[existing_names_in_item_class + new_names]
-
-            if item_is_target:
+            if item_class == ItemClass.TARGET:
+                if self.targets is not None:
+                    new_names = [
+                        name
+                        for name in data.data_vars
+                        if name not in self.targets.names
+                    ]
+                    data = self._ds[self.targets.names + new_names]
                 self.targets = TimeseriesData(data, item_class)
 
-            elif item_is_feature:
+            elif item_class == ItemClass.FEATURE:
+                if self.features is not None:
+                    new_names = [
+                        name
+                        for name in data.data_vars
+                        if name not in self.features.names
+                    ]
+                    data = self._ds[self.features.names + new_names]
                 self.features = TimeseriesData(data, item_class)
 
         def sort_ds_variable_names():
@@ -907,10 +903,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         drop_exisiting_vars(names_already_present)
         merge_new_data_and_store(data[incoming_item_names])
         update_timeseries_data(data)
+        sort_ds_variable_names()
         if attrs is not None:
             matched_attrs = match_attrs_wildcard(attrs, incoming_item_names)
             self.set_attrs_by_item(matched_attrs)
-        sort_ds_variable_names()
         self._validate_data()
 
     def add_features(

@@ -21,6 +21,7 @@ from blue_ml.timeseries.transforms import (
     DropNaN,
     DropVars,
     FillMissing,
+    IncludeLaggedFeatures,
 )
 from blue_ml.timeseries.transforms._base_class import select_items_from_attrs
 
@@ -382,6 +383,14 @@ class TestOtherTransforms:
         assert isinstance(ts_T, Timeseries)
         assert "a" not in ts_T.names
         assert "b" in ts_T.names
+
+    def test_IncludeLaggedFeatures(self, simple_timeseries):
+        trans = IncludeLaggedFeatures(lags=[1, 2, 3], items=["a", "z"])
+        ts_T = trans.fit_transform(simple_timeseries)
+
+        assert isinstance(ts_T, Timeseries)
+        assert ts_T.shape == (10, 10)
+        assert np.all(ts_T["a_T3"].values[:-3] == simple_timeseries["a"].values[3:])
 
 
 class TestMinMaxScaler:

@@ -437,13 +437,6 @@ def single_column_df(ndarray_10x1, time_index, simple_target_names):
 
 
 @fixture
-def nan_single_column_df(ndarray_10x1_with_nan, time_index, simple_target_names):
-    return pd.DataFrame(
-        ndarray_10x1_with_nan, index=time_index, columns=simple_target_names
-    )
-
-
-@fixture
 def other_single_col_df(other_ndarray_10x1, time_index, other_target_names):
     return pd.DataFrame(
         other_ndarray_10x1, index=time_index, columns=other_target_names

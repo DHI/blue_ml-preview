@@ -233,8 +233,10 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
         items = self._get_items_to_transform(x)
         items_ordered = x.names
         items_ordered_2d = [[i] if not self.replace else [] for i in items_ordered]
+        dct_add_features, dct_add_targets = {}, {}
         for item in items:
             idx = items_ordered.index(item)
+
             for lag in self.lags:
                 ds_lagged = x[item].to_series().shift(-lag)
                 name_lagged = ItemAlias.from_variable_name(item).update_name(
@@ -244,15 +246,10 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
                 attrs = x[item].attrs
                 attrs.update({"lag": lag})
                 # Add item to dataset
-                dct_add_item = dict(
-                    data=ds_lagged,
-                    names=[name_lagged],
-                    attrs={name_lagged: attrs},
-                )
                 if x.contains_item(item, item_class=ItemClass.FEATURE):
-                    x_out.add_features(**dct_add_item)
+                    dct_add_features[name_lagged] = xr.DataArray(ds_lagged, attrs=attrs)
                 elif x.contains_item(item, item_class=ItemClass.TARGET):
-                    x_out.add_targets(**dct_add_item)
+                    dct_add_targets[name_lagged] = xr.DataArray(ds_lagged, attrs=attrs)
                 else:
                     raise ValueError("Item is neither feature nor target")
 
@@ -260,6 +257,11 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
 
             if self.replace:
                 x_out = x_out.drop(item)
+
+        if len(dct_add_features) > 0:
+            x_out.add_features(xr.Dataset(dct_add_features))
+        if len(dct_add_targets) > 0:
+            x_out.add_targets(xr.Dataset(dct_add_targets))
 
         if self.grouped_order:
             x_out = x_out[np.hstack(items_ordered_2d)]

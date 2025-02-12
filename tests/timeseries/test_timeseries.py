@@ -217,12 +217,12 @@ def test_drop_item(simple_timeseries):
     assert "a" not in simple_timeseries.names
 
 
-def test_dropna(simple_timeseries_with_nan):
-    simple_timeseries_with_nan = simple_timeseries_with_nan.dropna()
-    simple_timeseries_with_nan._validate_data()
-    assert simple_timeseries_with_nan.shape == (5, 4)
-    assert simple_timeseries_with_nan.features.shape == (5, 3)
-    assert simple_timeseries_with_nan.targets.shape == (5, 1)
+def test_dropna(simple_timeseries_with_nans):
+    simple_timeseries_with_nans = simple_timeseries_with_nans.dropna()
+    simple_timeseries_with_nans._validate_data()
+    assert simple_timeseries_with_nans.shape == (7, 4)
+    assert simple_timeseries_with_nans.features.shape == (7, 3)
+    assert simple_timeseries_with_nans.targets.shape == (7, 1)
 
 
 def test_contains_item(simple_timeseries):

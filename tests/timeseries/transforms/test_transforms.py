@@ -385,7 +385,8 @@ class TestOtherTransforms:
         assert "b" in ts_T.names
 
     def test_IncludeLaggedFeatures(self, simple_timeseries):
-        
+        trans = IncludeLaggedFeatures(lags=[1, 2, 3], items=["a", "z"])
+        ts_T = trans.fit_transform(simple_timeseries)
 
 
 class TestMinMaxScaler:

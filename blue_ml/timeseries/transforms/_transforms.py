@@ -245,11 +245,12 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
                 # Load and udpate attrs per item
                 attrs = x[item].attrs
                 attrs.update({"lag": lag})
+                new_darray = xr.DataArray(ds_lagged, attrs=attrs)
                 # Add item to dataset
                 if x.contains_item(item, item_class=ItemClass.FEATURE):
-                    dct_add_features[name_lagged] = xr.DataArray(ds_lagged, attrs=attrs)
+                    dct_add_features[name_lagged] = new_darray
                 elif x.contains_item(item, item_class=ItemClass.TARGET):
-                    dct_add_targets[name_lagged] = xr.DataArray(ds_lagged, attrs=attrs)
+                    dct_add_targets[name_lagged] = new_darray
                 else:
                     raise ValueError("Item is neither feature nor target")
 
@@ -736,18 +737,29 @@ class _SkScalerWrapper(GenericVariableTransformer):
         self.item_method = item_method
 
     def _replace_ts_values(self, x: Timeseries, inverse: bool = False):
+        dct_add_features, dct_add_targets = {}, {}
         for name_i, method_i in self.item_method.items():
             if inverse:
                 new_values = method_i.inverse_transform(x[name_i].values.reshape(-1, 1))
             else:
                 new_values = method_i.transform(x[name_i].values.reshape(-1, 1))
-            new_series = pd.Series(new_values.reshape(-1), name=name_i, index=x.time)
             item_attrs = x[name_i].attrs
-            new_attrs = {name_i: item_attrs}
+
             if x.contains_item(name_i, ItemClass.FEATURE):
-                x.add_features(new_series, overwrite=True, attrs=new_attrs)
+                dct_add_features[name_i] = (
+                    ["time"],
+                    new_values.reshape(-1),
+                    item_attrs,
+                )
             elif x.contains_item(name_i, ItemClass.TARGET):
-                x.add_targets(new_series, overwrite=True, attrs=new_attrs)
+                dct_add_targets[name_i] = (["time"], new_values.reshape(-1), item_attrs)
+
+        if len(dct_add_features) > 0:
+            new_dataset = xr.Dataset(dct_add_features, coords={"time": x.time})
+            x.add_features(new_dataset, overwrite=True)
+        if len(dct_add_targets) > 0:
+            new_dataset = xr.Dataset(dct_add_targets, coords={"time": x.time})
+            x.add_targets(new_dataset, overwrite=True)
 
         return x
 

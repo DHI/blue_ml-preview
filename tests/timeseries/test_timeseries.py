@@ -217,6 +217,14 @@ def test_drop_item(simple_timeseries):
     assert "a" not in simple_timeseries.names
 
 
+def test_dropna(simple_timeseries_with_nans):
+    simple_timeseries_with_nans = simple_timeseries_with_nans.dropna()
+    simple_timeseries_with_nans._validate_data()
+    assert simple_timeseries_with_nans.shape == (7, 4)
+    assert simple_timeseries_with_nans.features.shape == (7, 3)
+    assert simple_timeseries_with_nans.targets.shape == (7, 1)
+
+
 def test_contains_item(simple_timeseries):
     assert simple_timeseries.contains_item("a", item_class="feature")
     assert simple_timeseries.contains_item("z", item_class="target")

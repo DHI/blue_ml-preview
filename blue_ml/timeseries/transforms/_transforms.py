@@ -245,12 +245,12 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
                 # Load and udpate attrs per item
                 attrs = x[item].attrs
                 attrs.update({"lag": lag})
-                new_darray = xr.DataArray(ds_lagged, attrs=attrs)
+                new_dataArray = (["time"], ds_lagged.values, attrs)
                 # Add item to dataset
                 if x.contains_item(item, item_class=ItemClass.FEATURE):
-                    dct_add_features[name_lagged] = new_darray
+                    dct_add_features[name_lagged] = new_dataArray
                 elif x.contains_item(item, item_class=ItemClass.TARGET):
-                    dct_add_targets[name_lagged] = new_darray
+                    dct_add_targets[name_lagged] = new_dataArray
                 else:
                     raise ValueError("Item is neither feature nor target")
 
@@ -745,14 +745,11 @@ class _SkScalerWrapper(GenericVariableTransformer):
                 new_values = method_i.transform(x[name_i].values.reshape(-1, 1))
             item_attrs = x[name_i].attrs
 
+            new_dataArray = (["time"], new_values.reshape(-1), item_attrs)
             if x.contains_item(name_i, ItemClass.FEATURE):
-                dct_add_features[name_i] = (
-                    ["time"],
-                    new_values.reshape(-1),
-                    item_attrs,
-                )
+                dct_add_features[name_i] = new_dataArray
             elif x.contains_item(name_i, ItemClass.TARGET):
-                dct_add_targets[name_i] = (["time"], new_values.reshape(-1), item_attrs)
+                dct_add_targets[name_i] = new_dataArray
 
         if len(dct_add_features) > 0:
             new_dataset = xr.Dataset(dct_add_features, coords={"time": x.time})

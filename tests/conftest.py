@@ -27,24 +27,6 @@ def ndarray_10x3() -> np.ndarray:
 
 
 @fixture
-def ndarray_10x3_with_nan() -> np.ndarray:
-    return np.array(
-        [
-            [-1.49796895, -0.82252252, 0.56092472],
-            [1.43611491, -0.2366756, -0.63404934],
-            [np.nan, -0.72775796, 0.172994],
-            [-0.56163911, 0.6383093, -2.09163152],
-            [-1.12476972, -0.66458688, -1.082212],
-            [1.4231579, -1.15483583, -2.57979504],
-            [-0.50123553, 0.02911872, -0.43260534],
-            [-2.91320962, np.nan, -1.64782989],
-            [0.60246753, -0.13896486, 1.22451204],
-            [0.3999399, 0.06955294, np.nan],
-        ]
-    )
-
-
-@fixture
 def ndarray_10x2() -> np.ndarray:
     return np.array(
         [
@@ -200,24 +182,6 @@ def other_ndarray_10x1() -> np.ndarray:
             [0.69561303],
             [0.39518782],
             [0.66166986],
-            [0.13011383],
-            [0.40386711],
-        ]
-    )
-
-
-@fixture
-def ndarray_10x1_with_nan() -> np.ndarray:
-    return np.array(
-        [
-            [0.38316237],
-            [0.93698395],
-            [0.87037523],
-            [0.34052007],
-            [np.nan],
-            [0.69561303],
-            [np.nan],
-            [np.nan],
             [0.13011383],
             [0.40386711],
         ]
@@ -437,13 +401,6 @@ def simple_df(ndarray_10x3, time_index, simple_feature_names):
 
 
 @fixture
-def nan_simple_df(ndarray_10x3_with_nan, time_index, simple_feature_names):
-    return pd.DataFrame(
-        ndarray_10x3_with_nan, index=time_index, columns=simple_feature_names
-    )
-
-
-@fixture
 def wildcard_df(ndarray_10x3, time_index, wildcard_feature_names):
     return pd.DataFrame(ndarray_10x3, index=time_index, columns=wildcard_feature_names)
 
@@ -477,13 +434,6 @@ def long_df(ndarray_100x3, long_time_index, simple_feature_names):
 @fixture
 def single_column_df(ndarray_10x1, time_index, simple_target_names):
     return pd.DataFrame(ndarray_10x1, index=time_index, columns=simple_target_names)
-
-
-@fixture
-def nan_single_column_df(ndarray_10x1_with_nan, time_index, simple_target_names):
-    return pd.DataFrame(
-        ndarray_10x1_with_nan, index=time_index, columns=simple_target_names
-    )
 
 
 @fixture
@@ -548,11 +498,6 @@ def wildcard_attributes_targets():
 @fixture
 def simple_timeseries(simple_df, single_column_df):
     return Timeseries(features=simple_df, targets=single_column_df)
-
-
-@fixture
-def simple_timeseries_with_nan(nan_simple_df, nan_single_column_df):
-    return Timeseries(features=nan_simple_df, targets=nan_single_column_df)
 
 
 @fixture

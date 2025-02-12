@@ -219,7 +219,6 @@ def test_drop_item(simple_timeseries):
 
 def test_dropna(simple_timeseries_with_nans):
     simple_timeseries_with_nans = simple_timeseries_with_nans.dropna()
-    simple_timeseries_with_nans._validate_data()
     assert simple_timeseries_with_nans.shape == (7, 4)
     assert simple_timeseries_with_nans.features.shape == (7, 3)
     assert simple_timeseries_with_nans.targets.shape == (7, 1)

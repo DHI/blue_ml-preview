@@ -388,6 +388,10 @@ class TestOtherTransforms:
         trans = IncludeLaggedFeatures(lags=[1, 2, 3], items=["a", "z"])
         ts_T = trans.fit_transform(simple_timeseries)
 
+        assert isinstance(ts_T, Timeseries)
+        assert ts_T.shape == (10, 10)
+        assert np.all(ts_T["a_T3"].values[:-3] == simple_timeseries["a"].values[3:])
+
 
 class TestMinMaxScaler:
     def test_returns_timeseries(self, simple_timeseries):

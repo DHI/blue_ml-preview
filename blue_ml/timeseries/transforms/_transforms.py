@@ -247,7 +247,6 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
                 dct_add_item = dict(
                     data=ds_lagged,
                     names=[name_lagged],
-                    join="outer",
                     attrs={name_lagged: attrs},
                 )
                 if x.contains_item(item, item_class=ItemClass.FEATURE):

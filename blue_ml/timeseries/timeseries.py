@@ -804,9 +804,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         """
         ts = self.copy()
         ts._ds = ts._ds.dropna(dim="time", how=how, thresh=thresh)
-        new_features = ts.features._ds.dropna(dim="time", how=how, thresh=thresh)
+        new_features = ts.features._ds.sel(time=ts.time)
         ts.features = TimeseriesData(new_features, ItemClass.FEATURE)
-        new_targets = ts.targets._ds.dropna(dim="time", how=how, thresh=thresh)
+        new_targets = ts.targets._ds.sel(time=ts.time)
         ts.targets = TimeseriesData(new_targets, ItemClass.TARGET)
 
         return ts

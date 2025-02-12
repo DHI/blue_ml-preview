@@ -219,10 +219,10 @@ def test_drop_item(simple_timeseries):
 
 def test_dropna(simple_timeseries_with_nan):
     simple_timeseries_with_nan = simple_timeseries_with_nan.dropna()
-    assert simple_timeseries_with_nan.shape == (7, 4)
-    assert simple_timeseries_with_nan.features.shape == (7, 3)
-    assert simple_timeseries_with_nan.targets.shape == (7, 1)
     simple_timeseries_with_nan._validate_data()
+    assert simple_timeseries_with_nan.shape == (5, 4)
+    assert simple_timeseries_with_nan.features.shape == (5, 3)
+    assert simple_timeseries_with_nan.targets.shape == (5, 1)
 
 
 def test_contains_item(simple_timeseries):

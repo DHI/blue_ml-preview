@@ -233,7 +233,7 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
         items = self._get_items_to_transform(x)
         items_ordered = x.names
         items_ordered_2d = [[i] if not self.replace else [] for i in items_ordered]
-        dct_add_features, dct_add_targets = {}, {}
+        new_features, new_targets = {}, {}
         for item in items:
             idx = items_ordered.index(item)
 
@@ -245,12 +245,12 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
                 # Load and udpate attrs per item
                 attrs = x[item].attrs
                 attrs.update({"lag": lag})
-                new_dataArray = (["time"], ds_lagged.values, attrs)
+                new_data_array = (["time"], ds_lagged.values, attrs)
                 # Add item to dataset
                 if x.contains_item(item, item_class=ItemClass.FEATURE):
-                    dct_add_features[name_lagged] = new_dataArray
+                    new_features[name_lagged] = new_data_array
                 elif x.contains_item(item, item_class=ItemClass.TARGET):
-                    dct_add_targets[name_lagged] = new_dataArray
+                    new_targets[name_lagged] = new_data_array
                 else:
                     raise ValueError("Item is neither feature nor target")
 
@@ -259,10 +259,10 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
             if self.replace:
                 x_out = x_out.drop(item)
 
-        if len(dct_add_features) > 0:
-            x_out.add_features(xr.Dataset(dct_add_features))
-        if len(dct_add_targets) > 0:
-            x_out.add_targets(xr.Dataset(dct_add_targets))
+        if len(new_features) > 0:
+            x_out.add_features(xr.Dataset(new_features))
+        if len(new_targets) > 0:
+            x_out.add_targets(xr.Dataset(new_targets))
 
         if self.grouped_order:
             x_out = x_out[np.hstack(items_ordered_2d)]
@@ -737,7 +737,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
         self.item_method = item_method
 
     def _replace_ts_values(self, x: Timeseries, inverse: bool = False):
-        dct_add_features, dct_add_targets = {}, {}
+        new_features, new_targets = {}, {}
         for name_i, method_i in self.item_method.items():
             if inverse:
                 new_values = method_i.inverse_transform(x[name_i].values.reshape(-1, 1))
@@ -745,17 +745,17 @@ class _SkScalerWrapper(GenericVariableTransformer):
                 new_values = method_i.transform(x[name_i].values.reshape(-1, 1))
             item_attrs = x[name_i].attrs
 
-            new_dataArray = (["time"], new_values.reshape(-1), item_attrs)
+            new_data_array = (["time"], new_values.reshape(-1), item_attrs)
             if x.contains_item(name_i, ItemClass.FEATURE):
-                dct_add_features[name_i] = new_dataArray
+                new_features[name_i] = new_data_array
             elif x.contains_item(name_i, ItemClass.TARGET):
-                dct_add_targets[name_i] = new_dataArray
+                new_targets[name_i] = new_data_array
 
-        if len(dct_add_features) > 0:
-            new_dataset = xr.Dataset(dct_add_features, coords={"time": x.time})
+        if len(new_features) > 0:
+            new_dataset = xr.Dataset(new_features, coords={"time": x.time})
             x.add_features(new_dataset, overwrite=True)
-        if len(dct_add_targets) > 0:
-            new_dataset = xr.Dataset(dct_add_targets, coords={"time": x.time})
+        if len(new_targets) > 0:
+            new_dataset = xr.Dataset(new_targets, coords={"time": x.time})
             x.add_targets(new_dataset, overwrite=True)
 
         return x

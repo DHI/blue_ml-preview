@@ -230,7 +230,7 @@ class _PrettyReport:
             """Iterative print of nested dictionaries"""
             for key, value in dct_.items():
                 if isinstance(value, dict):
-                    css_style = f"h{level+3}"
+                    css_style = f"h{level + 3}"
                     print_str.append(
                         self.print_value(
                             key, indent=level, css_style=css_style, css=css
@@ -397,7 +397,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
 
         return dct_missing
 
-    def isna(self) -> Timeseries:
+    def isna(self) -> pd.DataFrame:
         """Check for missing values
 
         Returns
@@ -405,7 +405,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
         Timeseries
             Timeseries with boolean values for missing values
         """
-        return np.isnan(self.ts)
+        return np.isnan(self.ts.to_dataframe())
 
     def count_na(self, axis=0) -> pd.Series:
         """Count missing values for each item
@@ -421,7 +421,8 @@ class TimeseriesMissingValuesReport(_PrettyReport):
         pd.Series
             Count of missing values
         """
-        return self.isna().to_dataframe().sum(axis=axis)
+
+        return self.isna().sum(axis=axis)
 
 
 class TimeseriesTimeReport(_PrettyReport):

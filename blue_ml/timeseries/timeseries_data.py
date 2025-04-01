@@ -67,6 +67,16 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             tsd._ds = self._ds[key]
             return tsd
 
+    def __iter__(self):
+        self._pointer = 0
+        return self
+
+    def __next__(self):
+        self._pointer += 1
+        if self._pointer < (len(self.names) + 1):
+            return self.to_dataframe().iloc[:, self._pointer - 1]
+        raise StopIteration
+
     def to_dataframe(self) -> pd.DataFrame:
         return self._ds.to_dataframe()
 

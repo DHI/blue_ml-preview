@@ -387,9 +387,9 @@ class FFTHarmonics(LimitedVariableTransformer):
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
         item_names = self._get_items_to_transform(x_out)
-        assert all(
-            [isinstance(item, str) for item in item_names]
-        ), "For this transformer, items should be strings"
+        assert all([isinstance(item, str) for item in item_names]), (
+            "For this transformer, items should be strings"
+        )
 
         attributes = {}
         new_data = []
@@ -990,3 +990,48 @@ class RobustScaler(_SkScalerWrapper):
                 "copy": copy,
             },
         )
+
+
+class CastTransformer(GenericVariableTransformer):
+    """
+    Adapted from skl2onnx.sklapi.CastTransformer
+    Cast features into a specific types.
+    This should be used to minimize the conversion
+    of a pipeline using float32 instead of double.
+
+    Parameters
+    ----------
+    dtype : numpy type,
+        output are cast into that type
+    """
+
+    def __init__(self, *, dtype=np.float32):
+        self.dtype = dtype
+
+    def _cast(self, a, name):
+        try:
+            a2 = a._ds.astype(np.float32)
+        except ValueError as e:
+            raise ValueError(
+                "Unable to cast {} from {} into {}.".format(name, a.dtype, self.dtype)
+            ) from e
+        return a2
+
+    def fit(self, X, y=None, sample_weight=None):
+        """
+        Does nothing except checking *dtype* may be applied.
+        """
+        self.feature_names = X.features.names
+        self.target_names = X.targets.names
+        self._cast(X, "X")
+        return self
+
+    def transform(self, X, y=None):
+        """
+        Casts array X.
+        """
+        X_out = self._cast(X, "X")
+        ts_out = Timeseries(
+            features=X_out[self.feature_names], targets=X_out[self.target_names]
+        )
+        return ts_out

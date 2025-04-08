@@ -280,6 +280,7 @@ class ZipIO:
                     # Save to zip file
                     fwrite.write(json_obj.encode("utf-8"))
 
+                # Special case:
                 if _EncodeDecode.KERASMODEL in model_dct:
                     # Serialize object to json
                     model = model_dct[_EncodeDecode.KERASMODEL]["model"]
@@ -291,8 +292,6 @@ class ZipIO:
                     with zipf.open(filepath, "w") as fwrite:
                         # Save to zip file
                         fwrite.write(byte_io.getvalue())
-                else:
-                    raise ValueError("Model not found in model stream")
 
     @staticmethod
     def read_zip(filepath: str) -> Dict:

@@ -157,6 +157,18 @@ class SerializeKerasModel(_EncodeDecode):
         return model
 
 
+class SerializeOnnxModel(_EncodeDecode):
+    def encode(obj, model_stream):
+        model_name = obj.name
+        filepath = f"{model_name}.onnx"
+        model_stream["model"] = {"model": obj, "filepath": filepath}
+        obj = {"model": f"{_EncodeDecode.MODELPATH}{filepath}"}
+        return obj
+
+    def decode(dct):
+        return super().decode()
+
+
 class BlueEncoder(json.JSONEncoder):
     """
     Subclass to extend JSONEncoder to handle more types
@@ -182,6 +194,11 @@ class BlueEncoder(json.JSONEncoder):
         # Handling for custom classes
         elif BaseEstimator in obj.__class__.__mro__:
             return SerializeObject.encode(obj)
+        elif (
+            "blue_ml.machinelearning.architectures.regression"
+            in obj.__class__.__module__
+        ):
+            return SerializeOnnxModel.encode(obj, self.model_stream)
 
         elif (
             "blue_ml.machinelearning.architectures.keras.keras"

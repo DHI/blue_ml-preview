@@ -10,6 +10,7 @@ class BlueArchitecture(Enum):
     GradientBoosting = "BlueGBoost"
     KerasDense = "BlueDense"
     KerasLSTM = "BlueLSTM"
+    BlueOnnx = "BlueOnnx"
 
 
 class Interface:

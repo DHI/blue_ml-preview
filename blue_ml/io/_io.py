@@ -30,7 +30,9 @@ import numpy as np
 from keras.src.models.functional import Functional
 from keras.src.models.sequential import Sequential
 from keras.src.saving import saving_lib
+from sklearn.pipeline import Pipeline
 from sklearn.base import BaseEstimator
+from sklearn.ensemble._gb import GradientBoostingRegressor
 from onnx import ModelProto
 
 
@@ -164,8 +166,7 @@ class SerializeKerasModel(_EncodeDecode):
         return filepath
 
     def encode_to_filename(obj, model_stream):
-        model_name = obj.name
-        filepath = f"{model_name}.keras"
+        filepath = SerializeKerasModel._filepath(obj)
         return {_EncodeDecode.KERASMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
 
     def encode_seperate_model(obj, model_stream):
@@ -197,6 +198,8 @@ class SerializeKerasModel(_EncodeDecode):
             return SerializeKerasModel.encode_seperate_model(obj, model_stream)
 
     def decode(dct, zipf):
+        """Finds the filename of the model in the zip file and loads it
+        and replace the filename entry with the actual deserialized object"""
         filepath = dct.pop(_EncodeDecode.KERASMODEL).split(_EncodeDecode.MODELPATH)[1]
         with zipf.open(filepath, "r") as fopen:
             byte_io = BytesIO(fopen.read())
@@ -209,14 +212,24 @@ class SerializeKerasModel(_EncodeDecode):
 
 
 class SerializeOnnxModel(_EncodeDecode):
+    def _filepath(model):
+        """Get the filepath of the model"""
+        model_name = model.graph.name
+        filepath = f"{model_name}.onnx"
+        return filepath
+
+    def encode_to_filename(obj, model_stream):
+        filepath = SerializeOnnxModel._filepath(obj)
+        return {_EncodeDecode.ONNXMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
+
     def encode_seperate_model(obj, model_stream):
         """
         Model is seperated to model_stream to be written as seperate object.
 
         Especially needded for larmodels
         """
-        model_name = obj.graph.name
-        filepath = f"{model_name}.onnx"
+        filepath = SerializeOnnxModel._filepath(obj)
+
         model_stream[_EncodeDecode.ONNXMODEL] = {"model": obj, "filepath": filepath}
         obj = {_EncodeDecode.ONNXMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
         return obj
@@ -227,6 +240,17 @@ class SerializeOnnxModel(_EncodeDecode):
         """
         return base64.b64encode(obj.SerializeToString()).decode("UTF-8")
 
+    def write_to_zip(model, zipf):
+        filepath = SerializeOnnxModel._filepath(model)
+
+        # Serialize object to json
+        byte_io = BytesIO()
+        byte_io.write(model.SerializeToString())
+        byte_io.seek(0)
+        with zipf.open(filepath, "w") as fwrite:
+            # Save to zip file
+            fwrite.write(byte_io.getvalue())
+
     def encode(obj, model_stream, integrated_model=True):
         if integrated_model:
             return SerializeOnnxModel.encode_integrated_model(obj, model_stream)
@@ -234,6 +258,8 @@ class SerializeOnnxModel(_EncodeDecode):
             return SerializeOnnxModel.encode_seperate_model(obj, model_stream)
 
     def decode(dct, zipf):
+        """Finds the filename of the model in the zip file and loads it
+        and replace the filename entry with the actual deserialized object"""
         filepath = dct.pop(_EncodeDecode.ONNXMODEL).split(_EncodeDecode.MODELPATH)[1]
         with zipf.open(filepath, "r") as fopen:
             byte_io = BytesIO(fopen.read())
@@ -244,7 +270,7 @@ class SerializeOnnxModel(_EncodeDecode):
 
 
 class SerializeSklearnModel(_EncodeDecode):
-    def encode_as_onnx(obj, model_stream):
+    def encode_as_onnx(obj):
         # We just need to convert to BlueOnnx - the encoding will then catch
         # the model as a SerializeOnnxModel inside BlueML serialization
         model = obj.to_onnx_model()
@@ -294,11 +320,8 @@ class BlueEncoder(json.JSONEncoder):
         elif isinstance(obj, slice):
             return SerializeSlice.encode(obj)
 
-        elif ModelProto in obj.__class__.__mro__:
-            return SerializeOnnxModel.encode(obj, self.model_stream)
-
         # Handling for custom classes
-        if BaseEstimator in obj.__class__.__mro__ or any(
+        if Pipeline in obj.__class__.__mro__ or any(
             module in obj.__class__.__module__
             for module in (
                 "blue_ml.machinelearning.architectures.onnx.onnx",
@@ -308,18 +331,24 @@ class BlueEncoder(json.JSONEncoder):
         ):
             return SerializeObject.encode(obj)
 
-        # SerializeSklearnModel -> Onnx
+        # BlueModel  -> Onnx
+        # We dont convert the BlueModel.Model, as there are some meta data in the BLueModel which is required for the conversion
         elif (
             "blue_ml.machinelearning.architectures.regression.gradient_boosting"
             in obj.__class__.__module__
         ):
-            return SerializeSklearnModel.encode_as_onnx(obj, self.model_stream)
+            return SerializeSklearnModel.encode_as_onnx(obj)
 
-        # Keras models
-        elif Sequential in obj.__class__.__mro__:
+        # "Raw" models - we replace the model with the filename in the json object
+        # and save the model seeprately
+        ## Raw Keras models
+        elif any(
+            module in obj.__class__.__mro__ for module in (Sequential, Functional)
+        ):
             return SerializeKerasModel.encode_to_filename(obj, self.model_stream)
-        elif Functional in obj.__class__.__mro__:
-            return SerializeKerasModel.encode_to_filename(obj, self.model_stream)
+        ## Raw ONNX models
+        elif ModelProto in obj.__class__.__mro__:
+            return SerializeOnnxModel.encode_to_filename(obj, self.model_stream)
 
         # Handling for class types
         elif isinstance(obj, type):
@@ -433,22 +462,32 @@ class ZipIO:
                     model = value.model
                     ZipIO._write_model_to_zip(model, zipf, key)
 
-                if _EncodeDecode.ONNXMODEL in model_dct:
-                    # Serialize object to json
-                    model = model_dct[_EncodeDecode.ONNXMODEL]["model"]
-                    filepath = model_dct[_EncodeDecode.ONNXMODEL]["filepath"]
-                    byte_io = BytesIO()
-                    byte_io.write(model.SerializeToString())
-                    byte_io.seek(0)
-                    with zipf.open(filepath, "w") as fwrite:
-                        # Save to zip file
-                        fwrite.write(byte_io.getvalue())
-
     @staticmethod
     def _write_model_to_zip(model, zipf, key):
         """Write the model to the zip file"""
         if isinstance(model, (Functional, Sequential)):
             SerializeKerasModel.write_to_zip(model, zipf)
+
+        elif (
+            "blue_ml.machinelearning.architectures.regression.gradient_boosting"
+            in model.__class__.__module__
+        ):
+            model_ = SerializeSklearnModel.encode_as_onnx(model)
+            SerializeOnnxModel.write_to_zip(model_, zipf)
+
+        elif (
+            "blue_ml.machinelearning.architectures.onnx.onnx"
+            in model.__class__.__module__
+        ):
+            SerializeOnnxModel.write_to_zip(model.onx, zipf)
+
+        elif isinstance(model, ModelProto):
+            SerializeOnnxModel.write_to_zip(model, zipf)
+
+        elif isinstance(model, BaseEstimator):
+            # We need to convert to onnx model first
+            model_ = SerializeSklearnModel.encode_as_onnx(model)
+            SerializeOnnxModel.write_to_zip(model_, zipf)
 
     @staticmethod
     def read_zip(filepath: str) -> Dict:

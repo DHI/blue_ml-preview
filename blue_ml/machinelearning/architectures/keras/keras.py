@@ -303,8 +303,9 @@ class BlueDense(BlueKerasFunctional):
         self.tree = tree
 
     def compile(self, series: Timeseries) -> None:
-        self.n_targets = series.n_targets
-        self.n_features = series.n_features
+        # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
+        self._target_names = series.targets.names
+        self._feature_names = series.features.names
 
         func_model = _functional_model(
             list_of_kwargs=self.seq_model_kwargs,

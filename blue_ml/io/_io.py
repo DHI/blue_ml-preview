@@ -157,9 +157,20 @@ class SerializeType(_EncodeDecode):
 
 
 class SerializeKerasModel(_EncodeDecode):
-    def encode_seperate_model(obj, model_stream):
+    def _filepath(model):
+        """Get the filepath of the model"""
+        model_name = model.name
+        filepath = f"{model_name}.keras"
+        return filepath
+
+    def encode_to_filename(obj, model_stream):
         model_name = obj.name
         filepath = f"{model_name}.keras"
+        return {_EncodeDecode.KERASMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
+
+    def encode_seperate_model(obj, model_stream):
+        filepath = SerializeKerasModel._filepath(obj)
+
         model_stream[_EncodeDecode.KERASMODEL] = {"model": obj, "filepath": filepath}
         obj = {_EncodeDecode.KERASMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
         return obj
@@ -168,6 +179,16 @@ class SerializeKerasModel(_EncodeDecode):
         byte_io = BytesIO()
         saving_lib._save_model_to_fileobj(obj, byte_io, weights_format="h5")
         return base64.b64encode(byte_io.getvalue()).decode("UTF-8")
+
+    def write_to_zip(model, zipf):
+        # Serialize object to json
+        filepath = SerializeKerasModel._filepath(model)
+
+        byte_io = BytesIO()
+        saving_lib._save_model_to_fileobj(model, byte_io, weights_format="h5")
+        with zipf.open(filepath, "w") as fwrite:
+            # Save to zip file
+            fwrite.write(byte_io.getvalue())
 
     def encode(obj, model_stream, integrated_model=False):
         if integrated_model:
@@ -296,9 +317,9 @@ class BlueEncoder(json.JSONEncoder):
 
         # Keras models
         elif Sequential in obj.__class__.__mro__:
-            return SerializeKerasModel.encode(obj, self.model_stream)
+            return SerializeKerasModel.encode_to_filename(obj, self.model_stream)
         elif Functional in obj.__class__.__mro__:
-            return SerializeKerasModel.encode(obj, self.model_stream)
+            return SerializeKerasModel.encode_to_filename(obj, self.model_stream)
 
         # Handling for class types
         elif isinstance(obj, type):
@@ -402,18 +423,15 @@ class ZipIO:
                     # Save to zip file
                     fwrite.write(json_obj.encode("utf-8"))
 
-                # Part 2: the model_dct (external models)
-                if _EncodeDecode.KERASMODEL in model_dct:
-                    # Serialize object to json
-                    model = model_dct[_EncodeDecode.KERASMODEL]["model"]
-                    filepath = model_dct[_EncodeDecode.KERASMODEL]["filepath"]
-                    byte_io = BytesIO()
-                    saving_lib._save_model_to_fileobj(
-                        model, byte_io, weights_format="h5"
-                    )
-                    with zipf.open(filepath, "w") as fwrite:
-                        # Save to zip file
-                        fwrite.write(byte_io.getvalue())
+                if isinstance(
+                    value,
+                    getattr(
+                        sys.modules["blue_ml.machinelearning.architectures.base_class"],
+                        "BlueMLModel",
+                    ),
+                ):
+                    model = value.model
+                    ZipIO._write_model_to_zip(model, zipf, key)
 
                 if _EncodeDecode.ONNXMODEL in model_dct:
                     # Serialize object to json
@@ -425,6 +443,12 @@ class ZipIO:
                     with zipf.open(filepath, "w") as fwrite:
                         # Save to zip file
                         fwrite.write(byte_io.getvalue())
+
+    @staticmethod
+    def _write_model_to_zip(model, zipf, key):
+        """Write the model to the zip file"""
+        if isinstance(model, (Functional, Sequential)):
+            SerializeKerasModel.write_to_zip(model, zipf)
 
     @staticmethod
     def read_zip(filepath: str) -> Dict:

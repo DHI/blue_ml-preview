@@ -60,6 +60,6 @@ class BlueOnnx(BlueMLModel):
         Args:
             path (str): Path to load the ONNX model from.
         """
-        onx = onnx.load("blueDense.onnx")
+        onx = onnx.load(path)
 
         return cls(onx)

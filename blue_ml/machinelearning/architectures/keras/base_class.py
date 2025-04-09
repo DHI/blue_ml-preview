@@ -27,8 +27,8 @@ class BlueKerasSequential(BlueMLModel):
         callbacks=None,
         early_stopping_patience=2,
     ):
-        self.n_targets = series.n_targets
-        self.targets_names = series.targets.names
+        self._target_names = series.targets.names
+        self._feature_names = series.features.names
         if callbacks is None:
             monitor = "loss"
             if series_val is not None:
@@ -74,7 +74,7 @@ class BlueKerasSequential(BlueMLModel):
         nd_pred = nd_pred.reshape(-1, self.n_targets)
         # To Dataframe
         ## Column names
-        column_labels = list(self.targets_names)
+        column_labels = list(self.target_names)
 
         # To Timeseries
         ## Use input timeseries as template
@@ -116,8 +116,8 @@ class BlueKerasFunctional(BlueMLModel):
         callbacks=None,
         early_stopping_patience=2,
     ):
-        self.n_targets = series.n_targets
-        self.targets_names = series.targets.names
+        self._target_names = series.targets.names
+        self._feature_names = series.features.names
         # TODO: Implement callbacks
         # if callbacks is None:
         #     monitor = "loss"

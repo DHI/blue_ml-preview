@@ -14,6 +14,7 @@ Model decoding:
 
 """
 
+import base64
 import json
 import pickle
 import onnx
@@ -156,12 +157,23 @@ class SerializeType(_EncodeDecode):
 
 
 class SerializeKerasModel(_EncodeDecode):
-    def encode(obj, model_stream):
+    def encode_seperate_model(obj, model_stream):
         model_name = obj.name
         filepath = f"{model_name}.keras"
         model_stream[_EncodeDecode.KERASMODEL] = {"model": obj, "filepath": filepath}
         obj = {_EncodeDecode.KERASMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
         return obj
+
+    def encode_integrated_model(obj, model_stream):
+        byte_io = BytesIO()
+        saving_lib._save_model_to_fileobj(obj, byte_io, weights_format="h5")
+        return base64.b64encode(byte_io.getvalue()).decode("UTF-8")
+
+    def encode(obj, model_stream, integrated_model=False):
+        if integrated_model:
+            return SerializeKerasModel.encode_integrated_model(obj, model_stream)
+        else:
+            return SerializeKerasModel.encode_seperate_model(obj, model_stream)
 
     def decode(dct, zipf):
         filepath = dct.pop(_EncodeDecode.KERASMODEL).split(_EncodeDecode.MODELPATH)[1]
@@ -176,12 +188,29 @@ class SerializeKerasModel(_EncodeDecode):
 
 
 class SerializeOnnxModel(_EncodeDecode):
-    def encode(obj, model_stream):
+    def encode_seperate_model(obj, model_stream):
+        """
+        Model is seperated to model_stream to be written as seperate object.
+
+        Especially needded for larmodels
+        """
         model_name = obj.graph.name
         filepath = f"{model_name}.onnx"
         model_stream[_EncodeDecode.ONNXMODEL] = {"model": obj, "filepath": filepath}
         obj = {_EncodeDecode.ONNXMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
         return obj
+
+    def encode_integrated_model(obj, model_stream):
+        """
+        Model is part of main json
+        """
+        return base64.b64encode(obj.SerializeToString()).decode("UTF-8")
+
+    def encode(obj, model_stream, integrated_model=True):
+        if integrated_model:
+            return SerializeOnnxModel.encode_integrated_model(obj, model_stream)
+        else:
+            return SerializeOnnxModel.encode_seperate_model(obj, model_stream)
 
     def decode(dct, zipf):
         filepath = dct.pop(_EncodeDecode.ONNXMODEL).split(_EncodeDecode.MODELPATH)[1]
@@ -193,7 +222,12 @@ class SerializeOnnxModel(_EncodeDecode):
         return model
 
 
-class SerializeSklearnModel(_EncodeDecode): ...
+class SerializeSklearnModel(_EncodeDecode):
+    def encode_as_onnx(obj, model_stream):
+        # We just need to convert to BlueOnnx - the encoding will then catch
+        # the model as a SerializeOnnxModel inside BlueML serialization
+        model = obj.to_onnx_model()
+        return model
 
 
 class SerializeSlice(_EncodeDecode):
@@ -252,6 +286,13 @@ class BlueEncoder(json.JSONEncoder):
             )
         ):
             return SerializeObject.encode(obj)
+
+        # SerializeSklearnModel -> Onnx
+        elif (
+            "blue_ml.machinelearning.architectures.regression.gradient_boosting"
+            in obj.__class__.__module__
+        ):
+            return SerializeSklearnModel.encode_as_onnx(obj, self.model_stream)
 
         # Keras models
         elif Sequential in obj.__class__.__mro__:
@@ -352,13 +393,16 @@ class ZipIO:
 
             # Write a file directly into the zip file
             for key, value in objects.items():
+                # Serialize object to json
+                # We have a special case were we seperate the model from the json object
                 json_obj, model_dct = json.dumps(value, indent=4, cls=BlueEncoder)
 
+                # Part 1: json_obj
                 with zipf.open(f"{key}.json", "w") as fwrite:
                     # Save to zip file
                     fwrite.write(json_obj.encode("utf-8"))
 
-                # Special case:
+                # Part 2: the model_dct (external models)
                 if _EncodeDecode.KERASMODEL in model_dct:
                     # Serialize object to json
                     model = model_dct[_EncodeDecode.KERASMODEL]["model"]

@@ -20,6 +20,11 @@ class BlueMLModel(ABC):
     ):
         X_ = series.features.values
         y_ = series.targets.values
+        self._target_names = series.targets.names
+        self._feature_names = series.features.names
+        # Onnx requires dtypes
+        self._feature_dtypes = {d: v for d, v in series.features._ds.dtypes.items()}
+        self._target_dtypes = {d: v for d, v in series.targets._ds.dtypes.items()}
         if y_.shape[1] == 1:
             y_ = y_.ravel()
 
@@ -125,8 +130,16 @@ class BlueMLModel(ABC):
 
     @property
     def n_targets(self) -> int:
-        return self._n_targets
+        return len(self._target_names)
 
     @property
     def n_features(self) -> int:
-        return self._n_features
+        return len(self._feature_names)
+
+    @property
+    def target_names(self) -> int:
+        return self._target_names
+
+    @property
+    def feature_names(self) -> int:
+        return self._feature_names

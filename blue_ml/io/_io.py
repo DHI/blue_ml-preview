@@ -2,10 +2,21 @@
 This module contains functions to serialize and deserialize objects to and from json format.
 The files are then packed in zip file, including some meta data.
 
+Model decoding:
+
+- The model is first loaded from the zip file.
+- A meta.json file contains the version number of blue_ml and points to the blue_ml model in JSON format.
+- The blue_ml model is then deserializd using BlueEncoder and BlueDecoder.
+    - if OBJNAME = "__obj__.__name__" and OBJMODULE = "__obj__.__module__" then the object is deserialized using
+        SerializeObject.decode(dct). This is where the BlueML model is deserialized.
+    - For keras or sklearn, a subclass of deserialzing is used. This is encountered
+
+
 """
 
 import json
 import pickle
+import onnx
 import sys
 import zipfile
 from abc import ABC, abstractmethod
@@ -16,8 +27,10 @@ from typing import Any, Dict
 
 import numpy as np
 from keras.src.models.functional import Functional
+from keras.src.models.sequential import Sequential
 from keras.src.saving import saving_lib
 from sklearn.base import BaseEstimator
+from onnx import ModelProto
 
 
 def get_version():
@@ -44,6 +57,7 @@ class _RestrictedUnpickler(pickle.Unpickler):
         "numpy",
         "blue_ml.timeseries.pipeline._pipeline",
         "blue_ml.machinelearning.architectures.keras.keras",
+        "blue_ml.machinelearning.architectures.onnx.onnx",
         "blue_ml.machinelearning.architectures.regression.gradient_boosting",
         "blue_ml.machinelearning.architectures.regression.linear",
         "builtins",
@@ -68,6 +82,8 @@ class _EncodeDecode(ABC):
     TYPENAME = "__type__.__name__"
     TYPEMODULE = "__type__.__module__"
     KERASMODEL = "__keras__model__"
+    ONNXMODEL = "__onnx__model__"
+    SLICEOBJ = "__obj__.__slice__"
     MODELPATH = "FILEPATH:"
 
     _safe_modules = {
@@ -77,8 +93,10 @@ class _EncodeDecode(ABC):
         "numpy",
         "blue_ml.timeseries.pipeline._pipeline",
         "blue_ml.machinelearning.architectures.keras.keras",
+        "blue_ml.machinelearning.architectures.onnx.onnx",
         "blue_ml.machinelearning.architectures.regression.gradient_boosting",
         "blue_ml.machinelearning.architectures.regression.linear",
+        "blue_ml.machinelearning.windowgenerator",
         "builtins",
         "keras.src.models.functional",
         "keras.src.models.sequential",
@@ -159,14 +177,42 @@ class SerializeKerasModel(_EncodeDecode):
 
 class SerializeOnnxModel(_EncodeDecode):
     def encode(obj, model_stream):
-        model_name = obj.name
+        model_name = obj.graph.name
         filepath = f"{model_name}.onnx"
-        model_stream["model"] = {"model": obj, "filepath": filepath}
-        obj = {"model": f"{_EncodeDecode.MODELPATH}{filepath}"}
+        model_stream[_EncodeDecode.ONNXMODEL] = {"model": obj, "filepath": filepath}
+        obj = {_EncodeDecode.ONNXMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
         return obj
 
+    def decode(dct, zipf):
+        filepath = dct.pop(_EncodeDecode.ONNXMODEL).split(_EncodeDecode.MODELPATH)[1]
+        with zipf.open(filepath, "r") as fopen:
+            byte_io = BytesIO(fopen.read())
+
+        model = onnx.load(byte_io)
+
+        return model
+
+
+class SerializeSklearnModel(_EncodeDecode): ...
+
+
+class SerializeSlice(_EncodeDecode):
+    def encode(obj):
+        """Serialize slice to json dict"""
+        dct_props = {}
+        dct_props["start"] = obj.start
+        dct_props["stop"] = obj.stop
+        dct_props["step"] = obj.step
+
+        return {_EncodeDecode.SLICEOBJ: dct_props}
+
     def decode(dct):
-        return super().decode()
+        slice_properties = dct.pop(_EncodeDecode.SLICEOBJ)
+        return slice(
+            slice_properties["start"],
+            slice_properties["stop"],
+            slice_properties.get("step", None),
+        )
 
 
 class BlueEncoder(json.JSONEncoder):
@@ -190,28 +236,34 @@ class BlueEncoder(json.JSONEncoder):
             return float(obj)
         elif isinstance(obj, np.ndarray):
             return obj.tolist()
+        elif isinstance(obj, slice):
+            return SerializeSlice.encode(obj)
 
-        # Handling for custom classes
-        elif BaseEstimator in obj.__class__.__mro__:
-            return SerializeObject.encode(obj)
-        elif (
-            "blue_ml.machinelearning.architectures.regression"
-            in obj.__class__.__module__
-        ):
+        elif ModelProto in obj.__class__.__mro__:
             return SerializeOnnxModel.encode(obj, self.model_stream)
 
-        elif (
-            "blue_ml.machinelearning.architectures.keras.keras"
-            in obj.__class__.__module__
+        # Handling for custom classes
+        if BaseEstimator in obj.__class__.__mro__ or any(
+            module in obj.__class__.__module__
+            for module in (
+                "blue_ml.machinelearning.architectures.onnx.onnx",
+                "blue_ml.machinelearning.architectures.keras.keras",
+                "blue_ml.machinelearning.windowgenerator",
+            )
         ):
             return SerializeObject.encode(obj)
 
+        # Keras models
+        elif Sequential in obj.__class__.__mro__:
+            return SerializeKerasModel.encode(obj, self.model_stream)
         elif Functional in obj.__class__.__mro__:
             return SerializeKerasModel.encode(obj, self.model_stream)
 
+        # Handling for class types
         elif isinstance(obj, type):
             return SerializeType.encode(obj)
 
+        # All other "normal" data types
         else:
             return super(BlueEncoder, self).default(obj)
 
@@ -252,6 +304,15 @@ class BlueDecoder(json.JSONDecoder):
 
         if _EncodeDecode.KERASMODEL in dct:
             dct = SerializeKerasModel.decode(dct, self.zipf)
+            return dct
+
+        if _EncodeDecode.ONNXMODEL in dct:
+            dct = SerializeOnnxModel.decode(dct, self.zipf)
+            return dct
+
+        # Slice
+        if _EncodeDecode.SLICEOBJ in dct:
+            dct = SerializeSlice.decode(dct)
             return dct
 
         return dct
@@ -310,6 +371,17 @@ class ZipIO:
                         # Save to zip file
                         fwrite.write(byte_io.getvalue())
 
+                if _EncodeDecode.ONNXMODEL in model_dct:
+                    # Serialize object to json
+                    model = model_dct[_EncodeDecode.ONNXMODEL]["model"]
+                    filepath = model_dct[_EncodeDecode.ONNXMODEL]["filepath"]
+                    byte_io = BytesIO()
+                    byte_io.write(model.SerializeToString())
+                    byte_io.seek(0)
+                    with zipf.open(filepath, "w") as fwrite:
+                        # Save to zip file
+                        fwrite.write(byte_io.getvalue())
+
     @staticmethod
     def read_zip(filepath: str) -> Dict:
         with zipfile.ZipFile(filepath, "r") as zipf:
@@ -326,9 +398,8 @@ class ZipIO:
                 if filename_json not in filelist:
                     raise ValueError(f"Object {name} not found in zip file")
                 else:
-                    data = BlueDecoder(zipf=zipf).decode(
-                        zipf.read(filename_json).decode("utf-8")
-                    )
+                    zip_obj = zipf.read(filename_json).decode("utf-8")
+                    data = BlueDecoder(zipf=zipf).decode(zip_obj)
 
                     objects[name] = data["__object__"]
 

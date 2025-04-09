@@ -122,3 +122,11 @@ class BlueMLModel(ABC):
     @name.setter
     def name(self, model_name: str):
         self._name = model_name
+
+    @property
+    def n_targets(self) -> int:
+        return self._n_targets
+
+    @property
+    def n_features(self) -> int:
+        return self._n_features

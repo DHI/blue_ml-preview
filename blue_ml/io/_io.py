@@ -324,6 +324,7 @@ class BlueEncoder(json.JSONEncoder):
         if Pipeline in obj.__class__.__mro__ or any(
             module in obj.__class__.__module__
             for module in (
+                "blue_ml.timeseries.transforms._transforms",
                 "blue_ml.machinelearning.architectures.onnx.onnx",
                 "blue_ml.machinelearning.architectures.keras.keras",
                 "blue_ml.machinelearning.windowgenerator",

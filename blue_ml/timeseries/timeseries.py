@@ -577,6 +577,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         attrs: Optional[Dict] = None,
     ) -> Self:
         ds = ts._xa.to_dataset("component").isel({"sample": 0})
+
+        for darts_attr_key in ["static_covariates", "hierarchy", "metadata"]:
+            if darts_attr_key in ds.attrs:
+                ds.attrs.pop(darts_attr_key)
+
         if features is not None and len(features) > 0:
             features = ds[features]
         else:
@@ -585,6 +590,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             targets = ds[targets]
         else:
             targets = None
+
         return cls(features=features, targets=targets, attrs=attrs)
 
     @classmethod

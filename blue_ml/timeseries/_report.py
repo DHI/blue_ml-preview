@@ -344,7 +344,6 @@ class TimeseriesWarningsReport(_PrettyReport):
         List[str]
             List of warnings
         """
-        return True
         warnings = self()
         if len(warnings) == 1 and "noTimeseriesWarningsReport" in warnings:
             return True

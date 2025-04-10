@@ -5,17 +5,16 @@ import numpy as np
 import optuna
 from darts import TimeSeries as DartsTimeSeries
 from darts.utils.model_selection import train_test_split
-from skl2onnx import to_onnx
-from skl2onnx.common.data_types import FloatTensorType
+
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.feature_selection import RFECV
 from sklearn.multioutput import MultiOutputRegressor
-from sklearn.utils.validation import _is_fitted
+
 
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,
 )
-from blue_ml.machinelearning.architectures.onnx.onnx import BlueOnnx
+
 from blue_ml.timeseries import Timeseries
 
 
@@ -222,25 +221,3 @@ class BlueGBoost(BlueRegressionModel):
 
         # Print best parameters and best RMSE
         self._initialize_model(study.best_params)
-
-    def to_onnx_model(self):
-        if not _is_fitted(self.model):
-            raise ValueError(
-                "Model is not fitted. Please fit the model before converting to ONNX."
-            )
-
-        features_dtypes = self._feature_dtypes
-        features_dtype_unique = set(features_dtypes.values())
-        if not len(features_dtype_unique) == 1:
-            raise ValueError("All features must have the same dtype.")
-
-        dtype = next(iter(features_dtype_unique))
-        if dtype != np.float32:
-            raise ValueError("Features must be of type float32.")
-
-        # Input shape (time, feautres) for ONNX
-        initial_type = [("X", FloatTensorType([None, len(features_dtypes)]))]
-
-        onx = to_onnx(self.model, initial_types=initial_type)
-
-        return BlueOnnx(onx)

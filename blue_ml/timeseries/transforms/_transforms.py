@@ -387,9 +387,9 @@ class FFTHarmonics(LimitedVariableTransformer):
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
         item_names = self._get_items_to_transform(x_out)
-        assert all([isinstance(item, str) for item in item_names]), (
-            "For this transformer, items should be strings"
-        )
+        assert all(
+            [isinstance(item, str) for item in item_names]
+        ), "For this transformer, items should be strings"
 
         attributes = {}
         new_data = []
@@ -759,6 +759,30 @@ class _SkScalerWrapper(GenericVariableTransformer):
             x.add_targets(new_dataset, overwrite=True)
 
         return x
+
+    def get_params(self, deep=True):
+        """
+        Override method to get parameters for this estimator.
+
+        Parameters
+        ----------
+        deep : bool, default=True
+            If True, will return the parameters for this estimator and
+            contained subobjects that are estimators.
+
+        Returns
+        -------
+        params : dict
+            Parameter names mapped to their values.
+        """
+        try:
+            return super().get_params(deep=deep)
+        except AttributeError:
+            out = dict()
+            for key in self._get_param_names():
+                if key in self.method_args:
+                    out[key] = self.method_args[key]
+            return out
 
     def fit(self, x: Timeseries, y=None, **params):
         items = self._get_items_to_transform(x)

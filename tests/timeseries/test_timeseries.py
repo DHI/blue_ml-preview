@@ -260,6 +260,13 @@ def test_init_ts_from_dataframe(simple_df):
     assert set(ts.targets.names) == {"c"}
 
 
+def test_write_read(tmpdir, simple_timeseries_with_attrs):
+    filepath = tmpdir.mkdir("sub").join("test_write_read.nc")
+    simple_timeseries_with_attrs.write(filepath)
+    ts_read = Timeseries.read(filepath)
+    assert ts_read._ds.equals(simple_timeseries_with_attrs._ds)
+
+
 def test_shape(simple_timeseries):
     assert simple_timeseries.shape == (10, 4)
     assert simple_timeseries.features.shape == (10, 3)

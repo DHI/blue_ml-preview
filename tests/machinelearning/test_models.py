@@ -1,4 +1,3 @@
-import pytest
 from blue_ml import Timeseries
 
 
@@ -18,7 +17,7 @@ def test_lstm_predict(fit_lstm_model, ts_for_testing):
 
 # This tests raises an error during integration workflow, so for now it is skipped
 # TODO: fix
-@pytest.mark.skip
+# @pytest.mark.skip
 def test_dense_nn_predict(fit_dense_nn_model, ts_for_testing):
     ts_pred = fit_dense_nn_model.predict(ts_for_testing)
 

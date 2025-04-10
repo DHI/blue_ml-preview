@@ -136,6 +136,8 @@ class BlueKerasFunctional(BlueMLModel):
             self.output_names[i]: series.targets.values[:, i]
             for i in range(self.n_outputs)
         }
+        if self.n_targets == 1:
+            y_train = list(y_train.values())
 
         if series_val is not None:
             raise NotImplementedError(
@@ -172,7 +174,7 @@ class BlueKerasFunctional(BlueMLModel):
 
         # Crete output timeseries
         ## Column names
-        column_labels = list(self.targets_names)
+        column_labels = list(self.target_names)
 
         # To Timeseries
         ## Use input timeseries as template

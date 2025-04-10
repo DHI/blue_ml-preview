@@ -10,9 +10,8 @@ from typing import Any, Dict
 
 import numpy as np
 from keras.src.models.functional import Functional
-from keras.src.saving import saving_lib, serialization_lib
+from keras.src.saving import saving_lib
 from sklearn.base import BaseEstimator
-from tensorflow.keras.models import model_from_json
 
 # from blue_ml.machinelearning.architectures.keras.keras import BlueDense
 

@@ -1,6 +1,5 @@
 import pytest
 import numpy as np
-from io import BytesIO
 from blue_ml import Timeseries
 from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
 

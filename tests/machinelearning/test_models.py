@@ -1,4 +1,3 @@
-import pytest
 from blue_ml import Timeseries
 
 

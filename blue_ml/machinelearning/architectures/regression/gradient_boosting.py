@@ -221,5 +221,3 @@ class BlueGBoost(BlueRegressionModel):
 
         # Print best parameters and best RMSE
         self._initialize_model(study.best_params)
-
-    

@@ -709,7 +709,7 @@ def save_prediction_file(
     )
 
     for ioutput in range(noutputs):
-        print(f"Processing output {ioutput+1} of {noutputs}")
+        print(f"Processing output {ioutput + 1} of {noutputs}")
 
         outputconf = config_data["output"][ioutput]  # TODO: Loop over outputs?
         if "id" not in outputconf:
@@ -817,9 +817,9 @@ def main():
         # if (len(f2.shape)>1):
         #   f2 = f2.reshape([-1,])
         # print("f2r",f2.shape)
-        print(f"fi[0]: {feature_data[0,:]}")
-        print(f"f2[0]: {f2[0,:]}")
-        print(f"FEAT Max-diff: {np.max(np.abs(f2-feature_data))}")
+        print(f"fi[0]: {feature_data[0, :]}")
+        print(f"f2[0]: {f2[0, :]}")
+        print(f"FEAT Max-diff: {np.max(np.abs(f2 - feature_data))}")
         print(f2 - feature_data)
         aa = np.where(np.abs(f2 - feature_data) > 1e-1)[0]
         print("aa", type(aa), len(aa))
@@ -838,7 +838,7 @@ def main():
     ## THIS IS ALL DEBUG STUFF:
     if False:
         p2 = np.load(r"testdata_exits\\Output_array.npy")
-        print(f"PRED Max-diff: {np.max(np.abs(p2-prediction_data))}")
+        print(f"PRED Max-diff: {np.max(np.abs(p2 - prediction_data))}")
 
     # Save file with prediction
     save_prediction_file(

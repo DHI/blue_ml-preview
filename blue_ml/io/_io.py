@@ -316,7 +316,7 @@ class BlueEncoder(json.JSONEncoder):
         elif isinstance(obj, np.floating):
             return float(obj)
         elif isinstance(obj, np.ndarray):
-            return obj.tolist()
+            return {"__ndarray__": obj.tolist()}
         elif isinstance(obj, slice):
             return SerializeSlice.encode(obj)
 
@@ -406,6 +406,10 @@ class BlueDecoder(json.JSONDecoder):
         # Slice
         if _EncodeDecode.SLICEOBJ in dct:
             dct = SerializeSlice.decode(dct)
+            return dct
+
+        if "__ndarray__" in dct:
+            dct = np.array(dct["__ndarray__"])
             return dct
 
         return dct

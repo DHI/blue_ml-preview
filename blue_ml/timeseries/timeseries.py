@@ -411,8 +411,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         ds.to_netcdf(filename)
 
-        if ".nc" not in filename:
-            filename = filename + ".nc"
+        # if ".nc" not in filename:
+        #     filename = filename + ".nc"
 
         # Write
         ds.to_netcdf(filename)

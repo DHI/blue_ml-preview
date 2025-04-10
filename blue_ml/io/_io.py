@@ -328,6 +328,7 @@ class BlueEncoder(json.JSONEncoder):
                 "blue_ml.machinelearning.architectures.onnx.onnx",
                 "blue_ml.machinelearning.architectures.keras.keras",
                 "blue_ml.machinelearning.windowgenerator",
+                "sklearn.preprocessing._data",
             )
         ):
             return SerializeObject.encode(obj)

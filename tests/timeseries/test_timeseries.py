@@ -1,5 +1,6 @@
 import pytest
 import numpy as np
+from io import BytesIO
 from blue_ml import Timeseries
 from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
 
@@ -258,6 +259,13 @@ def test_init_ts_from_dataframe(simple_df):
     assert set(ts.names) == {"a", "b", "c"}
     assert set(ts.features.names) == {"a", "b"}
     assert set(ts.targets.names) == {"c"}
+
+
+def test_write_read(tmpdir, simple_timeseries_with_attrs):
+    filepath = tmpdir.mkdir("sub").join("test_write_read.nc")
+    simple_timeseries_with_attrs.write(filepath)
+    ts_read = Timeseries.read(filepath)
+    assert ts_read._ds.equals(simple_timeseries_with_attrs._ds)
 
 
 def test_shape(simple_timeseries):

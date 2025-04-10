@@ -760,6 +760,30 @@ class _SkScalerWrapper(GenericVariableTransformer):
 
         return x
 
+    def get_params(self, deep=True):
+        """
+        Override method to get parameters for this estimator.
+
+        Parameters
+        ----------
+        deep : bool, default=True
+            If True, will return the parameters for this estimator and
+            contained subobjects that are estimators.
+
+        Returns
+        -------
+        params : dict
+            Parameter names mapped to their values.
+        """
+        try:
+            return super().get_params(deep=deep)
+        except AttributeError:
+            out = dict()
+            for key in self._get_param_names():
+                if key in self.method_args:
+                    out[key] = self.method_args[key]
+            return out
+
     def fit(self, x: Timeseries, y=None, **params):
         items = self._get_items_to_transform(x)
         self._set_item_method(x, items)

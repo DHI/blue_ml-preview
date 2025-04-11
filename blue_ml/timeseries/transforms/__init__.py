@@ -22,6 +22,7 @@ from blue_ml.timeseries.transforms._transforms import (
     RobustScaler,
     StandardScaler,
     CastTransformer,
+    DropEmptyAttrs,
 )
 
 __all__ = [
@@ -48,4 +49,5 @@ __all__ = [
     "QuantileTransformer",
     "RobustScaler",
     "CastTransformer",
+    "DropEmptyAttrs",
 ]

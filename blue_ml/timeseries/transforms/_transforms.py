@@ -739,6 +739,9 @@ class _SkScalerWrapper(GenericVariableTransformer):
     def _replace_ts_values(self, x: Timeseries, inverse: bool = False):
         new_features, new_targets = {}, {}
         for name_i, method_i in self.item_method.items():
+            # Skip if not in x, keep flexible for the user
+            if name_i not in x.names:
+                continue
             if inverse:
                 new_values = method_i.inverse_transform(x[name_i].values.reshape(-1, 1))
             else:
@@ -1058,4 +1061,44 @@ class CastTransformer(GenericVariableTransformer):
         ts_out = Timeseries(
             features=X_out[self.feature_names], targets=X_out[self.target_names]
         )
+        return ts_out
+
+
+class DropEmptyAttrs(GenericVariableTransformer):
+    """Transformer clean attributes which may cause issues in serialization of the data.
+
+    E.g. None and Bool types.
+
+    Parameters
+    ----------
+    replacevalue : Any, optional
+        New attr value. If None, will be dropped
+
+    """
+
+    def __init__(self, *, replacevalue=None):
+        self.replacevalue = replacevalue
+
+    def transform(self, X, y=None):
+        """
+        Casts array X.
+        """
+        ts_out = X.copy()
+        for data_var in ts_out._ds.data_vars:
+            attrs = ts_out._ds[data_var].attrs
+
+            for k in list(attrs.keys()):
+                if attrs[k] is None:
+                    if self.replacevalue is None:
+                        del attrs[k]
+                    else:
+                        ts_out._ds[data_var].attrs[k] = self.replacevalue
+        for k in list(ts_out._ds.attrs.keys()):
+            if ts_out._ds.attrs[k] is None:
+                if self.replacevalue is None:
+                    del ts_out._ds.attrs[k]
+                else:
+                    ts_out._ds.attrs[k] = self.replacevalue
+
+        ts_out._reset_targets_features()
         return ts_out

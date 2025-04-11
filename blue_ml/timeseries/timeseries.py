@@ -810,12 +810,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         """
         ts = self.copy()
         ts._ds = ts._ds.dropna(dim="time", how=how, thresh=thresh)
-        new_features = ts.features._ds.sel(time=ts.time)
-        ts.features = TimeseriesData(new_features, ItemClass.FEATURE)
-        new_targets = ts.targets._ds.sel(time=ts.time)
-        ts.targets = TimeseriesData(new_targets, ItemClass.TARGET)
+        ts._reset_targets_features()
 
         return ts
+
+    def _reset_targets_features(self):
+        """Solves an  issue whewre features/targets._ds does not reflect Timeseries._ds"""
+        new_features = self._ds[self.features.names]
+        self.features = TimeseriesData(new_features, ItemClass.FEATURE)
+        new_targets = self._ds[self.targets.names]
+        self.targets = TimeseriesData(new_targets, ItemClass.TARGET)
 
     def _validate_data(self):
         ts_data = self._ds.copy()

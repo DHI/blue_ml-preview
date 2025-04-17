@@ -3,6 +3,8 @@ from blue_ml.machinelearning.architectures.regression import (
     BlueLinearModel,
     BlueRidge,
     BlueGBoost,
+    BlueForest,
+    BlueHGBoost,
 )
 from blue_ml.machinelearning.architectures.keras import BlueDense, BlueLSTM
 from blue_ml.machinelearning.architectures.onnx import BlueOnnx
@@ -12,7 +14,9 @@ __all__ = [
     "NumericalModelResults",
     "BlueLinearModel",
     "BlueRidge",
+    "BlueForest",
     "BlueGBoost",
+    "BlueHGBoost",
     "BlueDense",
     "BlueLSTM",
     "BlueOnnx",

@@ -1044,23 +1044,16 @@ class CastTransformer(GenericVariableTransformer):
             ) from e
         return a2
 
-    def fit(self, X, y=None, sample_weight=None):
-        """
-        Does nothing except checking *dtype* may be applied.
-        """
-        self.feature_names = X.features.names
-        self.target_names = X.targets.names
-        self._cast(X, "X")
-        return self
-
     def transform(self, X, y=None):
         """
         Casts array X.
         """
         X_out = self._cast(X, "X")
-        ts_out = Timeseries(
-            features=X_out[self.feature_names], targets=X_out[self.target_names]
-        )
+        ts_out = Timeseries()
+        if not X.features.is_empty:
+            ts_out.add_features(X_out[X.features.names])
+        if not X.targets.is_empty:
+            ts_out.add_targets(X_out[X.targets.names])
         return ts_out
 
 

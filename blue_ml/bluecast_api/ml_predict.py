@@ -439,15 +439,17 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
                     break
 
             # Store in a Timeseries
-            ts.add_features(fdataframe, attrs={id: inputcfg}, join="outer")
+            item_attrs = {}
+            if "attrs" in inputcfg:
+                item_attrs = inputcfg["attrs"]
+
+            ts.add_features(fdataframe, attrs={id: item_attrs})
+
+        if latest_observation_time is None:
+            latest_observation_time = ts.time[0]
 
         # Bail out of unifying loop if error is detected:
         if errmsg:
-            break
-
-        ## Exctract time series for used features and append.
-        if latest_observation_time is None:
-            errmsg = f"Failed to find latest observation time ({latest_observation_time}) from read observation data"
             break
 
         # Finding start index - this is the index in the dataframe, which corresponds to the time of the last observation
@@ -460,11 +462,11 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
             errmsg = f"Failed to find latest observation time ({latest_observation_time}) in feature dataframe"
             break
 
-        obsfeaturename = use_features[0]
-        last_obs_value = ts.to_dataframe(multiindex=False)[obsfeaturename][index_zero]
-        print(
-            f"Latest observation of {obsfeaturename}[t={latest_observation_time}] = {last_obs_value}"
-        )
+        # obsfeaturename = use_features[0]
+        # last_obs_value = ts.to_dataframe(multiindex=False)[obsfeaturename][index_zero]
+        # print(
+        #     f"Latest observation of {obsfeaturename}[t={latest_observation_time}] = {last_obs_value}"
+        # )
 
         index_first = index_zero + imin
         index_last = index_zero + imax
@@ -496,14 +498,18 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
             print(f"Reading pipeline from file {filenamePipeline}")
             pipe = BluePipeline.read(filenamePipeline)
             print(f"Transforming data from {filenamePipeline}")
-            ts = pipe.transform(ts)
+            try:
+                ts = pipe.transform(ts)
+            except Exception as e:
+                errmsg = f"Failed to apply pipeline from {filenamePipeline}: {e}"
+                break
 
         # Apply feature transforms (if any) to the timeseries
         if "filenameScaler" in model_config:
             filenameScaler = model_config["filenameScaler"]
             print(f"Reading scaler from file {filenameScaler}")
             scaler = transforms.read(filenameScaler)
-            print(f"Transforming data from {filenamePipeline}")
+            print(f"Transforming data from {filenameScaler}")
             ts = scaler.transform(ts)
 
         # Extract the features from the timeseries

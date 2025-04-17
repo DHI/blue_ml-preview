@@ -22,6 +22,8 @@ from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemClass
 class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     """Class for subset of timeseries data (targets or features)"""
 
+    _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+
     def __init__(
         self,
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
@@ -30,6 +32,14 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._item_class = item_class
 
         self._ds = self._type_to_ds(data)
+
+    @staticmethod
+    def _init_empty(item_class: ItemClass) -> TimeseriesData:
+        """Initialize an empty dataset"""
+        cls = TimeseriesData.__new__(TimeseriesData)
+        cls._item_class = item_class
+        cls._ds = TimeseriesData._empty_ds
+        return cls
 
     def contains_item(self, name: str) -> bool:
         return name in self.names

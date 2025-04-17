@@ -64,7 +64,7 @@ def select_items_from_attrs(
                     items.append(name)
 
     if len(items) == 0:
-        raise ValueError("No items were found with matching attributes")
+        raise ValueError(f"No items were found with matching attributes {attr_equals}")
     return items
 
 

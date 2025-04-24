@@ -505,8 +505,8 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
                 break
 
         # Apply feature transforms (if any) to the timeseries
-        if "filenameScaler" in model_config:
-            filenameScaler = model_config["filenameScaler"]
+        if "filenameScalerFeatures" in model_config:
+            filenameScaler = model_config["filenameScalerFeatures"]
             print(f"Reading scaler from file {filenameScaler}")
             scaler = transforms.read(filenameScaler)
             print(f"Transforming data from {filenameScaler}")
@@ -582,7 +582,7 @@ def apply_ml_model(config_data: dict, feature_data: np.ndarray) -> np.ndarray:
             # Note: Doing the predict right away seems to give better error-handling
             # likely due to the scope of sklearn and xgboost
             print("Executing ML-predict")
-            predict_data = ML.predict(feature_data)
+            predict_data = ML.predict(feature_data).targets
 
         except Exception as e:
             errmsg = f"Failed to load or predict model from file {ml_file}: {e}"
@@ -590,12 +590,12 @@ def apply_ml_model(config_data: dict, feature_data: np.ndarray) -> np.ndarray:
 
         # Ivnerse scaling
         # Apply feature transforms (if any) to the timeseries
-        if "filenameScaler" in model_config:
-            filenameScaler = model_config["filenameScaler"]
+        if "filenameScalerTargets" in model_config:
+            filenameScaler = model_config["filenameScalerTargets"]
             print(f"Reading scaler from file {filenameScaler}")
             scaler = transforms.read(filenameScaler)
             print(f"Inverse Transforming data from {filenameScaler}")
-            predict_data = scaler.inverse_transform(predict_data.targets)
+            predict_data = scaler.inverse_transform(predict_data)
 
         # For now, we throw away all of the meta data.
         # From this step, eveything is as before

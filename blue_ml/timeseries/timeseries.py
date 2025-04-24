@@ -1103,6 +1103,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def values(self) -> np.ndarray:
         return self.to_dataframe().values
 
+    @values.setter
+    def values(self, values: np.ndarray) -> None:
+        for i, data_var in enumerate(self.names):
+            self._ds[data_var].values = values[:, i]
+
     @property
     def names(self) -> List[str]:
         if self.is_empty:

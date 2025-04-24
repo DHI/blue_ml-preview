@@ -269,6 +269,91 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
         return x_out
 
 
+class DeLagTargets(LimitedVariableTransformer):
+    """Transformer that inverse lags of targets
+
+    Parameters
+    ----------
+    lags : Union[int, List[int]], optional
+        Range of lags to look for correlations, by default -6
+    grouped_order : bool, optional
+        _description_, by default False
+    """
+
+    def __init__(self, target_base_name: str, suffix: str = "_T", **kwargs):
+        self.target_base_name = target_base_name
+        self.suffix = suffix
+
+    def fit(self, x: Timeseries, y=None, fixed_names=False, **params):
+        raise NotImplementedError("DeLagTargets does not support fit")
+
+    def transform(self, x: Timeseries, **params):
+        df_out = self._get_forecast_ts(x.targets.copy())
+        return Timeseries(targets=df_out)
+
+    def fit_transform(self, x: Timeseries, y=None, fixed_names=False, **params):
+        raise NotImplementedError("DeLagTargets does not support fit_transform")
+
+    def _to_forecast_dataframe(self, ts_pred_T):
+        """Convert the forecasted targets to a dataframe with the time axis extended"""
+
+        # Prelim
+        n_targets = ts_pred_T.n_targets
+        n_time_original = len(ts_pred_T.time)
+        split_item = self.target_base_name + self.suffix
+        timesteps_forecast = [
+            int(n.split(split_item)[1]) for n in ts_pred_T.targets.names
+        ]
+
+        # Prep time axis
+        ## Checks: we need to start at step 0, and we need to have a step of 1
+        if timesteps_forecast[0] != 0:
+            raise ValueError("The first timestep of the forecast should be 0")
+        forecast_steps = np.unique(np.diff(timesteps_forecast))
+        if len(forecast_steps) != 1 or forecast_steps[0] != 1:
+            raise ValueError("The forecast steps should be 1")
+
+        ## Extend time
+        time_ax = ts_pred_T.time
+        timestep = ts_pred_T.time[1] - ts_pred_T.time[0]
+        time_delta_extension = pd.to_timedelta(
+            np.array(timesteps_forecast[1:]) * timestep
+        )
+        time_ax_extension = time_ax[-1] + time_delta_extension
+        time_ax_extended = np.concatenate([time_ax, time_ax_extension])
+        n_time_extended = len(time_ax_extended)
+
+        ## Check: that the time axis is correct
+        if len(np.unique(np.diff(time_ax))) != 1:
+            raise ValueError("The time axis is not correct")
+
+        # Apply forecast offsets
+        nd_targets_original = ts_pred_T.targets.values
+        nd_targets_shift = np.full((n_time_extended, n_targets), np.nan)
+        for i in range(n_targets):
+            nd_targets_shift[i : i + n_time_original, i] = nd_targets_original[:, i]
+
+        # Format to DF
+        columns = pd.Index(timesteps_forecast, name="ForecastSteps")
+        index = pd.Index(time_ax_extended, name="Time")
+        df_targets_aligned = pd.DataFrame(
+            nd_targets_shift, index=index, columns=columns
+        )
+        return df_targets_aligned
+
+    def _forescast_dataframe_besttime(self, df_targets_aligned):
+        """Get the best time for the forecasted targets. Prioritieses nowcast, then forecast"""
+        ds = df_targets_aligned.bfill(axis=1).iloc[:, 0]
+        ds.name = self.target_base_name
+        return ds
+
+    def _get_forecast_ts(self, ts_pred_T):
+        """Get the forecasted targets from the forecasted timeseries"""
+        df_targets_aligned = self._to_forecast_dataframe(ts_pred_T)
+        df_forecast = self._forescast_dataframe_besttime(df_targets_aligned)
+        return df_forecast
+
+
 class ReplaceZerosWithValue(GenericVariableTransformer):
     """Replace exact zeros with a value. By default, zeros will
     be replaced by a small positive number
@@ -727,41 +812,61 @@ class _SkScalerWrapper(GenericVariableTransformer):
         self._load_items_and_attr_equals(kwargs)
         self.method = method
         self.method_args = method_args
+        self._fixed_names = True
 
     def _set_item_method(self, x: Timeseries, items: List[str]):
-        item_method = {}
-        for item in items:
-            item_method[item] = self.method(**self.method_args)
-            item_method[item].set_output(transform="default")
-            item_method[item].fit(x[item].values.reshape(-1, 1))
-        self.item_method = item_method
+        if not self._fixed_names:
+            item_method = {}
+            for item in items:
+                item_method[item] = self.method(**self.method_args)
+                item_method[item].set_output(transform="default")
+                item_method[item].fit(x[item].values.reshape(-1, 1))
+            self.item_method = item_method
+        else:
+            item_method = self.method(**self.method_args)
+            item_method.set_output(transform="default")
+            item_method.fit(x.values)  # time, features
+            self.item_method = item_method
 
     def _replace_ts_values(self, x: Timeseries, inverse: bool = False):
-        new_features, new_targets = {}, {}
-        for name_i, method_i in self.item_method.items():
-            # Skip if not in x, keep flexible for the user
-            if name_i not in x.names:
-                continue
+        if not self._fixed_names:
+            new_features, new_targets = {}, {}
+            for name_i, method_i in self.item_method.items():
+                # Skip if not in x, keep flexible for the user
+                if name_i not in x.names:
+                    continue
+                if inverse:
+                    new_values = method_i.inverse_transform(
+                        x[name_i].values.reshape(-1, 1)
+                    )
+                else:
+                    new_values = method_i.transform(x[name_i].values.reshape(-1, 1))
+                item_attrs = x[name_i].attrs
+
+                new_data_array = (["time"], new_values.reshape(-1), item_attrs)
+                if x.contains_item(name_i, ItemClass.FEATURE):
+                    new_features[name_i] = new_data_array
+                elif x.contains_item(name_i, ItemClass.TARGET):
+                    new_targets[name_i] = new_data_array
+
+            if len(new_features) > 0:
+                new_dataset = xr.Dataset(new_features, coords={"time": x.time})
+                x.add_features(new_dataset, overwrite=True)
+            if len(new_targets) > 0:
+                new_dataset = xr.Dataset(new_targets, coords={"time": x.time})
+                x.add_targets(new_dataset, overwrite=True)
+
+            return x
+
+        else:
             if inverse:
-                new_values = method_i.inverse_transform(x[name_i].values.reshape(-1, 1))
+                new_values = self.item_method.inverse_transform(x.values)
             else:
-                new_values = method_i.transform(x[name_i].values.reshape(-1, 1))
-            item_attrs = x[name_i].attrs
+                new_values = self.item_method.transform(x.values)
 
-            new_data_array = (["time"], new_values.reshape(-1), item_attrs)
-            if x.contains_item(name_i, ItemClass.FEATURE):
-                new_features[name_i] = new_data_array
-            elif x.contains_item(name_i, ItemClass.TARGET):
-                new_targets[name_i] = new_data_array
-
-        if len(new_features) > 0:
-            new_dataset = xr.Dataset(new_features, coords={"time": x.time})
-            x.add_features(new_dataset, overwrite=True)
-        if len(new_targets) > 0:
-            new_dataset = xr.Dataset(new_targets, coords={"time": x.time})
-            x.add_targets(new_dataset, overwrite=True)
-
-        return x
+            x_out = x.copy()
+            x_out.values = new_values
+            return x_out
 
     def get_params(self, deep=True):
         """
@@ -787,7 +892,8 @@ class _SkScalerWrapper(GenericVariableTransformer):
                     out[key] = self.method_args[key]
             return out
 
-    def fit(self, x: Timeseries, y=None, **params):
+    def fit(self, x: Timeseries, y=None, fixed_names=False, **params):
+        self._fixed_names = fixed_names
         items = self._get_items_to_transform(x)
         self._set_item_method(x, items)
 
@@ -795,8 +901,8 @@ class _SkScalerWrapper(GenericVariableTransformer):
         x_out = self._replace_ts_values(x.copy())
         return x_out
 
-    def fit_transform(self, x: Timeseries, y=None, **params):
-        self.fit(x)
+    def fit_transform(self, x: Timeseries, y=None, fixed_names=False, **params):
+        self.fit(x, fixed_names=fixed_names)
         return self.transform(x)
 
     def inverse_transform(self, x: Timeseries):

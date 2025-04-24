@@ -119,7 +119,7 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     @property
     def time(self) -> pd.DatetimeIndex:
-        return self._ds.time
+        return self.to_dataframe().index
 
     @property
     def shape(self) -> pd.DatetimeIndex:
@@ -130,8 +130,41 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return list(self._ds.data_vars)
 
     @property
+    def features(self) -> TimeseriesData:
+        if self.item_class == ItemClass.TARGET:
+            return self._init_empty(ItemClass.FEATURE)
+        else:
+            return self
+
+    @property
+    def targets(self) -> TimeseriesData:
+        if self.item_class == ItemClass.FEATURE:
+            return self._init_empty(ItemClass.TARGET)
+        else:
+            return self
+
+    @property
+    def n_features(self) -> int:
+        if self.item_class == ItemClass.TARGET:
+            return 0
+        else:
+            return len(self.names)
+
+    @property
+    def n_targets(self) -> int:
+        if self.item_class == ItemClass.FEATURE:
+            return 0
+        else:
+            return len(self.names)
+
+    @property
     def values(self) -> List[str]:
         return self._ds.to_dataframe().values
+
+    @values.setter
+    def values(self, values: np.ndarray) -> None:
+        for i, data_var in enumerate(self.names):
+            self._ds[data_var].values = values[:, i]
 
     @property
     def item_class(self) -> ItemClass:

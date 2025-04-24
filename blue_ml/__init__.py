@@ -6,7 +6,7 @@ from blue_ml.timeseries.pipeline import BluePipeline
 from blue_ml.timeseries import transforms
 
 
-__version__ = "0.0.3dev"  # Blue ML Ops version
+__version__ = "0.0.4dev"  # Blue ML Ops version
 
 __all__ = [
     "Timeseries",

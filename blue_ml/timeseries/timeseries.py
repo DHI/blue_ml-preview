@@ -1108,6 +1108,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         for i, data_var in enumerate(self.names):
             self._ds[data_var].values = values[:, i]
 
+        # Propagate changes to features and targets
+        self._reset_targets_features()
+
     @property
     def names(self) -> List[str]:
         if self.is_empty:

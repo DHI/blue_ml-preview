@@ -492,6 +492,9 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
             index_zero + ipredmin : index_zero + ipredmax + 1
         ]  # test -72:0 vs 0:72
 
+        # Extract the features from the timeseries
+        ts = ts.isel(time=slice(index_zero, index_zero + ipredmax + 1))
+
         # Apply feature transforms (if any) to the timeseries
         if "filenamePipeline" in model_config:
             filenamePipeline = model_config["filenamePipeline"]
@@ -511,9 +514,6 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
             scaler = transforms.read(filenameScaler)
             print(f"Transforming data from {filenameScaler}")
             ts = scaler.transform(ts)
-
-        # Extract the features from the timeseries
-        ts = ts.isel(time=[index_zero])
 
         # Quality control: check that names match that of the original model
         if "filenameAssertNames" in model_config:
@@ -598,8 +598,12 @@ def apply_ml_model(config_data: dict, feature_data: np.ndarray) -> np.ndarray:
             predict_data = scaler.inverse_transform(predict_data)
 
         # For now, we throw away all of the meta data.
+        item_name = config_data["output"][0]["dfs0"]["itemname"]
+        predict_data = transforms.DeLagTargets(target_base_name=item_name).transform(
+            predict_data
+        )
         # From this step, eveything is as before
-        predict_data = predict_data.values
+        predict_data = predict_data.values.T
 
         print(
             f"Raw predictions is type={type(predict_data)} shape={predict_data.shape}"

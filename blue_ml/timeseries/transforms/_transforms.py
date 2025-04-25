@@ -210,6 +210,7 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
         Range of lags to look for correlations, by default -6
     grouped_order : bool, optional
         _description_, by default False
+
     """
 
     def __init__(
@@ -266,6 +267,17 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
 
         if self.grouped_order:
             x_out = x_out[np.hstack(items_ordered_2d)]
+
+        return x_out
+
+
+class SelectTime(GenericVariableTransformer):
+    def __init__(self, time_start: int = None, time_end: int = 0):
+        self.time_start = time_start
+        self.time_end = time_end
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.isel(time=slice(self.time_start, self.time_end))
         return x_out
 
 
@@ -299,16 +311,24 @@ class DeLagTargets(LimitedVariableTransformer):
 
         # Prelim
         n_targets = ts_pred_T.n_targets
-        n_time_original = len(ts_pred_T.time)
         split_item = self.target_base_name + self.suffix
+
+        if not np.any(
+            [
+                self.target_base_name in target_name
+                for target_name in ts_pred_T.targets.names
+            ]
+        ):
+            raise ValueError(
+                f"Target base name '{self.target_base_name}' not found in targets names"
+            )
+
         timesteps_forecast = [
             int(n.split(split_item)[1]) for n in ts_pred_T.targets.names
         ]
 
         # Prep time axis
-        ## Checks: we need to start at step 0, and we need to have a step of 1
-        if timesteps_forecast[0] != 0:
-            raise ValueError("The first timestep of the forecast should be 0")
+        ## Checks:and we need to have a step of 1
         forecast_steps = np.unique(np.diff(timesteps_forecast))
         if len(forecast_steps) != 1 or forecast_steps[0] != 1:
             raise ValueError("The forecast steps should be 1")
@@ -316,12 +336,8 @@ class DeLagTargets(LimitedVariableTransformer):
         ## Extend time
         time_ax = ts_pred_T.time
         timestep = ts_pred_T.time[1] - ts_pred_T.time[0]
-        time_delta_extension = pd.to_timedelta(
-            np.array(timesteps_forecast[1:]) * timestep
-        )
-        time_ax_extension = time_ax[-1] + time_delta_extension
-        time_ax_extended = np.concatenate([time_ax, time_ax_extension])
-        n_time_extended = len(time_ax_extended)
+
+        time_axs_shift = [tsf * timestep + time_ax for tsf in timesteps_forecast]
 
         ## Check: that the time axis is correct
         if len(np.unique(np.diff(time_ax))) != 1:
@@ -329,21 +345,21 @@ class DeLagTargets(LimitedVariableTransformer):
 
         # Apply forecast offsets
         nd_targets_original = ts_pred_T.targets.values
-        nd_targets_shift = np.full((n_time_extended, n_targets), np.nan)
-        for i in range(n_targets):
-            nd_targets_shift[i : i + n_time_original, i] = nd_targets_original[:, i]
 
-        # Format to DF
+        ds_series_lst = []
+        for i in range(n_targets):
+            ds_series = pd.Series(nd_targets_original[:, i], index=time_axs_shift[i])
+            ds_series_lst.append(ds_series)
+
         columns = pd.Index(timesteps_forecast, name="ForecastSteps")
-        index = pd.Index(time_ax_extended, name="Time")
-        df_targets_aligned = pd.DataFrame(
-            nd_targets_shift, index=index, columns=columns
-        )
-        return df_targets_aligned
+        df_forecast = pd.concat(ds_series_lst, axis=1)
+        df_forecast.columns = columns
+
+        return df_forecast
 
     def _forescast_dataframe_besttime(self, df_targets_aligned):
         """Get the best time for the forecasted targets. Prioritieses nowcast, then forecast"""
-        ds = df_targets_aligned.bfill(axis=1).iloc[:, 0]
+        ds = df_targets_aligned.bfill(axis=1).ffill(axis=1).loc[:, 0]
         ds.name = self.target_base_name
         return ds
 
@@ -570,6 +586,91 @@ class DecomposeDirections(LimitedVariableTransformer):
         return x_out
 
 
+class ComposeDirections(LimitedVariableTransformer):
+    """Transformer to convert vector components magnitude and direction
+
+    Parameters
+    ----------
+    items : str or list of str
+        Directional component to convert
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+    suffix_mag : str, optional
+        New x item name is `original_name` + `suffix_x`, by default "_X"
+    suffix_dir : str, optional
+        New y item name is `original_name` + `suffix_x`, by default "_Y"
+
+    Raises
+    ------
+    ValueError
+        If `items` or `attr_equals` is not provided
+        If `items` and `attr_equals` are provided at the same time
+    """
+
+    def __init__(
+        self,
+        item_x,
+        item_y,
+        new_name_mag: str,
+        new_name_dir: str,
+        is_from=True,
+        **kwargs,
+    ):
+        # Need to have all kwargs as self.attrs, otherwise sklearn's checks will fail
+        self.item_x = item_x
+        self.item_y = item_y
+        self.new_name_mag = new_name_mag
+        self.new_name_dir = new_name_dir
+        self.is_from = is_from
+
+    def transform(self, x: Timeseries, **params):
+        x_out = x.copy()
+
+        item_attrs = {"item_x": self.item_x, "item_y": self.item_y}
+
+        # Only forward attrs that are the same for the item pair
+        attrs_x = x_out[self.item_x].attrs
+        attrs_y = x_out[self.item_y].attrs
+        for k, v in attrs_x.items():
+            if k in attrs_y and attrs_y[k] == v:
+                item_attrs[k] = v
+
+        # Apply covnersion
+        u = x_out[self.item_x].values
+        v = x_out[self.item_y].values
+
+        spd = np.sqrt(u**2 + v**2)
+        dir = np.arctan2(u, v) * 180 / np.pi
+        if self.is_from:
+            dir = dir + 180  # invert to coming from
+        dir = np.mod(dir, 360)  # wrap to [0, 360]
+
+        dct_data, new_attrs = {}, {}
+        if self.new_name_mag is not None:
+            dct_data[self.new_name_mag] = spd
+            new_attrs[self.new_name_mag] = item_attrs
+        if self.new_name_dir is not None:
+            dct_data[self.new_name_dir] = dir
+            new_attrs[self.new_name_dir] = item_attrs
+
+        transformed_data = pd.DataFrame(
+            dct_data,
+            index=x_out.time,
+        )
+
+        # I think we can safely assume that x and y are always paired
+        if x_out.contains_item(self.item_x, item_class=ItemClass.FEATURE):
+            x_out.add_features(transformed_data, attrs=new_attrs)
+        elif x_out.contains_item(self.item_x, item_class=ItemClass.TARGET):
+            x_out.add_targets(transformed_data, attrs=new_attrs)
+
+        x_out = x_out.drop(self.item_x)
+        x_out = x_out.drop(self.item_y)
+
+        return x_out
+
+
 # TODO: Delete? It looks redundant with MinMaxScaler
 class Scale(GenericVariableTransformer):
     """Transformer to scale data
@@ -644,14 +745,14 @@ class AssertNames(GenericVariableTransformer):
 
     def transform(self, x, **params):
         if self.feature_names is not None:
-            same_features = set(self.feature_names) == set(x.features.names)
+            same_features = list(self.feature_names) == list(x.features.names)
             if not same_features:
                 different_features = set(self.feature_names).symmetric_difference(
                     set(x.features.names)
                 )
                 raise ValueError(f"Mismatch in features: '{different_features}'")
         if self.target_names is not None:
-            same_targets = set(self.target_names) == set(x.targets.names)
+            same_targets = list(self.target_names) == list(x.targets.names)
             if not same_targets:
                 different_targets = set(self.target_names).symmetric_difference(
                     set(x.targets.names)

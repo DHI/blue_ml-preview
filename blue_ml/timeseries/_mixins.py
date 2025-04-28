@@ -5,13 +5,13 @@ import os
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import warnings
+from copy import deepcopy
+from typing import List, Optional, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from copy import deepcopy
-from typing import List, Optional, Union
 
 
 class _BaseFunctionsMixin:

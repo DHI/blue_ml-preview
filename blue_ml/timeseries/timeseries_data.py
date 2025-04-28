@@ -4,19 +4,19 @@ import os
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
+from collections.abc import Iterable
+from typing import Dict, List, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
 
-from collections.abc import Iterable
-from typing import Dict, List, Union
-
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
 )
-from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemClass
+from blue_ml.timeseries.timeseries_item import ItemClass, TimeseriesItem
 
 
 class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):

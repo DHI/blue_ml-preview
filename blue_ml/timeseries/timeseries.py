@@ -6,53 +6,51 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
 import warnings
+from html import escape
+from typing import Dict, Iterable, List, Literal, Optional, Sequence, Tuple, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from typing import Dict, List, Literal, Optional, Tuple, Union, Sequence, Iterable
-
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
-
-from html import escape
-from xarray.core.formatting_html import (
-    dim_section,
-    coord_section,
-    datavar_section,
-    attr_section,
-    _obj_repr,
-    _get_indexes_dict,
-)
 from xarray.core.formatting import (
-    render_human_readable_nbytes,
-    _calculate_col_width,
     OPTIONS,
-    pretty_print,
-    dim_summary_limited,
-    coords_repr,
-    unindexed_dims_repr,
-    data_vars_repr,
+    _calculate_col_width,
     _get_boolean_with_default,
+    attrs_repr,
+    coords_repr,
+    data_vars_repr,
+    dim_summary_limited,
     filter_nondefault_indexes,
     indexes_repr,
-    attrs_repr,
+    pretty_print,
+    render_human_readable_nbytes,
+    unindexed_dims_repr,
+)
+from xarray.core.formatting_html import (
+    _get_indexes_dict,
+    _obj_repr,
+    attr_section,
+    coord_section,
+    datavar_section,
+    dim_section,
 )
 
 from blue_ml.dataprocessing.utils import match_attrs_wildcard
+from blue_ml.timeseries._mixins import (
+    _BaseFunctionsMixin,
+    _TSDataFormatMapperMixin,
+)
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
 from blue_ml.timeseries.timeseries_data import TimeseriesData
 from blue_ml.timeseries.timeseries_item import (
     ItemAlias,
-    TimeseriesItem,
     ItemClass,
-)
-from blue_ml.timeseries._mixins import (
-    _BaseFunctionsMixin,
-    _TSDataFormatMapperMixin,
+    TimeseriesItem,
 )
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11

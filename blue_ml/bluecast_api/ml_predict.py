@@ -6,14 +6,16 @@ Run a pre-trained Machine Learning model given a set of input vectors (files, df
 and write prediction output vectors to a separate set of files (dfs0).
 """
 
-import sys
-import mikeio
-import os.path
-import json
 import argparse
-import pandas as pd
+import json
+import os.path
+import sys
+
+import mikeio
 import numpy as np
-from blue_ml import Timeseries, BluePipeline, transforms, CONFIG, machinelearning
+import pandas as pd
+
+from blue_ml import CONFIG, BluePipeline, Timeseries, machinelearning, transforms
 
 CONFIG.strict_source_seperator = False
 

@@ -5,16 +5,13 @@ import numpy as np
 import optuna
 from darts import TimeSeries as DartsTimeSeries
 from darts.utils.model_selection import train_test_split
-
 from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingRegressor
 from sklearn.feature_selection import RFECV
 from sklearn.multioutput import MultiOutputRegressor
 
-
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,
 )
-
 from blue_ml.timeseries import Timeseries
 
 

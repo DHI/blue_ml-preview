@@ -1,12 +1,13 @@
 from typing import Dict, List
-from tensorflow.keras.layers import Concatenate, Layer, Dense, LSTM  # type: ignore
-from tensorflow.keras import Model, Input, Sequential  # type: ignore
 
-from blue_ml.timeseries.timeseries import Timeseries
+from tensorflow.keras import Input, Model, Sequential  # type: ignore
+from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
+
 from blue_ml.machinelearning.architectures.keras.base_class import (
-    BlueKerasSequential,
     BlueKerasFunctional,
+    BlueKerasSequential,
 )
+from blue_ml.timeseries.timeseries import Timeseries
 
 
 class Chain:

@@ -1,23 +1,23 @@
 import warnings
+from typing import Callable, Dict, List, Literal, Optional, Tuple, Union
+
 import numpy as np
 import pandas as pd
+import sklearn.preprocessing as sk_scalers
 import xarray as xr
 from pandas import Timedelta
 from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
-from typing import Callable, Dict, List, Literal, Tuple, Union, Optional
-
 from blue_ml.analysis.utils import crosscorrelation
+from blue_ml.timeseries.timeseries import ItemClass, Timeseries
 from blue_ml.timeseries.timeseries_item import ItemAlias
-from blue_ml.timeseries.timeseries import Timeseries, ItemClass
 from blue_ml.timeseries.transforms._base_class import (
     GenericVariableTransformer,
     LimitedVariableTransformer,
     _SampleTransformer,
 )
-import sklearn.preprocessing as sk_scalers
 
 
 class AppliedFunction(GenericVariableTransformer):

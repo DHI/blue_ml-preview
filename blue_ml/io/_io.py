@@ -15,7 +15,6 @@ Model decoding:
 """
 
 import json
-import onnx
 import sys
 import zipfile
 from abc import ABC, abstractmethod
@@ -24,12 +23,13 @@ from io import BytesIO
 from typing import Any, Dict
 
 import numpy as np
+import onnx
 from keras.src.models.functional import Functional
 from keras.src.models.sequential import Sequential
 from keras.src.saving import saving_lib
-from sklearn.pipeline import Pipeline
-from sklearn.base import BaseEstimator
 from onnx import ModelProto
+from sklearn.base import BaseEstimator
+from sklearn.pipeline import Pipeline
 
 
 def get_version():

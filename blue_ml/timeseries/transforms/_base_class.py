@@ -1,7 +1,7 @@
-import pandas as pd
-
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Union
+
+import pandas as pd
 from sklearn.base import (
     BaseEstimator,
     OneToOneFeatureMixin,

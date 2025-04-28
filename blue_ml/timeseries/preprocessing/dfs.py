@@ -1,8 +1,8 @@
 import os
 import re
-import mikeio
+from typing import Callable, List, Optional, Tuple
 
-from typing import List, Optional, Callable, Tuple
+import mikeio
 
 
 class Dfs0Dataset:

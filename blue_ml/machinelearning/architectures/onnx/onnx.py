@@ -1,12 +1,13 @@
+import numpy as np
+import onnx
+from onnxruntime import InferenceSession
+from skl2onnx import to_onnx
+from skl2onnx.common.data_types import FloatTensorType
+from sklearn.base import BaseEstimator
+from sklearn.utils.validation import _is_fitted
+
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.timeseries import Timeseries
-from onnxruntime import InferenceSession
-import onnx
-from skl2onnx import to_onnx
-from sklearn.base import BaseEstimator
-import numpy as np
-from sklearn.utils.validation import _is_fitted
-from skl2onnx.common.data_types import FloatTensorType
 
 
 class _OnnxEstimator:

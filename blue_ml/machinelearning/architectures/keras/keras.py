@@ -1,12 +1,44 @@
 from typing import Dict, List
-from tensorflow.keras.layers import Concatenate, Layer, Dense, LSTM  # type: ignore
-from tensorflow.keras import Model, Input, Sequential  # type: ignore
 
-from blue_ml.timeseries.timeseries import Timeseries
+from tensorflow.keras import Input, Model, Sequential  # type: ignore
+from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
+
 from blue_ml.machinelearning.architectures.keras.base_class import (
-    BlueKerasSequential,
     BlueKerasFunctional,
+    BlueKerasSequential,
 )
+from blue_ml.timeseries.timeseries import Timeseries
+
+
+class Chain:
+    def __init__(self):
+        self.tree = []
+        self.units_per_layer = []
+        self.activation = []
+
+    @classmethod
+    def startN(cls):
+        chain = cls()
+        chain.tree.append("N")
+        return chain
+
+    @classmethod
+    def start1(cls):
+        chain = cls()
+        chain.tree.append("N")
+        return chain
+
+    def stepN(self, units=64, activation="relu"):
+        self.units_per_layer.append(units)
+        self.tree.append("N")
+        self.activation.append(activation)
+        return self
+
+    def step1(self, units=64, activation="relu"):
+        self.units_per_layer.append(units)
+        self.tree.append("1")
+        self.activation.append(activation)
+        return self
 
 
 def _process_kwargs(units, **kwargs):
@@ -279,28 +311,30 @@ class BlueDense(BlueKerasFunctional):
 
     def __init__(
         self,
-        units_per_layer=[64, 64],
-        tree=["N", "N", "N"],
+        units_per_layer=None,
+        tree=None,
         activation="relu",
         **kwargs,
     ):
-        self.seq_model_kwargs = _process_kwargs(
-            units=units_per_layer,
-            activation=activation,
-            **kwargs,
-        )
-
-        # Set default tree
-        if tree is None:
-            tree = ["N"] * (len(self.seq_model_kwargs) + 1)
-
-        # QC
-        if len(tree) != len(self.seq_model_kwargs) + 1:
-            raise ValueError(
-                f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({len(self.seq_model_kwargs)})"
+        # Old init method
+        if all(x is not None for x in [units_per_layer, tree, activation]):
+            self.seq_model_kwargs = _process_kwargs(
+                units=units_per_layer,
+                activation=activation,
+                **kwargs,
             )
 
-        self.tree = tree
+            # Set default tree
+            if tree is None:
+                tree = ["N"] * (len(self.seq_model_kwargs) + 1)
+
+            # QC
+            if len(tree) != len(self.seq_model_kwargs) + 1:
+                raise ValueError(
+                    f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({len(self.seq_model_kwargs)})"
+                )
+
+            self.tree = tree
 
     def compile(self, series: Timeseries) -> None:
         # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
@@ -335,3 +369,73 @@ class BlueDense(BlueKerasFunctional):
             callbacks=callbacks,
             early_stopping_patience=early_stopping_patience,
         )
+
+    def _add(self, tree_type, units, activation):
+        chain = BlueDense.__new__(BlueDense)
+        chain.tree = self.tree.copy()
+        chain.seq_model_kwargs = self.seq_model_kwargs.copy()
+        chain.tree.append(tree_type)
+        chain.seq_model_kwargs.append(
+            {
+                "units": units,
+                "activation": activation,
+            }
+        )
+        return chain
+
+    def add_multi(self, units=64, activation="relu"):
+        return self._add("N", units, activation)
+
+    def add_uni(self, units=64, activation="relu"):
+        return self._add("1", units, activation)
+
+    @classmethod
+    def _start(cls, tree_type):
+        chain = cls()
+        chain.tree = [tree_type]
+        chain.seq_model_kwargs = []
+        return chain
+
+    @classmethod
+    def start_multi(cls):
+        return BlueDense._start("N")
+
+    @classmethod
+    def start_uni(cls):
+        return BlueDense._start("1")
+
+
+class BlueDenseChain(BlueDense):
+    def __init__(self, *args, **kwargs):
+        self.tree = []
+        self.seq_model_kwargs = []
+
+    @staticmethod
+    def _start(tree_type):
+        chain = BlueDense.__new__(BlueDense)
+        chain.tree = [tree_type]
+        chain.seq_model_kwargs = []
+        return chain
+
+    @staticmethod
+    def start_multi():
+        return BlueDenseChain._start("N")
+
+    @staticmethod
+    def start_uni():
+        return BlueDenseChain._start("1")
+
+    def fit(
+        sortedelf,
+        series,
+        series_val=None,
+        batch_size=32,
+        epochs=20,
+        callbacks=None,
+        early_stopping_patience=2,
+    ):
+        raise Exception("No dense layers in this model")
+
+
+chain = BlueDenseChain.start_uni()
+chain.tree

@@ -6,14 +6,16 @@ Run a pre-trained Machine Learning model given a set of input vectors (files, df
 and write prediction output vectors to a separate set of files (dfs0).
 """
 
-import sys
-import mikeio
-import os.path
-import json
 import argparse
-import pandas as pd
+import json
+import os.path
+import sys
+
+import mikeio
 import numpy as np
-from blue_ml import Timeseries, BluePipeline, transforms, CONFIG, machinelearning
+import pandas as pd
+
+from blue_ml import CONFIG, BluePipeline, Timeseries, machinelearning, transforms
 
 CONFIG.strict_source_seperator = False
 
@@ -439,15 +441,17 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
                     break
 
             # Store in a Timeseries
-            ts.add_features(fdataframe, attrs={id: inputcfg}, join="outer")
+            item_attrs = {}
+            if "attrs" in inputcfg:
+                item_attrs = inputcfg["attrs"]
+
+            ts.add_features(fdataframe, attrs={id: item_attrs})
+
+        if latest_observation_time is None:
+            latest_observation_time = ts.time[0]
 
         # Bail out of unifying loop if error is detected:
         if errmsg:
-            break
-
-        ## Exctract time series for used features and append.
-        if latest_observation_time is None:
-            errmsg = f"Failed to find latest observation time ({latest_observation_time}) from read observation data"
             break
 
         # Finding start index - this is the index in the dataframe, which corresponds to the time of the last observation
@@ -460,11 +464,11 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
             errmsg = f"Failed to find latest observation time ({latest_observation_time}) in feature dataframe"
             break
 
-        obsfeaturename = use_features[0]
-        last_obs_value = ts.to_dataframe(multiindex=False)[obsfeaturename][index_zero]
-        print(
-            f"Latest observation of {obsfeaturename}[t={latest_observation_time}] = {last_obs_value}"
-        )
+        # obsfeaturename = use_features[0]
+        # last_obs_value = ts.to_dataframe(multiindex=False)[obsfeaturename][index_zero]
+        # print(
+        #     f"Latest observation of {obsfeaturename}[t={latest_observation_time}] = {last_obs_value}"
+        # )
 
         index_first = index_zero + imin
         index_last = index_zero + imax
@@ -490,24 +494,28 @@ def read_input(config_data: dict) -> tuple[np.ndarray, pd.Index]:
             index_zero + ipredmin : index_zero + ipredmax + 1
         ]  # test -72:0 vs 0:72
 
+        # Extract the features from the timeseries
+        ts = ts.isel(time=slice(index_zero, index_zero + ipredmax + 1))
+
         # Apply feature transforms (if any) to the timeseries
         if "filenamePipeline" in model_config:
             filenamePipeline = model_config["filenamePipeline"]
             print(f"Reading pipeline from file {filenamePipeline}")
             pipe = BluePipeline.read(filenamePipeline)
             print(f"Transforming data from {filenamePipeline}")
-            ts = pipe.transform(ts)
+            try:
+                ts = pipe.transform(ts)
+            except Exception as e:
+                errmsg = f"Failed to apply pipeline from {filenamePipeline}: {e}"
+                break
 
         # Apply feature transforms (if any) to the timeseries
-        if "filenameScaler" in model_config:
-            filenameScaler = model_config["filenameScaler"]
+        if "filenameScalerFeatures" in model_config:
+            filenameScaler = model_config["filenameScalerFeatures"]
             print(f"Reading scaler from file {filenameScaler}")
             scaler = transforms.read(filenameScaler)
-            print(f"Transforming data from {filenamePipeline}")
+            print(f"Transforming data from {filenameScaler}")
             ts = scaler.transform(ts)
-
-        # Extract the features from the timeseries
-        ts = ts.isel(time=[index_zero])
 
         # Quality control: check that names match that of the original model
         if "filenameAssertNames" in model_config:
@@ -576,7 +584,7 @@ def apply_ml_model(config_data: dict, feature_data: np.ndarray) -> np.ndarray:
             # Note: Doing the predict right away seems to give better error-handling
             # likely due to the scope of sklearn and xgboost
             print("Executing ML-predict")
-            predict_data = ML.predict(feature_data)
+            predict_data = ML.predict(feature_data).targets
 
         except Exception as e:
             errmsg = f"Failed to load or predict model from file {ml_file}: {e}"
@@ -584,16 +592,20 @@ def apply_ml_model(config_data: dict, feature_data: np.ndarray) -> np.ndarray:
 
         # Ivnerse scaling
         # Apply feature transforms (if any) to the timeseries
-        if "filenameScaler" in model_config:
-            filenameScaler = model_config["filenameScaler"]
+        if "filenameScalerTargets" in model_config:
+            filenameScaler = model_config["filenameScalerTargets"]
             print(f"Reading scaler from file {filenameScaler}")
             scaler = transforms.read(filenameScaler)
             print(f"Inverse Transforming data from {filenameScaler}")
-            predict_data = scaler.inverse_transform(predict_data.targets)
+            predict_data = scaler.inverse_transform(predict_data)
 
         # For now, we throw away all of the meta data.
+        item_name = config_data["output"][0]["dfs0"]["itemname"]
+        predict_data = transforms.DeLagTargets(target_base_name=item_name).transform(
+            predict_data
+        )
         # From this step, eveything is as before
-        predict_data = predict_data.values
+        predict_data = predict_data.values.T
 
         print(
             f"Raw predictions is type={type(predict_data)} shape={predict_data.shape}"

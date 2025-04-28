@@ -5,13 +5,13 @@ import os
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import warnings
+from copy import deepcopy
+from typing import List, Optional, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from copy import deepcopy
-from typing import List, Optional, Union
 
 
 class _BaseFunctionsMixin:
@@ -50,6 +50,12 @@ class _BaseFunctionsMixin:
 
     def __truediv__(self, other):
         return self.__math_op__(other, np.divide)
+
+    @property
+    def is_empty(self) -> bool:
+        equals_default_empty_ds = self._ds.equals(self._empty_ds)
+        has_no_variables = len(self._ds.data_vars) == 0
+        return equals_default_empty_ds or has_no_variables
 
 
 class _TSDataFormatMapperMixin:
@@ -168,6 +174,8 @@ class _TSDataFormatMapperMixin:
             return self._mikeiods_to_ds(data)
         elif isinstance(data, mikeio.DataArray):
             return self._mikeioda_to_ds(data)
+        elif hasattr(data, "_ds"):
+            return self._ds_to_ds(data._ds)
         else:
             raise ValueError(f"Cannot set item from data type {type(data)}")
 

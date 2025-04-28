@@ -1,7 +1,6 @@
 from abc import abstractmethod
 from typing import Optional
 
-
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.machinelearning.architectures.onnx.onnx import BlueOnnx
 

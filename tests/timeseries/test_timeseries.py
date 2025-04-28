@@ -7,8 +7,8 @@ from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
 def test_init_empty_ts(empty_ds):
     ts = Timeseries()
     assert ts._ds.equals(empty_ds)
-    assert ts.features is None
-    assert ts.targets is None
+    assert ts.features.is_empty
+    assert ts.targets.is_empty
 
 
 # TODO: Should the Timeseries class accept datasets without features and targets specified?

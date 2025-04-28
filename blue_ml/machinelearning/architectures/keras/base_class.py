@@ -3,7 +3,7 @@ import tensorflow as tf
 
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
-from blue_ml.timeseries import Timeseries
+from blue_ml.timeseries import Timeseries, TimeseriesData
 
 
 class BlueKerasSequential(BlueMLModel):
@@ -60,7 +60,7 @@ class BlueKerasSequential(BlueMLModel):
 
     def predict(self, series: Timeseries):
         # Convert Ts and TsItem to Ts. Avoids errors when calling series.features
-        series = Timeseries(series)
+        # series = Timeseries(series)
 
         # Create windowed dataset
         ts_window = self.window.make_dataset(series.features.values, shuffle=False)
@@ -154,15 +154,13 @@ class BlueKerasFunctional(BlueMLModel):
         )
 
     def predict(self, series: Timeseries):
-        # Convert Ts and TsItem to Ts. Avoids errors when calling series.features
-        series = Timeseries(series)
-
+        X_ = series.features.values
         # Predict
         ## Get data
         if self.tree[0] == "1":
-            x_pred = [series.features.values]
+            x_pred = [X_]
         else:
-            x_pred = [series.features.values] * self.n_targets
+            x_pred = [X_] * self.n_targets
         ## Predict
         nd_pred = np.array(
             self.model.predict(x_pred)
@@ -178,9 +176,7 @@ class BlueKerasFunctional(BlueMLModel):
 
         # To Timeseries
         ## Use input timeseries as template
-        ts_pred = series.copy()
-        ## Remove any targets in timeseries, if any
-        ts_pred = ts_pred.drop(ts_pred.targets.names)
+        ts_pred = Timeseries(features=series.features.to_dataframe())
         ## Populate targets
         ts_pred.add_targets(nd_pred, names=column_labels, time=ts_pred.time)
 

@@ -1,12 +1,11 @@
 from blue_ml import machinelearning
 from blue_ml.config import CONFIG
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
-from blue_ml.timeseries.timeseries import Timeseries
-from blue_ml.timeseries.pipeline import BluePipeline
 from blue_ml.timeseries import transforms
+from blue_ml.timeseries.pipeline import BluePipeline
+from blue_ml.timeseries.timeseries import Timeseries
 
-
-__version__ = "0.0.3dev"  # Blue ML Ops version
+__version__ = "0.0.5"  # Blue ML Ops version
 
 __all__ = [
     "Timeseries",

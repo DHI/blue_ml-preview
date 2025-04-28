@@ -1,12 +1,12 @@
+from abc import ABC, abstractmethod
+from typing import Optional
+
 import numpy as np
 import pandas as pd
 import xarray as xr
 
-from abc import ABC, abstractmethod
-from typing import Optional
-
-from blue_ml.timeseries import Timeseries
 from blue_ml.io._io import ZipIO
+from blue_ml.timeseries import Timeseries
 
 
 class BlueMLModel(ABC):
@@ -49,14 +49,18 @@ class BlueMLModel(ABC):
 
         prediction = self._convert_numpy_to_dataarray(pred_values, series.time)
         ts = Timeseries(features=series.features.to_dataframe())
-        # TODO: check if the names of the predictions will always allow for this
+        # TODO: check if the names of the predictions will always allow for thi
+        target_names = self._target_names
+        # Override: if the series has targets, use those names (but don't if the targets are empty)
+        if hasattr(series, "targets") and len(series.targets.names) > 0:
+            target_names = series.targets.names
         if "lead_time" in prediction.coords:
             for i, name in enumerate(prediction["lead_time"].values):
                 pred_i = prediction.sel(lead_time=name)
-                pred_i.name = series.targets.names[i]
+                pred_i.name = target_names[i]
                 ts.add_targets(pred_i.drop_vars("lead_time"))
         else:
-            prediction.name = series.targets.names[0]
+            prediction.name = target_names[0]
             ts.add_targets(prediction)
 
         return ts

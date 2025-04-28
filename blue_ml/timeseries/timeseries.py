@@ -6,53 +6,51 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
 import warnings
+from html import escape
+from typing import Dict, Iterable, List, Literal, Optional, Sequence, Tuple, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from typing import Dict, List, Literal, Optional, Tuple, Union, Sequence, Iterable
-
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
-
-from html import escape
-from xarray.core.formatting_html import (
-    dim_section,
-    coord_section,
-    datavar_section,
-    attr_section,
-    _obj_repr,
-    _get_indexes_dict,
-)
 from xarray.core.formatting import (
-    render_human_readable_nbytes,
-    _calculate_col_width,
     OPTIONS,
-    pretty_print,
-    dim_summary_limited,
-    coords_repr,
-    unindexed_dims_repr,
-    data_vars_repr,
+    _calculate_col_width,
     _get_boolean_with_default,
+    attrs_repr,
+    coords_repr,
+    data_vars_repr,
+    dim_summary_limited,
     filter_nondefault_indexes,
     indexes_repr,
-    attrs_repr,
+    pretty_print,
+    render_human_readable_nbytes,
+    unindexed_dims_repr,
+)
+from xarray.core.formatting_html import (
+    _get_indexes_dict,
+    _obj_repr,
+    attr_section,
+    coord_section,
+    datavar_section,
+    dim_section,
 )
 
 from blue_ml.dataprocessing.utils import match_attrs_wildcard
+from blue_ml.timeseries._mixins import (
+    _BaseFunctionsMixin,
+    _TSDataFormatMapperMixin,
+)
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
 from blue_ml.timeseries.timeseries_data import TimeseriesData
 from blue_ml.timeseries.timeseries_item import (
     ItemAlias,
-    TimeseriesItem,
     ItemClass,
-)
-from blue_ml.timeseries._mixins import (
-    _BaseFunctionsMixin,
-    _TSDataFormatMapperMixin,
+    TimeseriesItem,
 )
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
@@ -178,8 +176,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self.targets = data.targets
 
     def _initialize_empty_attributes(self):
-        self.features: Optional[TimeseriesData] = None
-        self.targets: Optional[TimeseriesData] = None
+        self.features: Optional[TimeseriesData] = TimeseriesData._init_empty(
+            ItemClass.FEATURE
+        )
+        self.targets: Optional[TimeseriesData] = TimeseriesData._init_empty(
+            ItemClass.TARGET
+        )
 
     def __eq__(self, other: Timeseries) -> bool:
         have_same_variables = (
@@ -577,6 +579,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         attrs: Optional[Dict] = None,
     ) -> Self:
         ds = ts._xa.to_dataset("component").isel({"sample": 0})
+
+        for darts_attr_key in ["static_covariates", "hierarchy", "metadata"]:
+            if darts_attr_key in ds.attrs:
+                ds.attrs.pop(darts_attr_key)
+
         if features is not None and len(features) > 0:
             features = ds[features]
         else:
@@ -585,6 +592,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             targets = ds[targets]
         else:
             targets = None
+
         return cls(features=features, targets=targets, attrs=attrs)
 
     @classmethod
@@ -804,22 +812,34 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         """
         ts = self.copy()
         ts._ds = ts._ds.dropna(dim="time", how=how, thresh=thresh)
-        new_features = ts.features._ds.sel(time=ts.time)
-        ts.features = TimeseriesData(new_features, ItemClass.FEATURE)
-        new_targets = ts.targets._ds.sel(time=ts.time)
-        ts.targets = TimeseriesData(new_targets, ItemClass.TARGET)
+        ts._reset_targets_features()
 
         return ts
 
+    def _reset_targets_features(self):
+        """Solves an  issue whewre features/targets._ds does not reflect Timeseries._ds"""
+        if not self.features.is_empty:
+            new_features = self._ds[self.features.names]
+            self.features = TimeseriesData(new_features, ItemClass.FEATURE)
+        if not self.targets.is_empty:
+            new_targets = self._ds[self.targets.names]
+            self.targets = TimeseriesData(new_targets, ItemClass.TARGET)
+
     def _validate_data(self):
         ts_data = self._ds.copy()
-        if self.features is not None and self.targets is not None:
+        features_is_none = self.features is None or self.features.is_empty
+        targets_is_none = self.targets is None or self.targets.is_empty
+
+        if self.is_empty:
+            return None
+
+        if not features_is_none and not targets_is_none:
             features_data = self.features._ds.copy()
             targets_data = self.targets._ds.copy()
             combined_data = features_data.merge(targets_data, join=self._join_method)
-        elif self.features is None and self.targets is not None:
+        elif features_is_none and not targets_is_none:
             combined_data = self.targets._ds.copy()
-        elif self.features is not None and self.targets is None:
+        elif not features_is_none and targets_is_none:
             combined_data = self.features._ds.copy()
         else:
             raise ValueError(
@@ -963,15 +983,21 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             ts = ts.copy()
         ts._ds = ts._ds.drop_vars(values)
 
-        features_to_keep = [num for num in ts.features.names if num in ts._ds.data_vars]
-        features_to_drop = set(ts.features.names).difference(set(features_to_keep))
-        if len(features_to_drop) > 0 and ts.features is not None:
-            ts.features = ts.features.drop(features_to_drop)
+        if ts.features is not None:
+            features_to_keep = [
+                num for num in ts.features.names if num in ts._ds.data_vars
+            ]
+            features_to_drop = set(ts.features.names).difference(set(features_to_keep))
+            if len(features_to_drop) > 0 and ts.features is not None:
+                ts.features = ts.features.drop(features_to_drop)
 
-        targets_to_keep = [num for num in ts.targets.names if num in ts._ds.data_vars]
-        targets_to_drop = set(ts.targets.names).difference(set(targets_to_keep))
-        if len(targets_to_drop) > 0 and ts.targets is not None:
-            ts.targets = ts.targets.drop(targets_to_drop)
+        if ts.targets is not None:
+            targets_to_keep = [
+                num for num in ts.targets.names if num in ts._ds.data_vars
+            ]
+            targets_to_drop = set(ts.targets.names).difference(set(targets_to_keep))
+            if len(targets_to_drop) > 0 and ts.targets is not None:
+                ts.targets = ts.targets.drop(targets_to_drop)
 
         ts._validate_data()
         if not inplace:
@@ -992,11 +1018,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             drop=drop,
             **indexers_kwargs,
         )
-        return Timeseries(
-            features=ds[self.features.names],
-            targets=ds[self.targets.names],
-            attrs=self.attrs,
-        )
+        ts_out = Timeseries()
+        if not self.features.is_empty:
+            ts_out.add_features(ds[self.features.names])
+        if not self.targets.is_empty:
+            ts_out.add_targets(ds[self.targets.names])
+        return ts_out
 
     def isel(
         self,
@@ -1008,11 +1035,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         ds = self._ds.isel(
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
-        return Timeseries(
-            features=ds[self.features.names],
-            targets=ds[self.targets.names],
-            attrs=self.attrs,
-        )
+        ts_out = Timeseries()
+        if not self.features.is_empty:
+            ts_out.add_features(ds[self.features.names])
+        if not self.targets.is_empty:
+            ts_out.add_targets(ds[self.targets.names])
+        return ts_out
 
     def split(
         self,
@@ -1072,6 +1100,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     @property
     def values(self) -> np.ndarray:
         return self.to_dataframe().values
+
+    @values.setter
+    def values(self, values: np.ndarray) -> None:
+        for i, data_var in enumerate(self.names):
+            self._ds[data_var].values = values[:, i]
+
+        # Propagate changes to features and targets
+        self._reset_targets_features()
 
     @property
     def names(self) -> List[str]:

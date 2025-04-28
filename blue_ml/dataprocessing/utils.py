@@ -1,19 +1,15 @@
 import os
 import re
 import warnings
-
-import xarray as xr
-import pandas as pd
-import numpy as np
+from fnmatch import fnmatch
+from typing import Any, Dict, List, Literal, Optional, Union
 
 import matplotlib.pyplot as plt
-
-from typing import List, Literal, Optional, Union, Dict, Any
-
+import numpy as np
+import pandas as pd
+import xarray as xr
 from darts import TimeSeries as DartsTimeSeries
 from sklearn.decomposition import PCA
-from fnmatch import fnmatch
-
 
 from blue_ml.dataprocessing.variables import variable_dictionary
 

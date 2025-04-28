@@ -345,7 +345,7 @@ class TimeseriesWarningsReport(_PrettyReport):
             List of warnings
         """
         warnings = self()
-        if len(warnings) == 1 and "no_warnings" in warnings:
+        if len(warnings) == 1 and "noTimeseriesWarningsReport" in warnings:
             return True
         if raise_warning:
             for k, v in warnings.items():

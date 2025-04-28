@@ -5,7 +5,6 @@ import os
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
-import warnings
 from html import escape
 from typing import Dict, Iterable, List, Literal, Optional, Sequence, Tuple, Union
 
@@ -43,6 +42,7 @@ from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
 )
+from blue_ml._utils import warn
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
@@ -133,7 +133,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._ds = self._load_data_from_similar_class(data)
         if isinstance(data, Timeseries):
             if passed_attrs and data.attrs is not None:
-                warnings.warn(
+                warn(
                     "This type already contains attributes, so the passed 'attrs' argument will be ignored.",
                     UserWarning,
                 )
@@ -735,7 +735,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                         n_obs_2 = 0
                     if (n_obs_1 + n_obs_2) / n_obs < 0.99:
                         fraction = 1 - round((n_obs_1 + n_obs_2) / n_obs, 1)
-                        warnings.warn(
+                        warn(
                             f"Time step is non-equidistant. {fraction}% of samples are separated by gaps "
                             f"wider than ({most_frequent_step_size}) or ({next_step_size})",
                             UserWarning,
@@ -882,9 +882,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             """Merge new data with existing data and store it"""
             if not self.is_empty:
                 if self.n_time != len(data.time):
-                    warnings.warn(
-                        f"Time length mismatch: {self.n_time} != {len(data.time)}."
-                    )
+                    warn(f"Time length mismatch: {self.n_time} != {len(data.time)}.")
                 data = xr.merge(
                     [data, self._ds], join=self._join_method, compat="override"
                 )

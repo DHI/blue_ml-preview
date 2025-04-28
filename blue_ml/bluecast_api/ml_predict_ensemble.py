@@ -1,5 +1,23 @@
-#!/usr/bin/env python3
-#
+# /// script
+# requires-python = "==3.11.*"
+# dependencies = [
+#     "numpy>=1.26.4",
+#     "pandas>=2.2.3",
+#     "scipy>=1.15.2",
+#     "xarray>=2025.3.1",
+#     "modelskill>=1.2.0",
+#     "tensorflow==2.17.0",
+#     "mikeio>=2.4.0",
+#     "darts>=0.34.0",
+#     "plotly",
+#     "optuna>=4.2.1",
+#     "seaborn",
+#     "onnx==1.17.0",
+#     "onnxruntime==1.21.0",
+#     "skl2onnx==1.18.0",
+#     "blue_ml @ git+https://github.com/DHI/blue_ml-ops@0.0.5.1",
+# ]
+# ///
 
 """
 Run a pre-trained Machine Learning model given a set of input vectors (files, dfs0)
@@ -11,11 +29,17 @@ import json
 import os.path
 import sys
 
+# oneDNN custom operations are on.
+# You may see slightly different numerical results due to floating-point round-off errors from different computation orders.
+# To turn them off, set the environment variable to:
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
+
 import mikeio
 import numpy as np
 import pandas as pd
 
 from blue_ml import CONFIG, BluePipeline, Timeseries, machinelearning, transforms
+
 
 CONFIG.strict_source_seperator = False
 
@@ -871,48 +895,8 @@ def main():
     # TODO: Actually convert config into global variable settings?
     validate_config(config_data=config_data)
 
-    # Get the input(s) and construct a unified feature vector for input to the ML:
-    feature_data, prediction_times = read_input(config_data)
-    # feature_data = np.append(feature_data, 42) # FAKE DATA TO SEE IF ML FAILS
-    print(f"Read input data into an array of shape: {feature_data.shape}")
-
-    ## THIS IS ALL DEBUG STUFF:
-    if False:
-        print("Loading test featureset")
-        f2 = np.load(r"testdata_exits\\Features_array.npy")
-        print("f2", f2.shape)
-        # if (len(f2.shape)>1):
-        #   f2 = f2.reshape([-1,])
-        # print("f2r",f2.shape)
-        print(f"fi[0]: {feature_data[0, :]}")
-        print(f"f2[0]: {f2[0, :]}")
-        print(f"FEAT Max-diff: {np.max(np.abs(f2 - feature_data))}")
-        print(f2 - feature_data)
-        aa = np.where(np.abs(f2 - feature_data) > 1e-1)[0]
-        print("aa", type(aa), len(aa))
-        if aa.size > 0:
-            print("Feature diffs:")
-            print(" idx  JMAT    BJB")
-            for i in range(aa.size):
-                idx = aa[i]
-                print(idx, f2[idx], feature_data[idx])
-
-    # Read and apply the ML model using the constructed feature data:
-    prediction_data = apply_ml_model(
-        config_data=config_data, feature_data=feature_data
-    )  # feature_data.T results in failure, so no auto-transpose!
-
-    ## THIS IS ALL DEBUG STUFF:
-    if False:
-        p2 = np.load(r"testdata_exits\\Output_array.npy")
-        print(f"PRED Max-diff: {np.max(np.abs(p2 - prediction_data))}")
-
-    # Save file with prediction
-    save_prediction_file(
-        config_data=config_data,
-        prediction_data=prediction_data,
-        prediction_times=prediction_times,
-    )
+    # All processes wrapped in one
+    read_apply_save(config_data=config_data)
 
     print("All done")
 

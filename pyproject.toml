@@ -17,7 +17,7 @@ dependencies = [
     "plotly",
     "optuna>=4.2.1",
     "seaborn",
-    "onnx=1.17.0",
+    "onnx==1.17.0",
     "onnxruntime==1.21.0",
     "skl2onnx==1.18.0",
 ]

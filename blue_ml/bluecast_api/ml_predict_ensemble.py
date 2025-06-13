@@ -40,8 +40,8 @@ import pandas as pd
 
 from blue_ml import CONFIG, BluePipeline, Timeseries, machinelearning, transforms
 
-
 CONFIG.strict_source_seperator = False
+CONFIG.supress_warnings = True
 
 ## TODO/NEXT:
 # * Define a simple set of file-scoped variables for config, features, predictions.

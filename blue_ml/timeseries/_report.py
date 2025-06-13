@@ -24,7 +24,7 @@ _PrettyReport (css styling and ascii printing)
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Union
-from warnings import warn
+from blue_ml._utils import warn
 
 import numpy as np
 import pandas as pd

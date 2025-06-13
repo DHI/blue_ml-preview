@@ -1,4 +1,3 @@
-import warnings
 from typing import Callable, Dict, List, Literal, Optional, Tuple, Union
 
 import numpy as np
@@ -10,6 +9,7 @@ from pandas.tseries.offsets import DateOffset
 from scipy.fft import fft, fftfreq
 from scipy.signal import find_peaks
 
+from blue_ml._utils import warn
 from blue_ml.analysis.utils import crosscorrelation
 from blue_ml.timeseries.timeseries import ItemClass, Timeseries
 from blue_ml.timeseries.timeseries_item import ItemAlias
@@ -689,7 +689,7 @@ class Scale(GenericVariableTransformer):
         self._load_items_and_attr_equals(kwargs)
         self.method = method
 
-        warnings.warn(
+        warn(
             "the 'Scale' transform is deprecated. Use the 'MinMaxScaler'.",
             DeprecationWarning,
             stacklevel=2,

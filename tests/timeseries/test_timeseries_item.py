@@ -6,6 +6,9 @@ def test_access_attrs(simple_timeseries_with_attrs):
 
 def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     simple_timeseries.set_attrs_by_item(simple_attributes)
+    assert simple_timeseries["a"].attrs == {"k_test": "value_1"}
+    assert simple_timeseries["b"].attrs == {"k_test": "value_2"}
+    assert simple_timeseries["c"].attrs == {}
     assert simple_timeseries.features["a"].attrs == {"k_test": "value_1"}
     assert simple_timeseries.features["b"].attrs == {"k_test": "value_2"}
     assert simple_timeseries.features["c"].attrs == {}

@@ -206,15 +206,21 @@ class _DataPropertiesMixin:
 
     @property
     def names(self) -> List[str]:
-        return list(self._ds.data_vars)
+        ds = self.to_dataset()
+        return ds.to_dataframe().columns.tolist()
 
     @property
     def values(self) -> np.ndarray:
-        return self._ds.to_array().T
+        ds = self.to_dataset()
+        if isinstance(ds, xr.DataArray):
+            return ds.T.values
+        elif isinstance(ds, xr.Dataset):
+            return ds.to_array().T.values
 
     @property
     def time(self) -> pd.DatetimeIndex:
-        return pd.DatetimeIndex(self._ds.time)
+        ds = self.to_dataset()
+        return pd.DatetimeIndex(ds.time)
 
     @property
     def freq(self) -> str:
@@ -225,21 +231,36 @@ class _DataPropertiesMixin:
         return self.values.shape
 
     @property
-    def attrs(self) -> dict:
+    def attrs(self) -> dict[str, dict]:
         """Dictionary of global attributes on this dataset"""
-        attrs_ = {v: self._ds[v].attrs for v in self.names}
-        if all([attrs_i == {} for attrs_i in attrs_.values()]):
-            return None
+        ds = self.to_dataset()
+        if isinstance(ds, xr.Dataset):
+            attrs_ = {name: ds[name].attrs for name in self.names}
+            empty_attrs = all([attrs_i == {} for attrs_i in attrs_.values()])
+        elif isinstance(ds, xr.DataArray):
+            attrs_ = ds.attrs
+            empty_attrs = (attrs_ is None) or (attrs_ == {})
+
+        if empty_attrs:
+            return {}
         else:
             return attrs_
 
     @attrs.setter
     def attrs(self, attrs: dict):
+        ds = self.to_dataset()
         if isinstance(attrs, dict):
             for item_name_i, attrs_i in attrs.items():
-                self._ds[item_name_i].attrs.update(attrs_i)
+                ds[item_name_i].attrs.update(attrs_i)
         else:
             raise ValueError("attrs must be a dictionary")
 
     def __len__(self):
         return len(self.values)
+
+    def to_dataset(self) -> xr.Dataset | xr.DataArray:
+        return self._ds
+
+    def to_dataframe(self) -> pd.DataFrame:
+        ds = self.to_dataset()
+        return ds.to_dataframe()

@@ -60,7 +60,7 @@ def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
     assert ts.targets._ds.equals(dataset_10x1)
     assert set(ts.features.names) == {"a", "b", "c"}
     assert set(ts.targets.names) == {"z"}
-    assert ts.attrs is None
+    assert ts.attrs == {}
     assert set(ts.names) == {"a", "b", "c", "z"}
 
 

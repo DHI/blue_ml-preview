@@ -70,9 +70,6 @@ class TimeseriesData(
             tsd._ds = self._ds[key]
             return tsd
 
-    def to_dataframe(self) -> pd.DataFrame:
-        return self._ds.to_dataframe()
-
     def to_dataset(self) -> xr.Dataset:
         return self._ds
 

@@ -188,8 +188,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         values_are_equal = all(
             [np.allclose(self[name].values, other[name].values) for name in self.names]
         )
-        time_is_equal = np.all(self.time == other.time)
-        attrs_are_equal = np.all(self.attrs == other.attrs)
+        time_is_equal = all(self.time == other.time)
+        attrs_are_equal = self.attrs == other.attrs
 
         return (
             have_same_variables

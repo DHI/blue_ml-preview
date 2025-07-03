@@ -116,3 +116,20 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     @property
     def item_class(self) -> ItemClass:
         return self._item_class
+
+    def __eq__(self, other: TimeseriesData) -> bool:
+        have_same_variables = (
+            len(set(self.names).symmetric_difference(set(other.names))) == 0
+        )
+        values_are_equal = all(
+            [np.allclose(self[name].values, other[name].values) for name in self.names]
+        )
+        time_is_equal = all(self.time == other.time)
+        attrs_are_equal = self.attrs == other.attrs
+
+        return (
+            have_same_variables
+            and values_are_equal
+            and time_is_equal
+            and attrs_are_equal
+        )

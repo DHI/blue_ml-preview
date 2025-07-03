@@ -182,23 +182,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self.features: Optional[TimeseriesData] = None
         self.targets: Optional[TimeseriesData] = None
 
-    def __eq__(self, other: Timeseries) -> bool:
-        have_same_variables = (
-            len(set(self.names).symmetric_difference(set(other.names))) == 0
-        )
-        values_are_equal = all(
-            [np.allclose(self[name].values, other[name].values) for name in self.names]
-        )
-        time_is_equal = all(self.time == other.time)
-        attrs_are_equal = self.attrs == other.attrs
-
-        return (
-            have_same_variables
-            and values_are_equal
-            and time_is_equal
-            and attrs_are_equal
-        )
-
     def __getitem__(
         self, key: Union[str, Iterable]
     ) -> Union[Timeseries, TimeseriesData, TimeseriesItem]:

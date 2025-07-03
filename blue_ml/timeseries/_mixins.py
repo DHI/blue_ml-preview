@@ -51,6 +51,18 @@ class _BaseFunctionsMixin:
     def __truediv__(self, other):
         return self.__math_op__(other, np.divide)
 
+    def __eq__(self, other) -> bool:
+        vars_are_equal = (
+            len(set(self.names).symmetric_difference(set(other.names))) == 0
+        )
+        values_are_equal = all(
+            [np.allclose(self[name].values, other[name].values) for name in self.names]
+        )
+        time_is_equal = all(self.time == other.time)
+        attrs_are_equal = self.attrs == other.attrs
+
+        return vars_are_equal and values_are_equal and time_is_equal and attrs_are_equal
+
 
 class _TSDataFormatMapperMixin:
     _UNNAMED_TYPES = (np.ndarray, xr.DataArray, pd.Series)
@@ -206,12 +218,12 @@ class _DataPropertiesMixin:
 
     @property
     def names(self) -> List[str]:
-        ds = self.to_dataset()
+        ds = self.as_xarray()
         return ds.to_dataframe().columns.tolist()
 
     @property
     def values(self) -> np.ndarray:
-        ds = self.to_dataset()
+        ds = self.as_xarray()
         if isinstance(ds, xr.DataArray):
             return ds.T.values
         elif isinstance(ds, xr.Dataset):
@@ -219,7 +231,7 @@ class _DataPropertiesMixin:
 
     @property
     def time(self) -> pd.DatetimeIndex:
-        ds = self.to_dataset()
+        ds = self.as_xarray()
         return pd.DatetimeIndex(ds.time)
 
     @property
@@ -233,7 +245,7 @@ class _DataPropertiesMixin:
     @property
     def attrs(self) -> dict[str, dict]:
         """Dictionary of global attributes on this dataset"""
-        ds = self.to_dataset()
+        ds = self.as_xarray()
         if isinstance(ds, xr.Dataset):
             attrs_ = {name: ds[name].attrs for name in self.names}
             empty_attrs = all([attrs_i == {} for attrs_i in attrs_.values()])
@@ -248,7 +260,7 @@ class _DataPropertiesMixin:
 
     @attrs.setter
     def attrs(self, attrs: dict):
-        ds = self.to_dataset()
+        ds = self.as_xarray()
         if isinstance(attrs, dict):
             for item_name_i, attrs_i in attrs.items():
                 ds[item_name_i].attrs.update(attrs_i)
@@ -258,9 +270,9 @@ class _DataPropertiesMixin:
     def __len__(self):
         return len(self.values)
 
-    def to_dataset(self) -> xr.Dataset | xr.DataArray:
+    def as_xarray(self) -> xr.Dataset | xr.DataArray:
         return self._ds
 
     def to_dataframe(self) -> pd.DataFrame:
-        ds = self.to_dataset()
+        ds = self.as_xarray()
         return ds.to_dataframe()

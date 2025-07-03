@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 import pytest
 
 from blue_ml import Timeseries
@@ -352,7 +351,7 @@ class TestOtherTransforms:
         trans = Resample(resample_freq="1d")
         ts_T = trans.fit_transform(simple_timeseries)
         assert isinstance(ts_T, Timeseries)
-        assert ts_T.time.freq == pd.Timedelta("1d")
+        assert ts_T.freq == "D"
 
     def test_FillMissing(self, simple_timeseries_with_nans):
         trans = FillMissing()

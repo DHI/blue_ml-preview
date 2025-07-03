@@ -16,7 +16,7 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
         "b": {"k_test": "value_2"},
         "c": {},
     }
-    assert simple_timeseries.targets.attrs == {"z": {}}
+    assert simple_timeseries.targets.attrs is None
 
 
 @pytest.mark.parametrize("item_class", [ItemClass.FEATURE, ItemClass.TARGET])

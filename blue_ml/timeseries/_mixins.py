@@ -193,3 +193,53 @@ class _TSDataFormatMapperMixin:
             return [data.name]
         elif isinstance(data, xr.Dataset):
             return list(data.data_vars)
+
+
+class _DataPropertiesMixin:
+    @property
+    def n_items(self) -> int:
+        return len(self.names)
+
+    @property
+    def n_time(self) -> int:
+        return len(self.time)
+
+    @property
+    def names(self) -> List[str]:
+        return list(self._ds.data_vars)
+
+    @property
+    def values(self) -> np.ndarray:
+        return self._ds.to_array().T
+
+    @property
+    def time(self) -> pd.DatetimeIndex:
+        return pd.DatetimeIndex(self._ds.time)
+
+    @property
+    def freq(self) -> str:
+        return pd.infer_freq(self.time)
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return self.values.shape
+
+    @property
+    def attrs(self) -> dict:
+        """Dictionary of global attributes on this dataset"""
+        attrs_ = {v: self._ds[v].attrs for v in self.names}
+        if all([attrs_i == {} for attrs_i in attrs_.values()]):
+            return None
+        else:
+            return attrs_
+
+    @attrs.setter
+    def attrs(self, attrs: dict):
+        if isinstance(attrs, dict):
+            for item_name_i, attrs_i in attrs.items():
+                self._ds[item_name_i].attrs.update(attrs_i)
+        else:
+            raise ValueError("attrs must be a dictionary")
+
+    def __len__(self):
+        return len(self.values)

@@ -53,6 +53,7 @@ from blue_ml.timeseries.timeseries_item import (
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
+    _DataPropertiesMixin,
 )
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
@@ -76,7 +77,7 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
             raise ValueError("Invalid item class: try `target` or `feature`")
 
 
-class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
+class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin):
     """Xarray based timeseries data structure with features and targets
 
     Parameters
@@ -330,13 +331,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return _obj_repr(ds, header_components, sections)
 
     @property
-    def shape(self):
-        return self.values.shape
-
-    def __len__(self):
-        return len(self.values)
-
-    @property
     def is_valid_for_ml(self) -> bool:
         """Check if the dataset is valid for ML use
 
@@ -354,10 +348,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         equals_default_empty_ds = self._ds.equals(self._empty_ds)
         has_no_variables = len(self._ds.data_vars) == 0
         return equals_default_empty_ds or has_no_variables
-
-    @property
-    def time(self):
-        return self.to_dataframe().index
 
     @staticmethod
     def read(
@@ -1062,39 +1052,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return len(self.targets.names)
 
     @property
-    def n_items(self) -> int:
-        return len(self.names)
-
-    @property
-    def n_time(self) -> int:
-        return len(self._ds.time)
-
-    @property
-    def values(self) -> np.ndarray:
-        return self.to_dataframe().values
-
-    @property
-    def names(self) -> List[str]:
-        if self.is_empty:
-            return []
-        else:
-            return self.to_dataframe().columns.droplevel(level=0).tolist()
-
-    @property
     def _names_by_class(self):
         return {
             ItemClass.FEATURE.name: list(self.features.names),
             ItemClass.TARGET.name: list(self.targets.names),
         }
-
-    @property
-    def attrs(self) -> Dict:
-        """Dictionary of global attributes on this dataset"""
-        attrs_ = {v: self._ds[v].attrs for v in self.names}
-        if all([attrs_i == {} for attrs_i in attrs_.values()]):
-            return None
-        else:
-            return attrs_
 
     @property
     def is_classified(self) -> bool:

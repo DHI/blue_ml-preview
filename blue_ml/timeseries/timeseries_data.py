@@ -15,11 +15,14 @@ from typing import Dict, List, Union
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
+    _DataPropertiesMixin,
 )
 from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemClass
 
 
-class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
+class TimeseriesData(
+    _BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin
+):
     """Class for subset of timeseries data (targets or features)"""
 
     def __init__(
@@ -84,34 +87,6 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             {name: renamer_dict.get(name, name) for name in ts_data._ds.data_vars}
         )
         return ts_data
-
-    @property
-    def attrs(self) -> Dict:
-        return {v: self._ds[v].attrs for v in self.names}
-
-    @attrs.setter
-    def attrs(self, attrs: dict):
-        if isinstance(attrs, dict):
-            for item_name_i, attrs_i in attrs.items():
-                self._ds[item_name_i].attrs.update(attrs_i)
-        else:
-            raise ValueError("attrs must be a dictionary")
-
-    @property
-    def time(self) -> pd.DatetimeIndex:
-        return self._ds.time
-
-    @property
-    def shape(self) -> pd.DatetimeIndex:
-        return self._ds.to_dataframe().shape
-
-    @property
-    def names(self) -> List[str]:
-        return list(self._ds.data_vars)
-
-    @property
-    def values(self) -> List[str]:
-        return self._ds.to_dataframe().values
 
     @property
     def item_class(self) -> ItemClass:

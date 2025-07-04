@@ -99,7 +99,3 @@ class TimeseriesData(
         return {
             name: self[name].attrs for name in self.names if len(self[name].attrs) > 0
         }
-        # if all([attr_i == {} for attr_i in attrs_.values()]):
-        #     return {}
-        # else:
-        #     return attrs_

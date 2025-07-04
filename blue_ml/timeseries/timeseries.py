@@ -656,11 +656,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     @property
     def attrs(self) -> dict[str, dict]:
-        attrs_ = self.features.attrs | self.targets.attrs
-        if all([attr_i == {} for attr_i in attrs_.values()]):
-            return {}
-        else:
-            return attrs_
+        return self.features.attrs | self.targets.attrs
 
     def to_dataframe(self) -> pd.DataFrame:
         df_out = self._ds.to_dataframe()

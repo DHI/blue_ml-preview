@@ -174,8 +174,6 @@ class TestAppliedFunction:
         assert transformed_ts.attrs == {
             "a": {"k_test": "value_1"},
             "b": {"k_test": "value_2"},
-            "c": {},
-            "z": {},
         }
 
     def test_update_attrs(self, simple_timeseries_with_attrs):
@@ -188,8 +186,6 @@ class TestAppliedFunction:
         assert transformed_ts.attrs == {
             "a": {"k_test": "value_1", "other_k": "value_3"},
             "b": {"k_test": "value_2", "other_k": "value_3"},
-            "c": {},
-            "z": {},
         }
 
 
@@ -232,8 +228,6 @@ class TestReplaceZeroWithValue:
         assert transformed_ts.attrs == {
             "a": {"k_test": "value_1"},
             "b": {"k_test": "value_2"},
-            "c": {},
-            "z": {},
         }
 
 
@@ -319,8 +313,6 @@ class TestDecomposeDirections:
             "a_X": {"k_test": "value_1", "units": None, "eumUnit": None},
             "a_Y": {"k_test": "value_1", "units": None, "eumUnit": None},
             "b": {"k_test": "value_2"},
-            "c": {},
-            "z": {},
         }
 
 

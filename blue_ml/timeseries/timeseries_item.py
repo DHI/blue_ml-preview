@@ -113,6 +113,8 @@ class TimeseriesItem(
         self._ds = ds[name]
         self._alias = ItemAlias.from_variable_name(name)
 
+        self._ds.attrs = ds.attrs[name] if name in ds.attrs else {}
+
     def _repr_html_(self) -> str:
         arr = self._ds
         dims = OrderedDict((k, v) for k, v in zip(arr.dims, arr.shape))
@@ -180,6 +182,10 @@ class TimeseriesItem(
             raise ValueError(
                 "Values can only be set passing another 'TimeseriesItem' or an array"
             )
+
+    @property
+    def attrs(self) -> dict[str, dict]:
+        return self._ds.attrs
 
     def to_series(self) -> pd.Series:
         return self._ds.to_series()

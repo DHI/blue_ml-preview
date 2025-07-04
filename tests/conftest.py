@@ -515,9 +515,7 @@ def simple_timeseries_with_attrs(simple_df, single_column_df, simple_attributes)
 @fixture
 def simple_timeseries_with_units(timeseries_of_integers):
     ts = timeseries_of_integers.copy()
-    ts.set_attrs_by_item(
-        {"a": {"units": "u"}, "b": {"units": "u"}, "c": {"units": "u"}}
-    )
+    ts.set_item_attrs({"a": {"units": "u"}, "b": {"units": "u"}, "c": {"units": "u"}})
     return ts
 
 

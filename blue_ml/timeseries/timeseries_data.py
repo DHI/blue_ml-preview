@@ -85,3 +85,21 @@ class TimeseriesData(
     @property
     def item_class(self) -> ItemClass:
         return self._item_class
+
+    def update_item_attrs(self, new_attrs: dict):
+        self._ds.attrs.update(new_attrs)
+        for name, item_attrs in new_attrs.items():
+            self._ds[name].attrs.update(item_attrs)
+
+    def clear_attrs(self):
+        self._ds.attrs.clear()
+
+    @property
+    def attrs(self) -> dict[str, dict]:
+        return {
+            name: self[name].attrs for name in self.names if len(self[name].attrs) > 0
+        }
+        # if all([attr_i == {} for attr_i in attrs_.values()]):
+        #     return {}
+        # else:
+        #     return attrs_

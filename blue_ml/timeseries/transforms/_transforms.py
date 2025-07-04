@@ -63,7 +63,7 @@ class AppliedFunction(GenericVariableTransformer):
             for name_i in items:
                 final_attrs[name_i] = final_attrs.get(name_i, {}).copy()
                 final_attrs[name_i].update(self._new_attrs)
-        x_out.set_attrs_by_item(final_attrs)
+        x_out.set_item_attrs(final_attrs)
         return x_out
 
 
@@ -307,7 +307,7 @@ class ReplaceZerosWithValue(GenericVariableTransformer):
 
         # Set/Update attrs
         if x.attrs is not None:
-            x_out.set_attrs_by_item(x.attrs)
+            x_out.set_item_attrs(x.attrs)
         return x_out
 
 

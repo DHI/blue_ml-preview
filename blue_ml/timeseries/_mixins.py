@@ -55,9 +55,18 @@ class _BaseFunctionsMixin:
         vars_are_equal = (
             len(set(self.names).symmetric_difference(set(other.names))) == 0
         )
-        values_are_equal = all(
-            [np.allclose(self[name].values, other[name].values) for name in self.names]
-        )
+        try:
+            values_are_equal = all(
+                [
+                    np.allclose(self[name].values, other[name].values)
+                    for name in self.names
+                ]
+            )
+        except TypeError:
+            # 'TimeseriesItem' is not subscriptable so we include this
+            # to compare only values
+            values_are_equal = np.allclose(self.values, other.values)
+
         time_is_equal = all(self.time == other.time)
         attrs_are_equal = self.attrs == other.attrs
 
@@ -241,31 +250,6 @@ class _DataPropertiesMixin:
     @property
     def shape(self) -> tuple[int, int]:
         return self.values.shape
-
-    @property
-    def attrs(self) -> dict[str, dict]:
-        """Dictionary of global attributes on this dataset"""
-        ds = self.as_xarray()
-        if isinstance(ds, xr.Dataset):
-            attrs_ = {name: ds[name].attrs for name in self.names}
-            empty_attrs = all([attrs_i == {} for attrs_i in attrs_.values()])
-        elif isinstance(ds, xr.DataArray):
-            attrs_ = ds.attrs
-            empty_attrs = (attrs_ is None) or (attrs_ == {})
-
-        if empty_attrs:
-            return {}
-        else:
-            return attrs_
-
-    @attrs.setter
-    def attrs(self, attrs: dict):
-        ds = self.as_xarray()
-        if isinstance(attrs, dict):
-            for item_name_i, attrs_i in attrs.items():
-                ds[item_name_i].attrs.update(attrs_i)
-        else:
-            raise ValueError("attrs must be a dictionary")
 
     def __len__(self):
         return len(self.values)

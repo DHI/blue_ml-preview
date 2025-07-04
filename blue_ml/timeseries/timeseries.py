@@ -146,7 +146,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             self._initialize_empty_attributes()
             self._add_features_and_targets(features, targets)
 
-        self.set_attrs_by_item(attrs)
+        self.set_item_attrs(attrs)
         self.report = TimeseriesReport(self)
         self.plot = Timeseries.plotter(self)
 
@@ -635,24 +635,32 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         return ts
 
-    def set_attrs_by_item(self, attrs: Dict[str, dict]) -> None:
-        """Set metadata for items in Timeseries.
+    def set_item_attrs(self, new_attrs: Dict[str, dict]) -> None:
+        """Set metadata for items in Timeseries."""
 
-        Parameters
-        ----------
-        attrs : dictionary
-            Mapping between item (str) to attr_dict (dict)
-        """
+        self._ds.attrs.update(new_attrs)
+        if isinstance(new_attrs, dict):
+            if self.features is not None:
+                feature_attrs = {
+                    k: v for k, v in new_attrs.items() if k in self.features.names
+                }
+                self.features.update_item_attrs(feature_attrs)
 
-        if isinstance(attrs, dict):
-            for item_name_i, attrs_i in attrs.items():
-                self._ds[item_name_i].attrs.update(attrs_i)
-                if self.contains_item(item_name_i, ItemClass.FEATURE):
-                    self.features._ds[item_name_i].attrs.update(attrs_i)
-                elif self.contains_item(item_name_i, ItemClass.TARGET):
-                    self.targets._ds[item_name_i].attrs.update(attrs_i)
+            if self.targets is not None:
+                target_attrs = {
+                    k: v for k, v in new_attrs.items() if k in self.targets.names
+                }
+                self.targets.update_item_attrs(target_attrs)
         else:
             raise ValueError("attrs must be a dictionary")
+
+    @property
+    def attrs(self) -> dict[str, dict]:
+        attrs_ = self.features.attrs | self.targets.attrs
+        if all([attr_i == {} for attr_i in attrs_.values()]):
+            return {}
+        else:
+            return attrs_
 
     def to_dataframe(self) -> pd.DataFrame:
         df_out = self._ds.to_dataframe()
@@ -839,7 +847,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                         f"Time length mismatch: {self.n_time} != {len(data.time)}."
                     )
                 data = xr.merge(
-                    [data, self._ds], join=self._join_method, compat="override"
+                    [data, self._ds],
+                    join=self._join_method,
+                    compat="override",
+                    combine_attrs="drop_conflicts",
                 )
             self._ds = self._load_data_from_similar_class(data)
 
@@ -877,9 +888,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         merge_new_data_and_store(data[incoming_item_names])
         update_timeseries_data(data)
         sort_ds_variable_names()
+
+        # When adding items we pass only the attributes by item
+        item_attrs = {var: data[var].attrs for var in data.data_vars}
         if attrs is not None:
-            matched_attrs = match_attrs_wildcard(attrs, incoming_item_names)
-            self.set_attrs_by_item(matched_attrs)
+            item_attrs.update(attrs)
+        else:
+            attrs = item_attrs
+        matched_attrs = match_attrs_wildcard(item_attrs, incoming_item_names)
+        self.set_item_attrs(matched_attrs)
         self._validate_data()
 
     def add_features(
@@ -1129,7 +1146,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         for attr in unchanged:
             new_attributes[attr] = original_attributes[attr]
 
-        self.set_attrs_by_item({to_item.name: new_attributes})
+        self.set_item_attrs({to_item.name: new_attributes})
 
     def set_multihorizon_target(self, horizon: int) -> Timeseries:
         horizon += 1

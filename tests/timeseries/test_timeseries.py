@@ -4,23 +4,15 @@ from blue_ml import Timeseries
 from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
 
 
-def test_init_empty_ts(empty_ds):
-    ts = Timeseries()
-    assert ts._ds.equals(empty_ds)
-    assert ts.features is None
-    assert ts.targets is None
-
-
-# TODO: Should the Timeseries class accept datasets without features and targets specified?
-@pytest.mark.skip()
-def test_init_from_data_as_dataset(simple_dataset):
-    ts = Timeseries(simple_dataset)
-    assert ts.features is None
-    assert ts.targets is None
-    assert ts.features.names == []
-    assert ts.targets.names == []
-    assert ts.attrs is None
+def test_init_from_data_and_names(simple_dataset):
+    ts = Timeseries(simple_dataset, feature_names=["a", "b", "c"], target_names=["z"])
+    ts.as_xarray()
     assert set(ts.names) == {"a", "b", "c", "z"}
+
+
+def test_init_from_features_and_targets(simple_df, other_df):
+    ts = Timeseries(features=simple_df, targets=other_df)
+    assert set(ts.names) == {"a", "b", "c", "e", "f"}
 
 
 def test_init_from_data_as_timeseries(simple_timeseries_with_attrs):
@@ -99,6 +91,8 @@ def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
     assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
 
 
+# TODO: test passing wildcards during initialization
+@pytest.mark.skip(reason="Disabled the possibility of initializing empty series")
 def test_add_target_with_wildcard_attrs(
     wildcard_df, other_df, wildcard_attributes_features, wildcard_attributes_targets
 ):
@@ -188,10 +182,6 @@ def test_item_name_ordering(simple_timeseries, simple_feature_names):
     assert simple_timeseries.features.names == simple_feature_names
     assert (
         simple_timeseries.features.to_dataframe().columns.to_list()
-        == simple_feature_names
-    )
-    assert (
-        simple_timeseries.to_dataframe()["Features"].columns.tolist()
         == simple_feature_names
     )
 

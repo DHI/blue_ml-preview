@@ -10,7 +10,7 @@ import pandas as pd
 import xarray as xr
 
 from collections.abc import Iterable
-from typing import Dict, List, Union, Optional
+from typing import Dict, List, Union, Optional, Self
 
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
@@ -48,40 +48,39 @@ class TimeseriesData(
         ],
     ):
         data = self._type_to_ds(data)
-        self._ds = xr.merge([self._ds, data], join="outer")
+        self._ds = xr.merge([self.as_xarray(), data], join="outer")
 
     def __repr__(self):
-        return self._ds.__repr__().replace(
-            "xarray.Dataset", f"TimeseriesData.{self.item_class.name}View"
+        return (
+            self.as_xarray()
+            .__repr__()
+            .replace("xarray.Dataset", f"TimeseriesData.{self.item_class.name}View")
         )
 
     def _repr_html_(self):
-        return self._ds._repr_html_().replace(
-            "xarray.Dataset", f"TimeseriesData.{self.item_class.name}View"
+        return (
+            self.as_xarray()
+            ._repr_html_()
+            .replace("xarray.Dataset", f"TimeseriesData.{self.item_class.name}View")
         )
 
-    def __getitem__(
-        self, key: Union[str, Iterable]
-    ) -> Union[TimeseriesData, TimeseriesItem]:
+    def __getitem__(self, key: Union[str, Iterable]) -> Union[TimeseriesItem, Self]:
         if isinstance(key, str):
-            return TimeseriesItem(self._ds, key)
+            return TimeseriesItem(self.as_xarray(), key)
         elif isinstance(key, Iterable):
-            tsd = self.copy()
-            tsd._ds = self._ds[key]
-            return tsd
+            return type(self)(self.as_xarray()[key], self.item_class)
 
     def drop(self, names: Union[List[str], str]):
-        ts_data = self.copy()
-        ts_data._ds = ts_data._ds.drop_vars(names)
-        return ts_data
+        ds_after_drop = self.as_xarray().drop_vars(names)
+        return type(self)(ds_after_drop, self.item_class)
 
-    def rename(self, renamer_dict: Dict[str, str]) -> TimeseriesData:
+    def rename(self, renamer_dict: Dict[str, str]) -> Self:
         # TODO: update attribute names
-        ts_data = self.copy()
-        ts_data._ds = ts_data._ds.rename_vars(
-            {name: renamer_dict.get(name, name) for name in ts_data._ds.data_vars}
+
+        renamed_ds = self.as_xarray().rename_vars(
+            {name: renamer_dict.get(name, name) for name in self.names}
         )
-        return ts_data
+        return type(self)(renamed_ds, self.item_class)
 
     @property
     def item_class(self) -> ItemClass:

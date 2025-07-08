@@ -109,14 +109,14 @@ class TimeseriesItem(
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
         name: str,
     ):
-        ds = self._type_to_ds(data)
-        self._ds = ds[name]
         self._alias = ItemAlias.from_variable_name(name)
 
+        ds = self._type_to_ds(data)
+        self._ds = ds[name]
         self._ds.attrs = ds.attrs[name] if name in ds.attrs else {}
 
     def _repr_html_(self) -> str:
-        arr = self._ds
+        arr = self.as_xarray()
         dims = OrderedDict((k, v) for k, v in zip(arr.dims, arr.shape))
         if hasattr(arr, "xindexes"):
             indexed_dims = arr.xindexes.dims
@@ -146,7 +146,7 @@ class TimeseriesItem(
         return _obj_repr(arr, header_components, sections)
 
     def __repr__(self) -> str:
-        return self._ds.__repr__()
+        return self.as_xarray().__repr__()
 
     @property
     def name(self) -> str:
@@ -170,14 +170,12 @@ class TimeseriesItem(
         if isinstance(other, TimeseriesItem):
             self._ds.values = other.values
         elif isinstance(other, float):
-            self._ds.values = np.repeat(other, len(self._ds.values))
+            self._ds.values = np.repeat(other, self.n_time)
         elif isinstance(other, Iterable):
-            if len(other) == len(self._ds.values):
+            if len(other) == self.n_time:
                 self._ds.values = other
             else:
-                raise ValueError(
-                    f"Lengths ({len(self._ds.values)}, {len(other)})do not match"
-                )
+                raise ValueError(f"Lengths ({self.n_time}, {len(other)})do not match")
         else:
             raise ValueError(
                 "Values can only be set passing another 'TimeseriesItem' or an array"
@@ -185,10 +183,10 @@ class TimeseriesItem(
 
     @property
     def attrs(self) -> dict[str, dict]:
-        return self._ds.attrs
+        return self.as_xarray().attrs
 
     def to_series(self) -> pd.Series:
-        return self._ds.to_series()
+        return self.as_xarray().to_series()
 
     def as_xarray(self) -> xr.DataArray:
         return self._ds

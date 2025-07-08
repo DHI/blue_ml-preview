@@ -254,9 +254,6 @@ class _DataPropertiesMixin:
     def __len__(self):
         return len(self.values)
 
-    def as_xarray(self) -> xr.Dataset | xr.DataArray:
-        return self._ds
-
     def to_dataframe(self) -> pd.DataFrame:
         ds = self.as_xarray()
         return ds.to_dataframe()

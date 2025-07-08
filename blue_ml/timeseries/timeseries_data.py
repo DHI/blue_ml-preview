@@ -10,14 +10,14 @@ import pandas as pd
 import xarray as xr
 
 from collections.abc import Iterable
-from typing import Dict, List, Union
+from typing import Dict, List, Union, Optional
 
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
     _DataPropertiesMixin,
 )
-from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemClass
+from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemAlias, ItemClass
 
 
 class TimeseriesData(
@@ -76,6 +76,7 @@ class TimeseriesData(
         return ts_data
 
     def rename(self, renamer_dict: Dict[str, str]) -> TimeseriesData:
+        # TODO: update attribute names
         ts_data = self.copy()
         ts_data._ds = ts_data._ds.rename_vars(
             {name: renamer_dict.get(name, name) for name in ts_data._ds.data_vars}
@@ -99,3 +100,54 @@ class TimeseriesData(
         return {
             name: self[name].attrs for name in self.names if len(self[name].attrs) > 0
         }
+
+    def as_xarray(self) -> xr.Dataset:
+        return self._ds
+
+    def copy_item_attributes(
+        self,
+        from_item: ItemAlias,
+        to_item: ItemAlias,
+        unchanged: Optional[Union[str, List[str]]] = ["name"],
+    ):
+        """Copy the attributes from an item in the timeseries to a different item.
+
+        Parameters
+        ----------
+        from_item : ItemAlias
+            Item to copy the attributes from
+        to_item : ItemAlias
+            Target item to copy the attributes to
+        unchanged : Optional[Union[str, List[str]]], optional
+            attributes that should not be changed in the target item, by default ["name"]
+        """
+
+        if "__len__" not in dir(unchanged):
+            unchanged = [unchanged]
+
+        original_attributes = self[to_item.name].attrs
+        new_attributes = self[from_item.name].attrs
+        for attr in unchanged:
+            new_attributes[attr] = original_attributes[attr]
+
+        self.update_item_attrs({to_item.name: new_attributes})
+
+    def intersect_names(self, names: str | List[str]) -> List[str]:
+        """Returns the subset of names that is present in TimeseriesData object
+
+        Parameters
+        ----------
+        names : str | List[str]
+            Names that might be in object
+
+        Returns
+        -------
+        List[str]
+            Subset of names
+        """
+        if isinstance(names, str):
+            names = [names]
+        return list(set(self.names).intersection(set(names)))
+
+    def get_item_alias(self, item_name: str) -> ItemAlias:
+        return ItemAlias.from_variable_name(name=item_name)

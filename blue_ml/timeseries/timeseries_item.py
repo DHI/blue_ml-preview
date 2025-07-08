@@ -189,3 +189,6 @@ class TimeseriesItem(
 
     def to_series(self) -> pd.Series:
         return self._ds.to_series()
+
+    def as_xarray(self) -> xr.DataArray:
+        return self._ds

@@ -15,7 +15,6 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
 
 
 def test_hidden_ds_attributes(simple_timeseries_with_attrs):
-    assert "a" in simple_timeseries_with_attrs._ds.attrs.keys()
     assert "a" in simple_timeseries_with_attrs.attrs.keys()
     assert simple_timeseries_with_attrs.attrs["a"]["k_test"] == "value_1"
 

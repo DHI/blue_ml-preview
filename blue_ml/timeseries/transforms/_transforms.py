@@ -47,15 +47,8 @@ class AppliedFunction(GenericVariableTransformer):
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
         items = self._get_items_to_transform(x)
-        new_values = {item: self.func(x_out[item].values) for item in items}
-
-        df = pd.DataFrame(new_values, index=x.time)
-        new_feature_names = [x for x in x.features.names if x in df.columns]
-        if len(new_feature_names) > 0:
-            x_out.add_features(df[new_feature_names], overwrite=True)
-        new_target_names = [x for x in x.targets.names if x in df.columns]
-        if len(new_target_names) > 0:
-            x_out.add_targets(df[new_target_names], overwrite=True)
+        for item in items:
+            x_out[item].values = self.func(x_out[item].values)
 
         # Set/Update attrs
         final_attrs = x.attrs.copy() if x.attrs is not None else {}
@@ -387,9 +380,9 @@ class FFTHarmonics(LimitedVariableTransformer):
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
         item_names = self._get_items_to_transform(x_out)
-        assert all(
-            [isinstance(item, str) for item in item_names]
-        ), "For this transformer, items should be strings"
+        assert all([isinstance(item, str) for item in item_names]), (
+            "For this transformer, items should be strings"
+        )
 
         attributes = {}
         new_data = []

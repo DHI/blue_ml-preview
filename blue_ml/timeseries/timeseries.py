@@ -77,6 +77,37 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
             raise ValueError("Invalid item class: try `target` or `feature`")
 
 
+def _find_names_by_attr(
+    ds: xr.Dataset | xr.DataArray, attrs: dict[str, str]
+) -> List[str]:
+    """For a given Timeseries object, select the items that have the specified attributes
+
+    Parameters
+    ----------
+    x : Timeseries
+        Timeseries instance
+    attr_equals : dict of str:str or str:list of str
+        All items with attribute attr_equals.key == attr_equals.value will be converted.
+        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
+
+    Returns
+    -------
+    items : list of str
+        List of matching items
+    """
+    items = []
+    for varname in ds.data_vars:
+        for attr_key, values in attrs.items():
+            if "__len__" not in dir(values):
+                values = [values]
+            for vi in values:
+                variable_has_attribute = attr_key in ds[varname].attrs
+                attribute_equals_value = vi == ds[varname].attrs[attr_key]
+                if variable_has_attribute and attribute_equals_value:
+                    items.append(varname)
+    return items
+
+
 class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin):
     """Xarray based timeseries data structure with features and targets
 
@@ -126,6 +157,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         *,
         feature_names: Optional[Union[str, List[str]]] = None,
         target_names: Optional[Union[str, List[str]]] = None,
+        feature_attrs: Optional[dict[str, str]] = None,
+        target_attrs: Optional[dict[str, str]] = None,
         features: Optional[
             Union[TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset]
         ] = None,
@@ -134,6 +167,17 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         ] = None,
         attrs: Optional[Dict] = None,
     ):
+        def _get_item_names(names, attrs):
+            if attrs is not None:
+                if names is not None:
+                    raise ValueError(
+                        "*_attrs and *_names were passed for targets/features, they might conflict. Choose one method to specify items."
+                    )
+                else:
+                    return _find_names_by_attr(data, attrs)
+            else:
+                return names
+
         passed_attrs = attrs is not None
         if not passed_attrs:
             attrs = {}
@@ -147,6 +191,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 attrs = data.attrs
             self._copy_other_timeseries(data)
         else:
+            feature_names = _get_item_names(feature_names, feature_attrs)
+            target_names = _get_item_names(target_names, target_attrs)
+
             data_and_names_only = (
                 data is not None
                 and feature_names is not None
@@ -1004,32 +1051,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         return self[name_list]
 
     def get_item_names_from_attrs(self, **attr_equals) -> List[str]:
-        """For a given Timeseries object, select the items that have the specified attributes
-
-        Parameters
-        ----------
-        x : Timeseries
-            Timeseries instance
-        attr_equals : dict of str:str or str:list of str
-            All items with attribute attr_equals.key == attr_equals.value will be converted.
-            For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-
-        Returns
-        -------
-        items : list of str
-            List of matching items
-        """
-        items = []
-        for varname in self.names:
-            for attr_key, values in attr_equals.items():
-                if "__len__" not in dir(values):
-                    values = [values]
-                for vi in values:
-                    variable_has_attribute = attr_key in self[varname].attrs
-                    attribute_equals_value = vi == self[varname].attrs[attr_key]
-                    if variable_has_attribute and attribute_equals_value:
-                        items.append(varname)
-        return items
+        return _find_names_by_attr(self.as_xarray(), attr_equals)
 
     def set_multihorizon_target(self, horizon: int) -> Timeseries:
         horizon += 1

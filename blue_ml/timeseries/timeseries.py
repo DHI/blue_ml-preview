@@ -680,18 +680,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     def set_item_attrs(self, new_attrs: Dict[str, dict]) -> None:
         """Set metadata for items in Timeseries."""
 
-        if isinstance(new_attrs, dict):
-            feature_attrs = {
-                k: v for k, v in new_attrs.items() if k in self.features.names
-            }
-            self.features.update_item_attrs(feature_attrs)
+        feature_attrs = {k: v for k, v in new_attrs.items() if k in self.features.names}
+        self.features.update_item_attrs(feature_attrs)
 
-            target_attrs = {
-                k: v for k, v in new_attrs.items() if k in self.targets.names
-            }
-            self.targets.update_item_attrs(target_attrs)
-        else:
-            raise ValueError("attrs must be a dictionary")
+        target_attrs = {k: v for k, v in new_attrs.items() if k in self.targets.names}
+        self.targets.update_item_attrs(target_attrs)
 
     @property
     def attrs(self) -> dict[str, dict]:
@@ -702,53 +695,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         targets = self.targets._ds
 
         return xr.merge([features, targets])
-
-    def to_darts(self) -> DartsTimeSeries:
-        def _ds_to_darts(ds: xr.Dataset):
-            def find_freq(time: np.ndarray) -> str:
-                inferred_freq = pd.infer_freq(
-                    time.values
-                )  # returns None if no clear frequency
-                if inferred_freq is None:
-                    n_obs = len(time)
-                    step_sizes_in_seconds = (
-                        time.to_series().diff().dropna().apply(lambda x: x.seconds)
-                    )
-                    timestep_counts = step_sizes_in_seconds.value_counts()
-                    most_frequent_step_size = timestep_counts.idxmax()
-                    n_obs_1 = timestep_counts[most_frequent_step_size]
-                    timestep_counts.pop(most_frequent_step_size)
-
-                    inferred_freq = f"{most_frequent_step_size // 3600}h"
-                    # We want to check whether the most frequent step size and its double take more
-                    # than 99% of the observations. The reason of including the double is that the interpolation
-                    # will be most reliable. In case they do not take the 99%, we will raise a warning.
-                    next_step_size = 2 * most_frequent_step_size
-                    if next_step_size in timestep_counts.index:
-                        n_obs_2 = timestep_counts[next_step_size]
-                    else:
-                        n_obs_2 = 0
-                    if (n_obs_1 + n_obs_2) / n_obs < 0.99:
-                        fraction = 1 - round((n_obs_1 + n_obs_2) / n_obs, 1)
-                        warnings.warn(
-                            f"Time step is non-equidistant. {fraction}% of samples are separated by gaps "
-                            f"wider than ({most_frequent_step_size}) or ({next_step_size})",
-                            UserWarning,
-                        )
-
-                return inferred_freq
-
-            xa_ = ds.to_dataarray("component")
-            xa_ = xa_.expand_dims({"sample": 1}).transpose(
-                "time", "component", "sample"
-            )  # Correct order
-            inferred_freq = find_freq(
-                xa_["time"]
-            )  # If no frequency is found, an error is raised by darts
-
-            return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
-
-        return _ds_to_darts(self.as_xarray())
 
     def fill_missing_values(
         self, fill: Union[str, float] = "auto", **interpolate_kwargs
@@ -774,18 +720,24 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         Timeseries
             A new Timeseries with all missing values filled according to the rules above.
         """
+        features_as_darts_ts = self.features.to_darts()
+        targets_as_darts_ts = self.targets.to_darts()
+        darts_ts = features_as_darts_ts.concatenate(
+            targets_as_darts_ts, axis="component"
+        )
 
-        attrs = {var: self[var].attrs for var in self.names}
-        darts_ts = self.to_darts()
         return Timeseries.from_darts(
             fill_missing_values(darts_ts, fill=fill, **interpolate_kwargs),
             feature_names=self.features.names,
             target_names=self.targets.names,
-            attrs=attrs,
+            attrs=self.attrs,
         )
 
-    def gaps(self, mode="all") -> pd.DataFrame:
-        return self.to_darts().gaps(mode=mode)
+    def gaps(self, mode="all") -> Tuple[pd.DataFrame, pd.DataFrame]:
+        # TODO: unify gaps
+        features_gaps = self.features.gaps(mode)
+        targets_gaps = self.targets.gaps(mode)
+        return features_gaps, targets_gaps
 
     def dropna(self, how: Literal["any", "all"] = "any", thresh: "int | None" = None):
         """
@@ -1027,15 +979,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     def n_targets(self) -> int:
         return len(self.targets.names)
 
-    @property
-    def _names_by_class(self):
-        return {
-            ItemClass.FEATURE.name: list(self.features.names),
-            ItemClass.TARGET.name: list(self.targets.names),
-        }
-
     def sel_from_attrs(self, **attr_equals) -> Timeseries:
-        name_list = self.get_item_names_from_attrs(**attr_equals)
+        name_list = _find_names_by_attr(self.as_xarray(), attr_equals)
         return self[name_list]
 
     def get_item_names_from_attrs(self, **attr_equals) -> List[str]:

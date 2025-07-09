@@ -4,6 +4,7 @@ import os
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
+import warnings
 import mikeio
 import numpy as np
 import pandas as pd
@@ -11,6 +12,8 @@ import xarray as xr
 
 from collections.abc import Iterable
 from typing import Dict, List, Union, Optional, Self
+from darts.timeseries import TimeSeries as DartsTimeSeries
+
 
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
@@ -150,3 +153,53 @@ class TimeseriesData(
 
     def get_item_alias(self, item_name: str) -> ItemAlias:
         return ItemAlias.from_variable_name(name=item_name)
+
+    def to_darts(self) -> DartsTimeSeries:
+        def _ds_to_darts(ds: xr.Dataset):
+            def find_freq(time: np.ndarray) -> str:
+                inferred_freq = pd.infer_freq(
+                    time.values
+                )  # returns None if no clear frequency
+                if inferred_freq is None:
+                    n_obs = len(time)
+                    step_sizes_in_seconds = (
+                        time.to_series().diff().dropna().apply(lambda x: x.seconds)
+                    )
+                    timestep_counts = step_sizes_in_seconds.value_counts()
+                    most_frequent_step_size = timestep_counts.idxmax()
+                    n_obs_1 = timestep_counts[most_frequent_step_size]
+                    timestep_counts.pop(most_frequent_step_size)
+
+                    inferred_freq = f"{most_frequent_step_size // 3600}h"
+                    # We want to check whether the most frequent step size and its double take more
+                    # than 99% of the observations. The reason of including the double is that the interpolation
+                    # will be most reliable. In case they do not take the 99%, we will raise a warning.
+                    next_step_size = 2 * most_frequent_step_size
+                    if next_step_size in timestep_counts.index:
+                        n_obs_2 = timestep_counts[next_step_size]
+                    else:
+                        n_obs_2 = 0
+                    if (n_obs_1 + n_obs_2) / n_obs < 0.99:
+                        fraction = 1 - round((n_obs_1 + n_obs_2) / n_obs, 1)
+                        warnings.warn(
+                            f"Time step is non-equidistant. {fraction}% of samples are separated by gaps "
+                            f"wider than ({most_frequent_step_size}) or ({next_step_size})",
+                            UserWarning,
+                        )
+
+                return inferred_freq
+
+            xa_ = ds.to_dataarray("component")
+            xa_ = xa_.expand_dims({"sample": 1}).transpose(
+                "time", "component", "sample"
+            )  # Correct order
+            inferred_freq = find_freq(
+                xa_["time"]
+            )  # If no frequency is found, an error is raised by darts
+
+            return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
+
+        return _ds_to_darts(self.as_xarray())
+
+    def gaps(self, mode="all") -> pd.DataFrame:
+        return self.to_darts().gaps(mode=mode)

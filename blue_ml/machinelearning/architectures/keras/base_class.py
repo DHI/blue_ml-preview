@@ -69,24 +69,19 @@ class BlueKerasSequential(BlueMLModel):
         nd_pred = self.model.predict(
             ts_window
         )  # shape of (batch size, sequence length, targets)
-
-        # reshape
         nd_pred = nd_pred.reshape(-1, self.n_targets)
-        # To Dataframe
-        ## Column names
-        column_labels = list(self.targets_names)
 
-        # To Timeseries
-        ## Use input timeseries as template
+        # Use input timeseries as template
         ts_pred = series.copy()
-        ## Trim time series (window-length - 1)
+        # Trim time series (window-length - 1)
         ts_pred = ts_pred.isel(
             time=slice(self.window.total_window_size - 1, None)
         )  # TODO: This may not work if there is a shift
-        ## Remove any targets in timeseries, if any
-        ts_pred = ts_pred.drop(ts_pred.targets.names)
-        ## Populate targets
-        ts_pred.add_targets(nd_pred, names=column_labels, time=ts_pred.time)
+
+        # TODO: guarantee that value assignments match item in case of multi-target
+        # Populate targets
+        for i, item in enumerate(ts_pred.targets.names):
+            ts_pred[item].values = nd_pred[:, i]
 
         return ts_pred
 

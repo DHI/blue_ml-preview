@@ -69,6 +69,8 @@ class IncludeTemporalDifference(GenericVariableTransformer):
         Order of differencing, by default 1
     """
 
+    preffix = "d"
+
     def __init__(self, order: int = 1, **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.order = order
@@ -76,16 +78,15 @@ class IncludeTemporalDifference(GenericVariableTransformer):
     def transform(self, x: Timeseries, **params) -> Timeseries:
         x_out = x.copy()
 
-        item_names = self._get_items_to_transform(x)
-        for name in item_names:
-            new_values = x_out[name].to_dataframe().diff(self.order)
-            new_name = ItemAlias.from_variable_name(name).update_name(preffix="d")
-            new_values.columns = [new_name]
-            x_out.add_features(new_values, names=new_name, attrs=x_out[name].attrs)
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out[item].values = x_out[item].to_series().diff(self.order).values
+            new_name = ItemAlias.from_variable_name(item).update_name(
+                preffix=self.preffix
+            )
+            x_out.rename({item: new_name}, inplace=True)
 
-        new_features = x_out.features.to_dataframe().iloc[self.order :, :]
-        new_targets = x_out.targets.to_dataframe().iloc[self.order :, :]
-        return Timeseries(features=new_features, targets=new_targets, attrs=x_out.attrs)
+        return x_out.sel(time=x_out.time[self.order :])
 
 
 class CrossCorrelatedFeatures(GenericVariableTransformer):
@@ -286,17 +287,8 @@ class ReplaceZerosWithValue(GenericVariableTransformer):
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
         items = self._get_items_to_transform(x)
-        new_values = {
-            item: self.replace_zero_with_value(x_out[item].values) for item in items
-        }
-
-        df = pd.DataFrame(new_values, index=x.time)
-        new_feature_names = [x for x in x.features.names if x in df.columns]
-        if len(new_feature_names) > 0:
-            x_out.add_features(df[new_feature_names], overwrite=True)
-        new_target_names = [x for x in x.targets.names if x in df.columns]
-        if len(new_target_names) > 0:
-            x_out.add_targets(df[new_target_names], overwrite=True)
+        for item in items:
+            x_out[item].values = self.replace_zero_with_value(x_out[item].values)
 
         # Set/Update attrs
         if x.attrs is not None:
@@ -730,26 +722,12 @@ class _SkScalerWrapper(GenericVariableTransformer):
         self.item_method = item_method
 
     def _replace_ts_values(self, x: Timeseries, inverse: bool = False):
-        new_features, new_targets = {}, {}
-        for name_i, method_i in self.item_method.items():
+        for item, method_i in self.item_method.items():
             if inverse:
-                new_values = method_i.inverse_transform(x[name_i].values.reshape(-1, 1))
+                f = lambda arr: method_i.inverse_transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
             else:
-                new_values = method_i.transform(x[name_i].values.reshape(-1, 1))
-            item_attrs = x[name_i].attrs
-
-            new_data_array = (["time"], new_values.reshape(-1), item_attrs)
-            if x.contains_item(name_i, ItemClass.FEATURE):
-                new_features[name_i] = new_data_array
-            elif x.contains_item(name_i, ItemClass.TARGET):
-                new_targets[name_i] = new_data_array
-
-        if len(new_features) > 0:
-            new_dataset = xr.Dataset(new_features, coords={"time": x.time})
-            x.add_features(new_dataset, overwrite=True)
-        if len(new_targets) > 0:
-            new_dataset = xr.Dataset(new_targets, coords={"time": x.time})
-            x.add_targets(new_dataset, overwrite=True)
+                f = lambda arr: method_i.transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
+            x[item].values = f(x[item].values)
 
         return x
 

@@ -223,10 +223,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         if n_selected == 0:
             raise ValueError("None of the passed variables are not found in Timeseries")
         elif n_selected == 1:
-            if key[0] in self.features.names:
-                return self.features[key[0]]
+            key = selected_names[0]
+            if key in self.features.names:
+                return self.features[key]
             else:
-                return self.targets[key[0]]
+                return self.targets[key]
         else:
             if len(target_names) == 0:
                 # All selected_names are features

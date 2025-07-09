@@ -230,7 +230,7 @@ class _PrettyReport:
             """Iterative print of nested dictionaries"""
             for key, value in dct_.items():
                 if isinstance(value, dict):
-                    css_style = f"h{level+3}"
+                    css_style = f"h{level + 3}"
                     print_str.append(
                         self.print_value(
                             key, indent=level, css_style=css_style, css=css
@@ -516,7 +516,7 @@ class TimeseriesTimeReport(_PrettyReport):
         Union[pd.Timedelta, None]
             Inferred timestep of the Timeseries
         """
-        inferred_freq = self.ts._ds.get_index("time").inferred_freq
+        inferred_freq = self.ts.freq
         if inferred_freq is None:
             return None
         # value-less freqs, otherwise timedelta will fail

@@ -436,9 +436,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         for name in self.targets.names:
             ds[name].attrs.update({"_vartype": ItemClass.TARGET.name.lower()})
 
-        ds.to_netcdf(filename)
-
-        if ".nc" not in filename:
+        if filename.split(".")[-1] != "nc":
             filename = filename + ".nc"
 
         # Write
@@ -491,11 +489,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         else:
             item_class = _parse_item_class(item_class)
             if item_class == ItemClass.FEATURE:
-                return self.features is not None and name in self.features.names
+                return self.features.contains_item(name)
             elif item_class == ItemClass.TARGET:
-                return self.targets is not None and name in self.targets.names
-            else:
-                raise ValueError("Invalid item class")
+                return self.targets.contains_item(name)
 
     @classmethod
     def from_index_and_values(
@@ -599,20 +595,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     def from_darts(
         cls,
         ts: DartsTimeSeries,
-        features: Optional[List[str]] = None,
-        targets: Optional[List[str]] = None,
+        feature_names: List[str],
+        target_names: List[str],
         attrs: Optional[Dict] = None,
     ) -> Self:
         ds = ts._xa.to_dataset("component").isel({"sample": 0})
-        if features is not None and len(features) > 0:
-            features = ds[features]
-        else:
-            features = None  # handling for features = []
-        if targets is not None and len(targets) > 0:
-            targets = ds[targets]
-        else:
-            targets = None
-        return cls(features=features, targets=targets, attrs=attrs)
+        return cls(features=ds[feature_names], targets=ds[target_names], attrs=attrs)
 
     @classmethod
     def from_dataset_collection(
@@ -791,8 +779,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         darts_ts = self.to_darts()
         return Timeseries.from_darts(
             fill_missing_values(darts_ts, fill=fill, **interpolate_kwargs),
-            features=self.features.names,
-            targets=self.targets.names,
+            feature_names=self.features.names,
+            target_names=self.targets.names,
             attrs=attrs,
         )
 

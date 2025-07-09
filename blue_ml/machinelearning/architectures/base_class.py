@@ -67,18 +67,28 @@ class BlueMLModel(ABC, MLUtilsMixin):
 
         self.model.fit(X=X_, y=y_)
 
+    def _set_ts_for_prediction(
+        self, ts: None | Timeseries, use_test: bool
+    ) -> Timeseries:
+        passed_ts = ts is not None
+        if (not passed_ts) and (not use_test):
+            raise ValueError("No series was passed.")
+        if use_test:
+            if self._test_ts is not None:
+                if passed_ts:
+                    warnings.warn(
+                        "A series was passed with 'use_test = True' so the series will be ignored and the test series will be used instead."
+                    )
+                return self._test_ts
+            else:
+                raise ValueError("'_test_ts' is None")
+        else:
+            return ts
+
     def predict(
         self, ts: Optional[Timeseries] = None, *, use_test: bool = False
     ) -> Timeseries:
-        if ts is None and not use_test:
-            raise ValueError("No series was passed.")
-        if use_test and (self._test_ts is not None):
-            if ts is not None:
-                warnings.warn(
-                    "A series was passed with 'use_test = True' so the series will be ignored and the test series will be used instead."
-                )
-            ts = self._test_ts
-
+        ts = self._set_ts_for_prediction(ts, use_test)
         X_ = ts.features.values
         # TODO: This step should not be necessary. There is a problem
         # when sklearn calls a transform method, that could be overwriting

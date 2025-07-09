@@ -1,6 +1,8 @@
 import numpy as np
 import tensorflow as tf
 
+from typing import Optional
+
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
 from blue_ml.timeseries import Timeseries
@@ -8,6 +10,7 @@ from blue_ml.timeseries import Timeseries
 
 class BlueKerasSequential(BlueMLModel):
     def __init__(self, seq_model, timesteps_width=1):
+        self._initialize_train_test_slices()
         self.model = seq_model
         self.window = WindowGenerator(
             timesteps_input=timesteps_width, timesteps_output=1, shift=0
@@ -20,18 +23,21 @@ class BlueKerasSequential(BlueMLModel):
 
     def fit(
         self,
-        series: Timeseries,
-        series_val: Timeseries = None,
-        batch_size=32,
-        epochs=20,
+        ts: Timeseries,
+        ts_val: Optional[Timeseries] = None,
+        batch_size: int = 32,
+        epochs: int = 20,
         callbacks=None,
-        early_stopping_patience=2,
+        early_stopping_patience: int = 2,
     ):
-        self.n_targets = series.n_targets
-        self.targets_names = series.targets.names
+        self.train_test_split(ts)
+        train_features = self._train_ts.features
+        train_targets = self._train_ts.targets
+
+        self.targets_names = train_targets.names
         if callbacks is None:
             monitor = "loss"
-            if series_val is not None:
+            if ts_val is not None:
                 monitor = "val_loss"
             early_stopping = tf.keras.callbacks.EarlyStopping(
                 monitor=monitor, patience=early_stopping_patience, mode="min"
@@ -39,15 +45,15 @@ class BlueKerasSequential(BlueMLModel):
             callbacks = [early_stopping]
 
         xy_train = self.window(
-            series.features.values,
-            series.targets.values,
+            train_features.values,
+            train_targets.values,
             batch_size=batch_size,
         )
 
-        if series_val is not None:
-            series_val = self.window(
-                series_val.features.values,
-                series_val.targets.values,
+        if ts_val is not None:
+            ts_val = self.window(
+                ts_val.features.values,
+                ts_val.targets.values,
                 batch_size=batch_size,
             )
 
@@ -55,24 +61,22 @@ class BlueKerasSequential(BlueMLModel):
             xy_train,
             epochs=epochs,
             callbacks=callbacks,
-            validation_data=series_val,
+            validation_data=ts_val,
         )
 
-    def predict(self, series: Timeseries):
-        # Convert Ts and TsItem to Ts. Avoids errors when calling series.features
-        series = Timeseries(series)
-
+    def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False):
+        ts = self._set_ts_for_prediction(ts, use_test)
         # Create windowed dataset
-        ts_window = self.window.make_dataset(series.features.values, shuffle=False)
+        ts_window = self.window.make_dataset(ts.features.values, shuffle=False)
 
         # Predict
         nd_pred = self.model.predict(
             ts_window
         )  # shape of (batch size, sequence length, targets)
-        nd_pred = nd_pred.reshape(-1, self.n_targets)
+        nd_pred = nd_pred.reshape(-1, ts.n_targets)
 
         # Use input timeseries as template
-        ts_pred = series.copy()
+        ts_pred = ts.copy()
         # Trim time series (window-length - 1)
         ts_pred = ts_pred.isel(
             time=slice(self.window.total_window_size - 1, None)
@@ -86,6 +90,7 @@ class BlueKerasSequential(BlueMLModel):
         return ts_pred
 
 
+# TODO: Is this class used? Need to incorporate MLUtils functions (like train_test_split)
 class BlueKerasFunctional(BlueMLModel):
     def __init__(self):
         pass

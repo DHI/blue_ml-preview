@@ -171,7 +171,7 @@ class BluePipeline(Pipeline):
         # Makes I/O consistent with BlueML
         self.set_output(transform="blueml")
         # Hook on "inverse_transform"  output wrapper
-        for step_name, step in self.steps:
+        for _, step in self.steps:
             # Only wrap methods defined by cls itself
             if "inverse_transform" not in step.__class__.__dict__:
                 continue

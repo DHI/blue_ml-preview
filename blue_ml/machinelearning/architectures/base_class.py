@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -11,25 +13,59 @@ from blue_ml.io._io import ZipIO
 
 class BlueMLModel(ABC):
     @abstractmethod
-    def __init__(self, params: Optional[dict] = None):
-        self.model = None
+    def __init__(self, params: Optional[dict] = None, train_pct: float = 0.75):
+        if 0 < train_pct <= 1:
+            self.model = None
+            self._train_pct = train_pct
+            self._train_ts = None
+            self._test_ts = None
+        else:
+            raise ValueError("'train_pct' should be a float (0, 1]")
+
+    @property
+    def is_fit(self):
+        return self._train_ts is None
+
+    def _initialize_train_test_split(
+        self,
+        ts: Timeseries,
+    ):
+        """
+        Split data into subsets, e.g. train, val and test
+        """
+        i_cut = int(self._train_pct * ts.n_time)
+        train_slice = ts.sel(time=ts.time[:i_cut])
+        test_slice = ts.sel(time=ts.time[i_cut:])
+
+        # TODO: what happens when train_pct = 1 ?
+        self._train_ts = train_slice
+        self._test_ts = test_slice
 
     def fit(
         self,
-        series: Timeseries,
+        ts: Timeseries,
     ):
-        X_ = series.features.values
-        y_ = series.targets.values
+        self._initialize_train_test_split(ts)
+
+        X_ = self._train_ts.features.values
+        y_ = self._train_ts.targets.values
+
         if y_.shape[1] == 1:
             y_ = y_.ravel()
 
         self.model.fit(X=X_, y=y_)
 
     def predict(
-        self,
-        series: Timeseries,
+        self, ts: Optional[Timeseries] = None, *, use_test: bool = False
     ) -> Timeseries:
-        X_ = series.features.values
+        if ts is None and not use_test:
+            raise ValueError("No series was passed.")
+        if (ts is not None) and use_test and (self._test_ts is not None):
+            ts = self._test_ts
+            warnings.warn(
+                "A series was passed with 'use_test = True' so the series will be ignored and the test series will be used instead."
+            )
+        X_ = ts.features.values
         # TODO: This step should not be necessary. There is a problem
         # when sklearn calls a transform method, that could be overwriting
         # our implementation. Then, sklearn require a specific formatting
@@ -42,16 +78,16 @@ class BlueMLModel(ABC):
         else:
             pred_values = self.model.predict(X_)
 
-        prediction = self._convert_numpy_to_dataarray(pred_values, series.time)
-        ts = Timeseries(features=series.features.to_dataframe())
+        prediction = self._convert_numpy_to_dataarray(pred_values, ts.time)
+        ts = Timeseries(features=ts.features.to_dataframe())
         # TODO: check if the names of the predictions will always allow for this
         if "lead_time" in prediction.coords:
             for i, name in enumerate(prediction["lead_time"].values):
                 pred_i = prediction.sel(lead_time=name)
-                pred_i.name = series.targets.names[i]
+                pred_i.name = ts.targets.names[i]
                 ts.add_targets(pred_i.drop_vars("lead_time"))
         else:
-            prediction.name = series.targets.names[0]
+            prediction.name = ts.targets.names[0]
             ts.add_targets(prediction)
 
         return ts

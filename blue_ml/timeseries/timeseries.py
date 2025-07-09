@@ -984,45 +984,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             attrs=self.attrs,
         )
 
-    def split(
-        self,
-        locations: Sequence[float] = [0.7, 0.9],
-        incl_start: bool = True,
-        incl_end: bool = True,
-    ) -> List[Timeseries]:
-        """
-        Split data into subsets, e.g. train, val and test
-        """
-        if not hasattr(locations, "__len__"):
-            locations = np.array([locations])
-
-        def _split_idx(i):
-            if isinstance(i, int):
-                return i
-            elif isinstance(i, float):
-                return int(i * len(self.time))
-            else:
-                return self.get_time_idx(i)
-
-        # Convert to time integer index
-        locations_i = [_split_idx(i) for i in locations]
-
-        splits = []
-        if incl_start:
-            idx = locations_i[0]
-            splits.append(self.isel(time=slice(None, idx)))
-        for i in range(len(locations) - 1):
-            idx1 = locations_i[i]
-            idx2 = locations_i[i + 1]
-            splits.append(self.isel(time=slice(idx1, idx2)))
-        if incl_end:
-            idx = locations_i[-1]
-            splits.append(
-                self.isel(time=slice(idx, None))
-            )  # the isel is to skip 1 timestep
-
-        return splits
-
     @property
     def n_features(self) -> int:
         return len(self.features.names)

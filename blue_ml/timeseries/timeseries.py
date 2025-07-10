@@ -11,7 +11,16 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from typing import Dict, List, Literal, Optional, Tuple, Union, Sequence, Iterable
+from typing import (
+    Dict,
+    List,
+    Literal,
+    Optional,
+    Tuple,
+    Union,
+    Sequence,
+    Iterable,
+)
 
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
@@ -153,7 +162,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     def __init__(
         self,
-        data: Optional[Union[Timeseries, xr.Dataset]] = None,
+        data: Optional[xr.Dataset] = None,
         *,
         feature_names: Optional[Union[str, List[str]]] = None,
         target_names: Optional[Union[str, List[str]]] = None,
@@ -182,59 +191,50 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         if not passed_attrs:
             attrs = {}
 
-        if isinstance(data, Timeseries):
-            if passed_attrs and data.attrs is not None:
-                warnings.warn(
-                    "This type already contains attributes, so the passed 'attrs' argument will be ignored.",
-                    UserWarning,
-                )
-                attrs = data.attrs
-            self._copy_other_timeseries(data)
-        else:
-            feature_names = _get_item_names(feature_names, feature_attrs)
-            target_names = _get_item_names(target_names, target_attrs)
+        feature_names = _get_item_names(feature_names, feature_attrs)
+        target_names = _get_item_names(target_names, target_attrs)
 
-            data_and_names_only = (
-                data is not None
-                and feature_names is not None
-                and target_names is not None
-                and features is None
-                and targets is None
-            )
-            features_and_targets_only = (
-                features is not None
-                and targets is not None
-                and data is None
-                and feature_names is None
-                and target_names is None
-            )
+        data_and_names_only = (
+            data is not None
+            and feature_names is not None
+            and target_names is not None
+            and features is None
+            and targets is None
+        )
+        features_and_targets_only = (
+            features is not None
+            and targets is not None
+            and data is None
+            and feature_names is None
+            and target_names is None
+        )
 
-            if data_and_names_only:
-                if isinstance(feature_names, str):
-                    feature_names = [feature_names]
-                if isinstance(target_names, str):
-                    target_names = [target_names]
-                all_names = feature_names + target_names
-                all_names_in_data = all([name in data.data_vars for name in all_names])
-                if all_names_in_data:
-                    features = data[feature_names]
-                    targets = data[target_names]
-                else:
-                    raise ValueError("Not all names found in data")
-            elif features_and_targets_only:
-                # Currently, TimeseriesData objects cannot be initialized passing another
-                # TimeseriesData object, so we transform to df
-                if isinstance(features, TimeseriesData):
-                    features = features.to_dataframe()
-                if isinstance(targets, TimeseriesData):
-                    targets = targets.to_dataframe()
+        if data_and_names_only:
+            if isinstance(feature_names, str):
+                feature_names = [feature_names]
+            if isinstance(target_names, str):
+                target_names = [target_names]
+            all_names = feature_names + target_names
+            all_names_in_data = all([name in data.data_vars for name in all_names])
+            if all_names_in_data:
+                features = data[feature_names]
+                targets = data[target_names]
             else:
-                raise ValueError(
-                    "Timeseries can only be initialized in two ways: passing {data, feature_names, target_names} or {features, targets}"
-                )
+                raise ValueError("Not all names found in data")
+        elif features_and_targets_only:
+            # Currently, TimeseriesData objects cannot be initialized passing another
+            # TimeseriesData object, so we transform to df
+            if isinstance(features, TimeseriesData):
+                features = features.to_dataframe()
+            if isinstance(targets, TimeseriesData):
+                targets = targets.to_dataframe()
+        else:
+            raise ValueError(
+                "Timeseries can only be initialized in two ways: passing {data, feature_names, target_names} or {features, targets}"
+            )
 
-            self.features = TimeseriesData(features, ItemClass.FEATURE)
-            self.targets = TimeseriesData(targets, ItemClass.TARGET)
+        self.features = TimeseriesData(features, ItemClass.FEATURE)
+        self.targets = TimeseriesData(targets, ItemClass.TARGET)
 
         self.set_item_attrs(attrs)
         self.report = TimeseriesReport(self)
@@ -253,10 +253,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                     raise e
         else:
             return self._empty_ds
-
-    def _copy_other_timeseries(self, data: Timeseries):
-        self.features = data.features
-        self.targets = data.targets
 
     def __getitem__(
         self, key: Union[str, Iterable]

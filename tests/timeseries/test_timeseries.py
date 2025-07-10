@@ -15,19 +15,6 @@ def test_init_from_features_and_targets(simple_df, other_df):
     assert set(ts.names) == {"a", "b", "c", "e", "f"}
 
 
-def test_init_from_data_as_timeseries(simple_timeseries_with_attrs):
-    ts = Timeseries(simple_timeseries_with_attrs)
-    assert ts.features._ds.equals(simple_timeseries_with_attrs.features._ds)
-    assert ts.targets._ds.equals(simple_timeseries_with_attrs.targets._ds)
-    assert set(ts.features.names) == {"a", "b", "c"}
-    assert set(ts.targets.names) == {"z"}
-    assert ts.attrs == {
-        "a": {"k_test": "value_1"},
-        "b": {"k_test": "value_2"},
-    }
-    assert set(ts.names) == {"a", "b", "c", "z"}
-
-
 def test_init_with_data_without_time_coord(dataset_without_time):
     with pytest.raises(ValueError) as e_info:
         ts = Timeseries(dataset_without_time)  # noqa: F841
@@ -158,13 +145,8 @@ def test_overwrite_existing_feature(simple_timeseries, other_df):
 
 def test_overwrite_existing_feature_as_target(simple_timeseries, other_df):
     other_df.rename(columns={"e": "a"}, inplace=True)
-    simple_timeseries.add_targets(other_df[["a"]], overwrite=True)
-    assert all(simple_timeseries["a"].values == other_df["a"].values)
-    assert "a" not in simple_timeseries.features.names
-    assert (
-        simple_timeseries.features.names + simple_timeseries.targets.names
-        == simple_timeseries.names
-    )
+    with pytest.raises(ValueError):
+        simple_timeseries.add_targets(other_df[["a"]], overwrite=True)
 
 
 def test_rename_feature(simple_timeseries):
@@ -187,8 +169,14 @@ def test_item_name_ordering(simple_timeseries, simple_feature_names):
 
 
 def test_drop_item(simple_timeseries):
-    simple_timeseries = simple_timeseries.drop("a")
-    assert "a" not in simple_timeseries.names
+    simple_timeseries = simple_timeseries.drop("b")
+    assert "b" not in simple_timeseries.names
+
+
+def test_drop_all_targets(simple_timeseries):
+    assert set(simple_timeseries.targets.names) == {"z"}
+    with pytest.raises(ValueError):
+        simple_timeseries.drop("z")
 
 
 def test_dropna(simple_timeseries_with_nans):

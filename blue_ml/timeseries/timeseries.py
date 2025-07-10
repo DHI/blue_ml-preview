@@ -20,6 +20,7 @@ from typing import (
     Union,
     Sequence,
     Iterable,
+    overload,
 )
 
 from darts.timeseries import TimeSeries as DartsTimeSeries
@@ -49,7 +50,6 @@ from xarray.core.formatting import (
     attrs_repr,
 )
 
-from blue_ml.dataprocessing.utils import match_attrs_wildcard
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
@@ -157,7 +157,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     plotter = _Plotter
     transform = None
-    _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
     _join_method = "outer"
 
     def __init__(
@@ -240,50 +239,44 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self.report = TimeseriesReport(self)
         self.plot = Timeseries.plotter(self)
 
-    def _load_data_from_similar_class(
-        self, data: Optional[Union[Timeseries, xr.Dataset]]
-    ) -> xr.Dataset:
-        if data is not None:
-            try:
-                return self._type_to_ds(data)
-            except ValueError as e:
-                if "Timeseries" in str(e):
-                    return data._ds.copy()
+    def _get_single_item(self, item: str) -> TimeseriesItem:
+        if self.contains_item(item, item_class="feature"):
+            return self.features[item]
+        elif self.contains_item(item, item_class="target"):
+            return self.targets[item]
+        else:
+            raise KeyError(f"'{item}' not found in Timeseries")
+
+    @overload
+    def __getitem__(self, key: str) -> TimeseriesItem: ...
+
+    @overload
+    def __getitem__(self, key: Iterable) -> Union[TimeseriesData, TimeseriesItem]: ...
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return self._get_single_item(key)
+        else:
+            feature_names = self.features.intersect_names(key)
+            target_names = self.targets.intersect_names(key)
+            selected_names = feature_names + target_names
+            n_selected = len(selected_names)
+
+            if n_selected > 0:
+                if len(target_names) == 0:  # All selected_names are features
+                    return self.features[feature_names]
+                elif len(feature_names) == 0:  # All selected_names are targets
+                    return self.targets[target_names]
                 else:
-                    raise e
-        else:
-            return self._empty_ds
-
-    def __getitem__(
-        self, key: Union[str, Iterable]
-    ) -> Union[TimeseriesData, TimeseriesItem]:
-        feature_names = self.features.intersect_names(key)
-        target_names = self.targets.intersect_names(key)
-        selected_names = feature_names + target_names
-
-        n_selected = len(selected_names)
-
-        if n_selected == 0:
-            raise ValueError("None of the passed variables are not found in Timeseries")
-        elif n_selected == 1:
-            key = selected_names[0]
-            if key in self.features.names:
-                return self.features[key]
+                    # selected_names include both features and targets
+                    return Timeseries(
+                        features=self.features[feature_names].to_dataframe(),
+                        targets=self.targets[target_names].to_dataframe(),
+                        attrs=self.attrs,
+                    )
             else:
-                return self.targets[key]
-        else:
-            if len(target_names) == 0:
-                # All selected_names are features
-                return self.features[feature_names]
-            elif len(feature_names) == 0:
-                # All selected_names are targets
-                return self.targets[target_names]
-            else:
-                # selected_names include both features and targets
-                return Timeseries(
-                    features=self.features[feature_names].to_dataframe(),
-                    targets=self.targets[target_names].to_dataframe(),
-                    attrs=self.attrs,
+                raise ValueError(
+                    "None of the passed variables are not found in Timeseries"
                 )
 
     def __iter__(self):
@@ -771,25 +764,24 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     ):
         """Non-public method to add features or targets to the dataset"""
 
-        def drop_exisiting_vars(names_already_present: List[str]):
-            """Create list of new names to add to the dataset"""
-            if len(names_already_present) > 0:
-                if overwrite:
-                    self.drop(names_already_present, inplace=True)
-                else:
-                    raise ValueError(
-                        f"'{names_already_present}' already exist in dataset, and 'overwrite' is set to {overwrite}."
-                    )
-
-        def create_name_lists():
+        def create_item_lists():
             """Important to preserve order of names"""
-            existing_names = list(self.names)  # TODO: check if self.names suffice
             incoming_item_names = list(data.data_vars)
             names_already_present = [
-                name for name in existing_names if name in incoming_item_names
+                name for name in self.names if name in incoming_item_names
             ]
 
             return names_already_present, incoming_item_names
+
+        def overwrite_items(items):
+            if len(items) > 0:
+                if overwrite:
+                    for item in items:
+                        self[item].values = data[item].values.ravel()
+                else:
+                    raise ValueError(
+                        f"'{items}' already exist in data, and 'overwrite' is set to {overwrite}."
+                    )
 
         def merge_new_data_and_store(data: xr.Dataset) -> xr.Dataset:
             """Merge new data with existing data and store it"""
@@ -797,13 +789,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 warnings.warn(
                     f"Time length mismatch: {self.n_time} != {len(data.time)}."
                 )
-            data = xr.merge(
+            return xr.merge(
                 [data, self.as_xarray()],
                 join=self._join_method,
                 compat="override",
                 combine_attrs="drop_conflicts",
             )
-            return self._load_data_from_similar_class(data)
 
         def update_timeseries_data(new: xr.Dataset):
             if item_class == ItemClass.TARGET:
@@ -817,9 +808,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             target_names = self.targets.names
             return ds[feature_names + target_names]
 
-        names_already_present, incoming_item_names = create_name_lists()
-        drop_exisiting_vars(names_already_present)
-        ds = merge_new_data_and_store(data[incoming_item_names])
+        present_items, incoming_items = create_item_lists()
+        overwrite_items(present_items)
+        ds = merge_new_data_and_store(data[incoming_items])
         update_timeseries_data(data)
         ds = sort_ds_variable_names(ds)
 
@@ -827,10 +818,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         item_attrs = {var: data[var].attrs for var in data.data_vars}
         if attrs is not None:
             item_attrs.update(attrs)
-        else:
-            attrs = item_attrs
-        matched_attrs = match_attrs_wildcard(item_attrs, incoming_item_names)
-        self.set_item_attrs(matched_attrs)
+        self.set_item_attrs(item_attrs)
 
     def add_features(
         self,
@@ -849,12 +837,18 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         overwrite: bool = False,
     ):
         data = self._type_to_ds(data, names=names, time=time)
-        self._add_items(
-            data,
-            item_class=ItemClass.FEATURE,
-            attrs=attrs,
-            overwrite=overwrite,
-        )
+        overlapping_targets = set(data.data_vars).intersection(set(self.targets.names))
+        if len(overlapping_targets) == 0:
+            self._add_items(
+                data,
+                item_class=ItemClass.FEATURE,
+                attrs=attrs,
+                overwrite=overwrite,
+            )
+        else:
+            raise ValueError(
+                f"Passed data contains the following '{overlapping_targets}' that match target names in the current Timeseries. Rename before adding."
+            )
 
     def add_targets(
         self,
@@ -873,12 +867,20 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         overwrite: bool = False,
     ):
         data = self._type_to_ds(data, names=names, time=time)
-        self._add_items(
-            data,
-            item_class=ItemClass.TARGET,
-            attrs=attrs,
-            overwrite=overwrite,
+        overlapping_features = set(data.data_vars).intersection(
+            set(self.features.names)
         )
+        if len(overlapping_features) == 0:
+            self._add_items(
+                data,
+                item_class=ItemClass.TARGET,
+                attrs=attrs,
+                overwrite=overwrite,
+            )
+        else:
+            raise ValueError(
+                f"Passed data contains the following '{overlapping_features}' that match feature names in the current Timeseries. Rename before adding."
+            )
 
     def rename(
         self, renamer_dict: Dict[str, str], inplace: bool = False
@@ -902,33 +904,36 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             )
 
     def drop(self, vars: Union[str, List[str]], inplace: bool = False) -> Timeseries:
-        # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data
+        features_to_keep = list(set(self.features.names).difference(set(vars)))
+        targets_to_keep = list(set(self.targets.names).difference(set(vars)))
 
-        def drop_items(tsdata: TimeseriesData) -> TimeseriesData:
-            items_to_drop = set(vars).intersection(set(tsdata.names))
-            items_to_keep = set(tsdata.names).difference(items_to_drop)
-            if len(items_to_drop) > 0:
-                tsdata = tsdata.drop(list(items_to_drop))
+        if len(features_to_keep) == 0:
+            raise ValueError(
+                "You are removing all features, there should be at least one left."
+            )
+        if len(targets_to_keep) == 0:
+            raise ValueError(
+                "You are removing all targets, there should be at least one left."
+            )
 
-            if len(items_to_keep) == 0:
-                raise ValueError(
-                    "You are removing all items, there should be at least one left."
-                )
-
-            return tsdata[list(items_to_keep)]
-
-        ts = self.copy()
-
-        new_features = drop_items(ts.features)
-        new_targets = drop_items(ts.targets)
+        # We select only the attributes of the items that are kept
+        attrs = {
+            k: v
+            for k, v in self.attrs.items()
+            if k in features_to_keep + targets_to_keep
+        }
 
         if not inplace:
             return Timeseries(
-                features=new_features, targets=new_targets, attrs=ts.attrs
+                self.as_xarray(),
+                feature_names=features_to_keep,
+                target_names=targets_to_keep,
+                attrs=attrs,
             )
+
         else:
-            self.features = new_features
-            self.targets = new_targets
+            self.features = self.features[features_to_keep]
+            self.targets = self.targets[targets_to_keep]
 
     def sel(
         self,

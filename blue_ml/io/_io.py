@@ -386,7 +386,7 @@ class ZipIO:
             "blue_ml.machinelearning.architectures.onnx.onnx"
             in model.__class__.__module__
         ):
-            SerializeOnnxModel.write_to_zip(model.onx, zipf)
+            SerializeOnnxModel.write_to_zip(model.onnx, zipf)
 
         elif isinstance(model, ModelProto):
             SerializeOnnxModel.write_to_zip(model, zipf)

@@ -10,37 +10,6 @@ from blue_ml.machinelearning.architectures.keras.base_class import (
 from blue_ml.timeseries.timeseries import Timeseries
 
 
-class Chain:
-    def __init__(self):
-        self.tree = []
-        self.units_per_layer = []
-        self.activation = []
-
-    @classmethod
-    def startN(cls):
-        chain = cls()
-        chain.tree.append("N")
-        return chain
-
-    @classmethod
-    def start1(cls):
-        chain = cls()
-        chain.tree.append("N")
-        return chain
-
-    def stepN(self, units=64, activation="relu"):
-        self.units_per_layer.append(units)
-        self.tree.append("N")
-        self.activation.append(activation)
-        return self
-
-    def step1(self, units=64, activation="relu"):
-        self.units_per_layer.append(units)
-        self.tree.append("1")
-        self.activation.append(activation)
-        return self
-
-
 def _process_kwargs(units, **kwargs):
     """Converts kwargs to a list of dicts with the same length as `units`
 
@@ -257,36 +226,6 @@ class BlueLSTM(BlueKerasSequential):
         super().__init__(seq_model, timesteps_width=timesteps_width)
 
 
-class _BlueDenseOld(BlueKerasSequential):
-    """Dense neural network model
-
-    Parameters
-    ----------
-    units_per_layer : int or list(int), optional
-        Number of units per layer, by default [64, 64]
-        If a single value is passed, a single layer is created
-        Excludes the final Dense layer of 1 unit
-    activation : str or list(str), optional
-        Activation function for each layer, by default "relu"
-        If a single value is passed, the same activation is used for all layers
-    **kwargs : dict
-        Additional keyword arguments to be passed to the Dense layers
-    """
-
-    def __init__(self, units_per_layer=[64, 64], activation="relu", **kwargs):
-        seq_model_kwargs = _process_kwargs(
-            units=units_per_layer,
-            activation=activation,
-            **kwargs,
-        )
-
-        seq_model = _sequence_model(
-            Dense, add_final_dense=True, list_of_kwargs=seq_model_kwargs
-        )
-
-        super().__init__(seq_model, timesteps_width=1)
-
-
 class BlueDense(BlueKerasFunctional):
     """Dense neural network model
 
@@ -403,39 +342,3 @@ class BlueDense(BlueKerasFunctional):
     @classmethod
     def start_uni(cls):
         return BlueDense._start("1")
-
-
-class BlueDenseChain(BlueDense):
-    def __init__(self, *args, **kwargs):
-        self.tree = []
-        self.seq_model_kwargs = []
-
-    @staticmethod
-    def _start(tree_type):
-        chain = BlueDense.__new__(BlueDense)
-        chain.tree = [tree_type]
-        chain.seq_model_kwargs = []
-        return chain
-
-    @staticmethod
-    def start_multi():
-        return BlueDenseChain._start("N")
-
-    @staticmethod
-    def start_uni():
-        return BlueDenseChain._start("1")
-
-    def fit(
-        sortedelf,
-        series,
-        series_val=None,
-        batch_size=32,
-        epochs=20,
-        callbacks=None,
-        early_stopping_patience=2,
-    ):
-        raise Exception("No dense layers in this model")
-
-
-chain = BlueDenseChain.start_uni()
-chain.tree

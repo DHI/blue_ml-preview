@@ -250,9 +250,9 @@ class BlueDense(BlueKerasFunctional):
 
     def __init__(
         self,
-        units_per_layer=None,
-        tree=None,
-        activation="relu",
+        units_per_layer: int = None,
+        tree: List[str] = None,
+        activation: str = "relu",
         **kwargs,
     ):
         # Old init method
@@ -309,7 +309,24 @@ class BlueDense(BlueKerasFunctional):
             early_stopping_patience=early_stopping_patience,
         )
 
-    def _add(self, tree_type, units, activation):
+    def _add(self, tree_type: str, units: int, activation: str):
+        """Add a layer to the model
+
+        Parameters
+        ----------
+        tree_type : str
+            Type of layer to be added, either "N" or "1"
+        units : int
+
+            Number of units in the layer
+        activation : str
+            Activation function for the layer
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the added layer
+        """
+
         chain = BlueDense.__new__(BlueDense)
         chain.tree = self.tree.copy()
         chain.seq_model_kwargs = self.seq_model_kwargs.copy()
@@ -322,14 +339,53 @@ class BlueDense(BlueKerasFunctional):
         )
         return chain
 
-    def add_multi(self, units=64, activation="relu"):
+    def add_multi(self, units: int = 64, activation: str = "relu"):
+        """Add a multi-output layer to the model
+
+        Parameters
+        ----------
+        units : int
+            Number of units in the layer
+        activation : str
+            Activation function for the layer.
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the added layer
+        """
         return self._add("N", units, activation)
 
-    def add_uni(self, units=64, activation="relu"):
+    def add_uni(self, units: int = 64, activation: str = "relu"):
+        """Add a single-output layer to the model
+
+        Parameters
+        ----------
+        units : int
+            Number of units in the layer
+        activation : str
+            Activation function for the layer.
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the added layer
+        """
         return self._add("1", units, activation)
 
     @classmethod
-    def _start(cls, tree_type):
+    def _start(cls, tree_type: str):
+        """Start a new BlueDense model with a given tree type
+
+        Parameters
+        ----------
+        tree_type : str
+            Type of tree to be used in the model, either "N" or "1"
+            "N" indicates that the branch will have one input per target
+            "1" indicates that the branch will have a single input shared by all targets
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the given tree type
+        """
         chain = cls()
         chain.tree = [tree_type]
         chain.seq_model_kwargs = []
@@ -337,8 +393,20 @@ class BlueDense(BlueKerasFunctional):
 
     @classmethod
     def start_multi(cls):
+        """Start a new BlueDense model with one input per target.
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with with one input per target.
+        """
         return BlueDense._start("N")
 
     @classmethod
     def start_uni(cls):
+        """Start a new BlueDense model with a single input shared by all targets.
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with with a single input shared by all targets.
+        """
         return BlueDense._start("1")

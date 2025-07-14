@@ -8,6 +8,6 @@ def suppress_warnings(state: bool = True):
     _suppress_warnings = state
 
 
-def warn(message, category=UserWarning, stacklevel=2):
+def warn(message: str, category: type[Warning] | None = None, stacklevel: int = 2):
     if not CONFIG["supress_warnings"]:
         warnings.warn(message, category=category, stacklevel=stacklevel)

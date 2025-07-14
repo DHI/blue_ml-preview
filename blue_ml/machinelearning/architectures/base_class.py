@@ -18,13 +18,15 @@ class BlueMLModel(ABC):
         self,
         series: Timeseries,
     ):
-        X_ = series.features.values
-        y_ = series.targets.values
+        # Names
         self._target_names = series.targets.names
         self._feature_names = series.features.names
         # Onnx requires dtypes
         self._feature_dtypes = {d: v for d, v in series.features._ds.dtypes.items()}
         self._target_dtypes = {d: v for d, v in series.targets._ds.dtypes.items()}
+        # Get features, targets values
+        X_ = series.features.values
+        y_ = series.targets.values
         if y_.shape[1] == 1:
             y_ = y_.ravel()
 

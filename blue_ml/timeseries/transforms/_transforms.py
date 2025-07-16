@@ -271,16 +271,6 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
         return x_out
 
 
-class SelectTime(GenericVariableTransformer):
-    def __init__(self, time_start: int = None, time_end: int = 0):
-        self.time_start = time_start
-        self.time_end = time_end
-
-    def transform(self, x: Timeseries, **params):
-        x_out = x.isel(time=slice(self.time_start, self.time_end))
-        return x_out
-
-
 class DeLagTargets(LimitedVariableTransformer):
     """Transformer that inverse lags of targets
 

@@ -1,23 +1,11 @@
 # /// script
-# requires-python = "==3.11.*"
+# requires-python = "==3.11.11"
 # dependencies = [
-#     "numpy>=1.26.4",
-#     "pandas>=2.2.3",
-#     "scipy>=1.15.2",
-#     "xarray>=2025.3.1",
-#     "modelskill>=1.2.0",
-#     "tensorflow==2.17.0",
-#     "mikeio>=2.4.0",
-#     "darts>=0.34.0",
-#     "plotly",
-#     "optuna>=4.2.1",
-#     "seaborn",
-#     "onnx==1.17.0",
-#     "onnxruntime==1.21.0",
-#     "skl2onnx==1.18.0",
-#     "blue_ml @ git+https://github.com/DHI/blue_ml-ops@0.0.5.1",
+#     "blue_ml @ git+https://github.com/DHI/blue_ml",
 # ]
 # ///
+# How to run
+# $uv run example.py config.json
 
 """
 Run a pre-trained Machine Learning model given a set of input vectors (files, dfs0)
@@ -272,7 +260,7 @@ def validate_config(config_data: dict) -> None:
         If there are any elements (keys) missing from the config, or if some elements seem somehow wrong, then
         an exception is thrown.
     """
-    required_keys = ["input", "output", "model"]
+    required_keys = ["model", "ensemble_members"]
     for key in required_keys:
         if key not in config_data:
             errmsg = f"Missing required JSON element '{key}' in config file"
@@ -287,6 +275,17 @@ def validate_config(config_data: dict) -> None:
             print(errmsg)
             raise AssertionError(errmsg)
 
+    io_config = config_data["ensemble_members"]
+    required_keys = ["input", "output"]
+    for key in required_keys:
+        for ensemble_member in io_config:
+            if key not in ensemble_member:
+                errmsg = (
+                    f"Missing required JSON element '{key}' in ensemble_members config"
+                )
+                print(errmsg)
+                raise AssertionError(errmsg)
+
     # if "$schema" in config_data:
     #    # TODO Fetch schema and test with eg jsonschema.validate
     return
@@ -294,52 +293,30 @@ def validate_config(config_data: dict) -> None:
 
 def read_apply_save(config_data):
     # Shorthand to model part:
-    model_config = config_data["model"]
+    ensemble_members = config_data["ensemble_members"]
 
-    is_ensemble = False
-    if "ensemble" in model_config:
-        is_ensemble = model_config["ensemble"]
-
-    if is_ensemble:
-        ensemble_properties = model_config["ensemble_properties"]
-
-        n_ensembles = len(ensemble_properties)
-
-        for k, v in ensemble_properties.items():
-            ENSEMBLE_MEMBER = v
-            timeseries, prediction_times = read_input(
-                config_data, ENSEMBLE_MEMBER=ENSEMBLE_MEMBER
-            )
-            prediction_data = apply_ml_model(
-                config_data=config_data, feature_data=timeseries
-            )  # feature_data.T results in failure, so no auto-transpose!
-
-            # Save file with prediction
-            save_prediction_file(
-                config_data=config_data,
-                prediction_data=prediction_data,
-                prediction_times=prediction_times,
-                ENSEMBLE_MEMBER=ENSEMBLE_MEMBER,
-            )
-
-        return None
-
-    else:
-        timeseries, prediction_times = read_input(config_data, ENSEMBLE_MEMBER=None)
+    for ensemble_member_config in ensemble_members:
+        timeseries, prediction_times = read_input(
+            config_data,
+            io_data=ensemble_member_config,
+        )
         prediction_data = apply_ml_model(
-            config_data=config_data, feature_data=timeseries
+            config_data=config_data,
+            feature_data=timeseries,
+            io_data=ensemble_member_config,
         )  # feature_data.T results in failure, so no auto-transpose!
 
         # Save file with prediction
         save_prediction_file(
-            config_data=config_data,
+            io_data=ensemble_member_config,
             prediction_data=prediction_data,
             prediction_times=prediction_times,
-            ENSEMBLE_MEMBER=None,
         )
 
+    return None
 
-def read_input(config_data: dict, ENSEMBLE_MEMBER=None) -> tuple[np.ndarray, pd.Index]:
+
+def read_input(config_data: dict, io_data: dict) -> tuple[np.ndarray, pd.Index]:
     """Parse input-related configuration parts, read time series data from files,
     creating input features for the ML model.
     "Time zero" (i=0) is defined as the time-of-last-measurement (after temporal resampling).
@@ -404,7 +381,7 @@ def read_input(config_data: dict, ENSEMBLE_MEMBER=None) -> tuple[np.ndarray, pd.
             errmsg = f"Config error: Cannot use imax<0, as that means that there is no foreacst. Got imax={imax}"
             break
 
-        for inputcfg in config_data["input"]:
+        for inputcfg in io_data["input"]:
             ds = None
             if "id" not in inputcfg:
                 errmsg = (
@@ -420,9 +397,6 @@ def read_input(config_data: dict, ENSEMBLE_MEMBER=None) -> tuple[np.ndarray, pd.
                 errmsg = f"CONFIG ERROR: Got input-dfs0 without 'filename' element: {inputcfg}"
                 break
             filename = dfs0["filename"]
-
-            if ENSEMBLE_MEMBER:
-                filename = filename.format(ENSEMBLE_MEMBER=ENSEMBLE_MEMBER)
 
             # cwd = os. getcwd();
             # filename = os.path.join(os.getcwd(), filename);
@@ -615,7 +589,9 @@ def read_input(config_data: dict, ENSEMBLE_MEMBER=None) -> tuple[np.ndarray, pd.
 #  DEFINE, READ and APPLY MODELS
 #
 ########################################
-def apply_ml_model(config_data: dict, feature_data: np.ndarray) -> np.ndarray:
+def apply_ml_model(
+    config_data: dict, feature_data: np.ndarray, io_data: dict
+) -> np.ndarray:
     errmsg = ""
     for _ in [1]:
         # Sanity check on input data: must have a 1-D array
@@ -674,7 +650,7 @@ def apply_ml_model(config_data: dict, feature_data: np.ndarray) -> np.ndarray:
             predict_data = scaler.inverse_transform(predict_data)
 
         # For now, we throw away all of the meta data.
-        item_name = config_data["output"][0]["dfs0"]["itemname"]
+        item_name = io_data["output"][0]["dfs0"]["itemname"]
         predict_data = transforms.DeLagTargets(target_base_name=item_name).transform(
             predict_data
         )
@@ -749,10 +725,9 @@ def apply_ml_model(config_data: dict, feature_data: np.ndarray) -> np.ndarray:
 
 
 def save_prediction_file(
-    config_data: dict,
+    io_data: dict,
     prediction_data: np.ndarray,
     prediction_times: np.ndarray,
-    ENSEMBLE_MEMBER=None,
 ) -> None:
     """Save ML prediction vector as dfs0 file.
 
@@ -766,16 +741,16 @@ def save_prediction_file(
         Vector with time values for time series - same shape as prediction_data
     """
 
-    if "output" not in config_data:
+    if "output" not in io_data:
         errmsg = "Missing entire output section in config"
         print(errmsg)
         raise (errmsg)
-    if len(config_data["output"]) == 0:
+    if len(io_data["output"]) == 0:
         errmsg = "Entire output section in config seems empty (no elements)"
         print(errmsg)
         raise (errmsg)
 
-    noutputs = len(config_data["output"])
+    noutputs = len(io_data["output"])
     # It is assumed that the outputs are columns of the prediction_data
     # So let's add a few sanity checks here:
     if len(prediction_data.shape) != 2:
@@ -800,7 +775,7 @@ def save_prediction_file(
     for ioutput in range(noutputs):
         print(f"Processing output {ioutput + 1} of {noutputs}")
 
-        outputconf = config_data["output"][ioutput]  # TODO: Loop over outputs?
+        outputconf = io_data["output"][ioutput]  # TODO: Loop over outputs?
         if "id" not in outputconf:
             errmsg = "Config error: Missing id-element in output"
             print(errmsg)
@@ -819,8 +794,6 @@ def save_prediction_file(
             raise (errmsg)
 
         outputfile = dfs0conf["filename"]
-        if ENSEMBLE_MEMBER:
-            outputfile = outputfile.format(ENSEMBLE_MEMBER=ENSEMBLE_MEMBER)
 
         itemname = id
         if "itemname" in dfs0conf:

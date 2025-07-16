@@ -24,6 +24,7 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
 
+    # TODO: Implement __init__ for empty dataset
     def __init__(
         self,
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
@@ -33,6 +34,7 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         self._ds = self._type_to_ds(data)
 
+    # TODO: Implement __init__ for empty dataset
     @staticmethod
     def _init_empty(item_class: ItemClass) -> TimeseriesData:
         """Initialize an empty dataset"""

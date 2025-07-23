@@ -326,6 +326,8 @@ def read_input(config_data: dict, io_data: dict) -> tuple[np.ndarray, pd.Index]:
     ----------
     config_data : dict
         JSON config data in Dict form, see schema.
+    io_data : dict
+        JSON config data of input/output info in Dict form, see schema.
 
     Returns
     -------
@@ -345,12 +347,6 @@ def read_input(config_data: dict, io_data: dict) -> tuple[np.ndarray, pd.Index]:
     # This will be a list of the actual features to use in the ML model.
     # The list will be ordered, and time series for all features will be appended to a single long input vector.
     use_features = []
-    feature_dataframes = {}  # noqa: F841
-    # Read features (input time series) may be scaled by other features and/or constant factors.
-    # Initially, we just store the info in lists of dicts feature => scaleby,
-    # and the actual scaling is then done in a second loop
-    use_scale_by_feature = []  # noqa: F841
-    use_scale_by_factor = []  # noqa: F841
     # We will also (for quick reference) assemble a dict of the actual read features, which can be used for scaling:
     available_scaling_features = {}
     # Measurements are "special" in the sense that they are "not forecasts".
@@ -600,14 +596,6 @@ def apply_ml_model(
             print("Reshaping features (is vector) to explicit 2D row vector")
             feature_data = feature_data.reshape(1, -1)
         print(f"Feature shape={feature_data.shape}")
-        if len(feature_data.shape) == 2 and feature_data.shape[0] == 1:
-            # This is the normal
-            pass
-        else:
-            # TODO: Fix dum-test of feature vector size!
-            pass
-            # errmsg=f"Expected 1D column-vector feature data, ie shape=(1,N), but got features with shape={feature_data.shape}."
-            # break
 
         if "model" not in config_data:
             errmsg = "Missing 'model' part of config: {config_data}"

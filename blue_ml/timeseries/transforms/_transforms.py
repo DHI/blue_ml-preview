@@ -478,9 +478,9 @@ class FFTHarmonics(LimitedVariableTransformer):
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
         item_names = self._get_items_to_transform(x_out)
-        assert all(
-            [isinstance(item, str) for item in item_names]
-        ), "For this transformer, items should be strings"
+        assert all([isinstance(item, str) for item in item_names]), (
+            "For this transformer, items should be strings"
+        )
 
         attributes = {}
         new_data = []
@@ -879,6 +879,7 @@ class DropVars(LimitedVariableTransformer):
         return x_out
 
 
+# TODO: Reconsider the fixed_names attr https://github.com/DHI/blue_ml/issues/90
 class _SkScalerWrapper(GenericVariableTransformer):
     """
     While we are technically able to use SkLearn scalers directly,
@@ -1277,18 +1278,18 @@ class DropEmptyAttrs(GenericVariableTransformer):
         for data_var in ts_out._ds.data_vars:
             attrs = ts_out._ds[data_var].attrs
 
-            for k in list(attrs.keys()):
+            for k in attrs.keys():
                 if attrs[k] is None:
-                    if self.replacevalue is None:
-                        del attrs[k]
-                    else:
+                    if self.replacevalue:
                         ts_out._ds[data_var].attrs[k] = self.replacevalue
-        for k in list(ts_out._ds.attrs.keys()):
+                    else:
+                        del attrs[k]
+        for k in ts_out._ds.attrs.keys():
             if ts_out._ds.attrs[k] is None:
-                if self.replacevalue is None:
-                    del ts_out._ds.attrs[k]
-                else:
+                if self.replacevalue:
                     ts_out._ds.attrs[k] = self.replacevalue
+                else:
+                    del ts_out._ds.attrs[k]
 
         ts_out._reset_targets_features()
         return ts_out

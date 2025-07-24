@@ -5,6 +5,9 @@ check: lint typecheck test doctest
 build: typecheck test
 	python -m build
 
+gitruff:
+	ruff format $(LIB) --check
+
 lint:
 	ruff check $(LIB)
 

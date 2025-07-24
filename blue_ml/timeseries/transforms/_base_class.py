@@ -1,7 +1,7 @@
-import pandas as pd
-
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Union
+
+import pandas as pd
 from sklearn.base import (
     BaseEstimator,
     OneToOneFeatureMixin,
@@ -64,7 +64,7 @@ def select_items_from_attrs(
                     items.append(name)
 
     if len(items) == 0:
-        raise ValueError("No items were found with matching attributes")
+        raise ValueError(f"No items were found with matching attributes {attr_equals}")
     return items
 
 

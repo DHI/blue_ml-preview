@@ -1,3 +1,3 @@
-from blue_ml.machinelearning.architectures.keras.keras import BlueLSTM, BlueDense
+from blue_ml.machinelearning.architectures.keras.keras import BlueDense, BlueLSTM
 
 __all__ = ["BlueLSTM", "BlueDense"]

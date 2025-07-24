@@ -1,14 +1,12 @@
-import optuna
-
 import numpy as np
-
-from sklearn.linear_model import LinearRegression, Ridge
+import optuna
 from sklearn.feature_selection import RFECV
+from sklearn.linear_model import LinearRegression, Ridge
 
-from blue_ml.timeseries import Timeseries
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,
 )
+from blue_ml.timeseries import Timeseries
 
 
 class BlueLinearModel(BlueRegressionModel):

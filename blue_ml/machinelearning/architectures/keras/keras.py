@@ -1,12 +1,13 @@
 from typing import Dict, List
-from tensorflow.keras.layers import Concatenate, Layer, Dense, LSTM  # type: ignore
-from tensorflow.keras import Model, Input, Sequential  # type: ignore
 
-from blue_ml.timeseries.timeseries import Timeseries
+from tensorflow.keras import Input, Model, Sequential  # type: ignore
+from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
+
 from blue_ml.machinelearning.architectures.keras.base_class import (
-    BlueKerasSequential,
     BlueKerasFunctional,
+    BlueKerasSequential,
 )
+from blue_ml.timeseries.timeseries import Timeseries
 
 
 def _process_kwargs(units, **kwargs):
@@ -225,36 +226,6 @@ class BlueLSTM(BlueKerasSequential):
         super().__init__(seq_model, timesteps_width=timesteps_width)
 
 
-class _BlueDenseOld(BlueKerasSequential):
-    """Dense neural network model
-
-    Parameters
-    ----------
-    units_per_layer : int or list(int), optional
-        Number of units per layer, by default [64, 64]
-        If a single value is passed, a single layer is created
-        Excludes the final Dense layer of 1 unit
-    activation : str or list(str), optional
-        Activation function for each layer, by default "relu"
-        If a single value is passed, the same activation is used for all layers
-    **kwargs : dict
-        Additional keyword arguments to be passed to the Dense layers
-    """
-
-    def __init__(self, units_per_layer=[64, 64], activation="relu", **kwargs):
-        seq_model_kwargs = _process_kwargs(
-            units=units_per_layer,
-            activation=activation,
-            **kwargs,
-        )
-
-        seq_model = _sequence_model(
-            Dense, add_final_dense=True, list_of_kwargs=seq_model_kwargs
-        )
-
-        super().__init__(seq_model, timesteps_width=1)
-
-
 class BlueDense(BlueKerasFunctional):
     """Dense neural network model
 
@@ -279,32 +250,35 @@ class BlueDense(BlueKerasFunctional):
 
     def __init__(
         self,
-        units_per_layer=[64, 64],
-        tree=["N", "N", "N"],
-        activation="relu",
+        units_per_layer: int = None,
+        tree: List[str] = None,
+        activation: str = "relu",
         **kwargs,
     ):
-        self.seq_model_kwargs = _process_kwargs(
-            units=units_per_layer,
-            activation=activation,
-            **kwargs,
-        )
-
-        # Set default tree
-        if tree is None:
-            tree = ["N"] * (len(self.seq_model_kwargs) + 1)
-
-        # QC
-        if len(tree) != len(self.seq_model_kwargs) + 1:
-            raise ValueError(
-                f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({len(self.seq_model_kwargs)})"
+        # Old init method
+        if all(x is not None for x in [units_per_layer, tree, activation]):
+            self.seq_model_kwargs = _process_kwargs(
+                units=units_per_layer,
+                activation=activation,
+                **kwargs,
             )
 
-        self.tree = tree
+            # Set default tree
+            if tree is None:
+                tree = ["N"] * (len(self.seq_model_kwargs) + 1)
+
+            # QC
+            if len(tree) != len(self.seq_model_kwargs) + 1:
+                raise ValueError(
+                    f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({len(self.seq_model_kwargs)})"
+                )
+
+            self.tree = tree
 
     def compile(self, series: Timeseries) -> None:
-        self.n_targets = series.n_targets
-        self.n_features = series.n_features
+        # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
+        self._target_names = series.targets.names
+        self._feature_names = series.features.names
 
         func_model = _functional_model(
             list_of_kwargs=self.seq_model_kwargs,
@@ -334,3 +308,105 @@ class BlueDense(BlueKerasFunctional):
             callbacks=callbacks,
             early_stopping_patience=early_stopping_patience,
         )
+
+    def _add(self, tree_type: str, units: int, activation: str):
+        """Add a layer to the model
+
+        Parameters
+        ----------
+        tree_type : str
+            Type of layer to be added, either "N" or "1"
+        units : int
+
+            Number of units in the layer
+        activation : str
+            Activation function for the layer
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the added layer
+        """
+
+        chain = BlueDense.__new__(BlueDense)
+        chain.tree = self.tree.copy()
+        chain.seq_model_kwargs = self.seq_model_kwargs.copy()
+        chain.tree.append(tree_type)
+        chain.seq_model_kwargs.append(
+            {
+                "units": units,
+                "activation": activation,
+            }
+        )
+        return chain
+
+    def add_multi(self, units: int = 64, activation: str = "relu"):
+        """Add a multi-output layer to the model
+
+        Parameters
+        ----------
+        units : int
+            Number of units in the layer
+        activation : str
+            Activation function for the layer.
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the added layer
+        """
+        return self._add("N", units, activation)
+
+    def add_uni(self, units: int = 64, activation: str = "relu"):
+        """Add a single-output layer to the model
+
+        Parameters
+        ----------
+        units : int
+            Number of units in the layer
+        activation : str
+            Activation function for the layer.
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the added layer
+        """
+        return self._add("1", units, activation)
+
+    @classmethod
+    def _start(cls, tree_type: str):
+        """Start a new BlueDense model with a given tree type
+
+        Parameters
+        ----------
+        tree_type : str
+            Type of tree to be used in the model, either "N" or "1"
+            "N" indicates that the branch will have one input per target
+            "1" indicates that the branch will have a single input shared by all targets
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the given tree type
+        """
+        chain = cls()
+        chain.tree = [tree_type]
+        chain.seq_model_kwargs = []
+        return chain
+
+    @classmethod
+    def start_multi(cls):
+        """Start a new BlueDense model with one input per target.
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with with one input per target.
+        """
+        return BlueDense._start("N")
+
+    @classmethod
+    def start_uni(cls):
+        """Start a new BlueDense model with a single input shared by all targets.
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with with a single input shared by all targets.
+        """
+        return BlueDense._start("1")

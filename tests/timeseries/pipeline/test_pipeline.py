@@ -1,4 +1,5 @@
 import numpy as np
+from blue_ml.timeseries import pipeline
 
 
 def test_pipeline_with_two_transforms(
@@ -52,3 +53,18 @@ def test_scaler_pipeline_has_inverse_transform(
 
     assert np.allclose(ts["a"].values, timeseries_of_integers["a"].values)
     assert np.allclose(ts["b"].values, timeseries_of_integers["b"].values)
+
+
+def test_write_read(tmpdir, pipeline_of_multiple_scalers, timeseries_of_integers):
+    filepath = tmpdir.mkdir("sub").join("test_write_read.zip")
+
+    pipeline_of_multiple_scalers.fit(timeseries_of_integers)
+    pipeline_of_multiple_scalers.write(filepath)
+    pipeline_from_memory = pipeline.read(filepath)
+
+    transformed_ts = pipeline_of_multiple_scalers.transform(timeseries_of_integers)
+    transformed_ts_mem = pipeline_from_memory.transform(timeseries_of_integers)
+
+    assert len(pipeline_of_multiple_scalers.steps) == len(pipeline_from_memory.steps)
+
+    assert np.allclose(transformed_ts_mem["a"].values, transformed_ts["a"].values)

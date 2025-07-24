@@ -4,6 +4,7 @@ import xarray as xr
 from pytest import fixture
 from blue_ml import Timeseries
 from blue_ml.config import CONFIG
+from blue_ml.timeseries.transforms import CastTransformer
 
 CONFIG.strict_source_seperator = False
 
@@ -546,6 +547,11 @@ def long_timeseries(long_df, long_single_col_df, simple_attributes):
         targets=long_single_col_df,
         attrs=simple_attributes,
     )
+
+
+@fixture
+def long_timeseries_32bit(long_timeseries):
+    return CastTransformer(dtype="float32").fit_transform(long_timeseries)
 
 
 @fixture

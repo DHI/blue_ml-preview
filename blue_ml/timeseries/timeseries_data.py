@@ -173,6 +173,8 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return self._item_class
 
     def __eq__(self, other: TimeseriesData) -> bool:
+        if not isinstance(other, TimeseriesData):
+            return False
         have_same_variables = (
             len(set(self.names).symmetric_difference(set(other.names))) == 0
         )

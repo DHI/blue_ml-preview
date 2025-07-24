@@ -380,6 +380,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         for name in self.targets.names:
             ds[name].attrs.update({"_vartype": ItemClass.TARGET.name.lower()})
 
+        # Convert any dict-type attributes to strings for netCDF compatibility
+        for var in ds.data_vars:
+            for attr_key, attr_val in ds[var].attrs.items():
+                if isinstance(attr_val, dict):
+                    ds[var].attrs[attr_key] = str(attr_val)
+        for attr_key, attr_val in ds.attrs.items():
+            if isinstance(attr_val, dict):
+                ds.attrs[attr_key] = str(attr_val)
+
         ds.to_netcdf(filename)
 
         # if ".nc" not in filename:

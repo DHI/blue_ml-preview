@@ -193,6 +193,8 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return self._as_array.to_series()
 
     def __eq__(self, other) -> bool:
+        if not isinstance(other, TimeseriesItem):
+            return False
         names_are_equal = self.name == other.name
         values_are_equal = np.allclose(self.values, other.values)
         time_is_equal = all(self.time == other.time)

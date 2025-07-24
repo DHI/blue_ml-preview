@@ -119,8 +119,11 @@ class TimeseriesData(
         for name, item_attrs in new_attrs.items():
             self._ds[name].attrs.update(item_attrs)
 
-    def attrs(self) -> Dict:
-        return {v: self._ds[v].attrs for v in self.names}
+    @property
+    def attrs(self) -> dict[str, dict]:
+        return {
+            name: self[name].attrs for name in self.names if len(self[name].attrs) > 0
+        }
 
     @attrs.setter
     def attrs(self, attrs: dict):

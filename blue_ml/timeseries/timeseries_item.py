@@ -3,15 +3,12 @@ from __future__ import annotations
 import os
 import sys
 from enum import Enum
-from typing import Dict, Iterable, Optional, Tuple, Union
+from typing import Iterable, Optional, Tuple, Union
 
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from enum import Enum
-from typing import Tuple, Union, Iterable, Optional
 
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
@@ -187,10 +184,10 @@ class TimeseriesItem(
 
     @property
     def attrs(self) -> dict[str, dict]:
-        return self._ds.attrs
+        return self.as_xarray().attrs
 
     def to_series(self) -> pd.Series:
-        return self._as_array.to_series()
+        return self.as_xarray().to_series()
 
     def __eq__(self, other) -> bool:
         if not isinstance(other, TimeseriesItem):

@@ -16,6 +16,8 @@ from blue_ml._utils import warn
 
 
 class _BaseFunctionsMixin:
+    _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+
     def copy(self):
         return deepcopy(self)
 
@@ -72,6 +74,12 @@ class _BaseFunctionsMixin:
         attrs_are_equal = self.attrs == other.attrs
 
         return vars_are_equal and values_are_equal and time_is_equal and attrs_are_equal
+
+    @property
+    def is_empty(self) -> bool:
+        equals_default_empty_ds = self._ds.equals(self._empty_ds)
+        has_no_variables = len(self._ds.data_vars) == 0
+        return equals_default_empty_ds or has_no_variables
 
 
 class _TSDataFormatMapperMixin:

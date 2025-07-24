@@ -178,6 +178,8 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         have_same_variables = (
             len(set(self.names).symmetric_difference(set(other.names))) == 0
         )
+        if not have_same_variables:
+            return False
         values_are_equal = all(
             [np.allclose(self[name].values, other[name].values) for name in self.names]
         )

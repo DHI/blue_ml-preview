@@ -1,4 +1,5 @@
 from enum import Enum
+
 from blue_ml.machinelearning import architectures
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 
@@ -10,6 +11,7 @@ class BlueArchitecture(Enum):
     GradientBoosting = "BlueGBoost"
     KerasDense = "BlueDense"
     KerasLSTM = "BlueLSTM"
+    BlueOnnx = "BlueOnnx"
 
 
 class Interface:

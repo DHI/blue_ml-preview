@@ -1,12 +1,10 @@
-import pandas as pd
+from typing import Tuple, Union
+
 import numpy as np
-
-from typing import Union, Tuple
-
-from statsmodels.tsa.stattools import ccf
-from sklearn.metrics import mean_squared_error
-
+import pandas as pd
 import statsmodels.api as sm
+from sklearn.metrics import mean_squared_error
+from statsmodels.tsa.stattools import ccf
 
 from blue_ml.timeseries import Timeseries
 

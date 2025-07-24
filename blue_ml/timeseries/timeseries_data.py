@@ -4,24 +4,27 @@ import os
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
+from collections.abc import Iterable
+from typing import Dict, List, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
 
-from collections.abc import Iterable
-from typing import Dict, List, Union
-
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
 )
-from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemClass
+from blue_ml.timeseries.timeseries_item import ItemClass, TimeseriesItem
 
 
 class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     """Class for subset of timeseries data (targets or features)"""
 
+    _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+
+    # TODO: Implement __init__ for empty dataset
     def __init__(
         self,
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
@@ -30,6 +33,15 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         self._item_class = item_class
 
         self._ds = self._type_to_ds(data)
+
+    # TODO: Implement __init__ for empty dataset
+    @staticmethod
+    def _init_empty(item_class: ItemClass) -> TimeseriesData:
+        """Initialize an empty dataset"""
+        cls = TimeseriesData.__new__(TimeseriesData)
+        cls._item_class = item_class
+        cls._ds = TimeseriesData._empty_ds
+        return cls
 
     def contains_item(self, name: str) -> bool:
         return name in self.names
@@ -67,6 +79,16 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             tsd._ds = self._ds[key]
             return tsd
 
+    def __iter__(self):
+        self._pointer = 0
+        return self
+
+    def __next__(self):
+        self._pointer += 1
+        if self._pointer < (len(self.names) + 1):
+            return self.to_dataframe().iloc[:, self._pointer - 1]
+        raise StopIteration
+
     def to_dataframe(self) -> pd.DataFrame:
         return self._ds.to_dataframe()
 
@@ -99,7 +121,7 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     @property
     def time(self) -> pd.DatetimeIndex:
-        return self._ds.time
+        return self.to_dataframe().index
 
     @property
     def shape(self) -> pd.DatetimeIndex:
@@ -110,8 +132,41 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return list(self._ds.data_vars)
 
     @property
+    def features(self) -> TimeseriesData:
+        if self.item_class == ItemClass.TARGET:
+            return self._init_empty(ItemClass.FEATURE)
+        else:
+            return self
+
+    @property
+    def targets(self) -> TimeseriesData:
+        if self.item_class == ItemClass.FEATURE:
+            return self._init_empty(ItemClass.TARGET)
+        else:
+            return self
+
+    @property
+    def n_features(self) -> int:
+        if self.item_class == ItemClass.TARGET:
+            return 0
+        else:
+            return len(self.names)
+
+    @property
+    def n_targets(self) -> int:
+        if self.item_class == ItemClass.FEATURE:
+            return 0
+        else:
+            return len(self.names)
+
+    @property
     def values(self) -> List[str]:
         return self._ds.to_dataframe().values
+
+    @values.setter
+    def values(self, values: np.ndarray) -> None:
+        for i, data_var in enumerate(self.names):
+            self._ds[data_var].values = values[:, i]
 
     @property
     def item_class(self) -> ItemClass:

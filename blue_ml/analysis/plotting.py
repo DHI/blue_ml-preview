@@ -1,7 +1,6 @@
+import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
-
-import matplotlib.pyplot as plt
 from scipy.optimize import minimize_scalar
 
 from blue_ml.analysis import fit_smooth_curve

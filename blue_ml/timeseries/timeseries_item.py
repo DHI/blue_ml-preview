@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import os
 import sys
+from enum import Enum
+from typing import Dict, Iterable, Optional, Tuple, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from enum import Enum
-from typing import Dict, Tuple, Union, Iterable, Optional
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
@@ -16,21 +16,19 @@ else:
     from typing import Self
 
 from xarray.core.formatting_html import (
-    coord_section,
     OrderedDict,
-    format_dims,
-    array_section,
-    index_section,
-    attr_section,
-    _obj_repr,
     _get_indexes_dict,
+    _obj_repr,
+    array_section,
+    attr_section,
+    coord_section,
+    format_dims,
+    index_section,
 )
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 from blue_ml.config import CONFIG
-
-
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,

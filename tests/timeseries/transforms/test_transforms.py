@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from blue_ml import Timeseries
+from blue_ml.timeseries import transforms
 from blue_ml.timeseries.transforms import (
     AppliedFunction,
     FFTHarmonics,
@@ -431,3 +432,26 @@ class TestScalers:
         ts_iT = trans.inverse_transform(ts_T)
 
         assert simple_timeseries == ts_iT
+
+    @pytest.mark.parametrize(
+        "trans",
+        [
+            StandardScaler(),
+            MinMaxScaler(),
+            RobustScaler(),
+            MaxAbsScaler(),
+            QuantileTransformer(),
+            PowerTransformer(),
+        ],
+    )
+    def test_write_read(self, tmpdir, trans, simple_timeseries):
+        filepath = tmpdir.mkdir("sub").join("test_write_read.zip")
+        trans.fit(simple_timeseries)
+
+        trans.write(filepath)
+        trans_mem = transforms.read(filepath)
+
+        ts_T = trans.transform(simple_timeseries)
+        ts_T_mem = trans_mem.transform(simple_timeseries)
+
+        assert np.allclose(ts_T.values, ts_T_mem.values)

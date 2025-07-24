@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import numpy as np
+from typing import TYPE_CHECKING, Literal, Union
 
-import seaborn as sns
 import matplotlib.pyplot as plt
+import numpy as np
 import plotly.graph_objects as go
-
-from typing import Literal, Union, TYPE_CHECKING
+import seaborn as sns
 
 if TYPE_CHECKING:
     from blue_ml.timeseries import Timeseries

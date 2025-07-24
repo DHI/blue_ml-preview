@@ -27,8 +27,8 @@ class BlueKerasSequential(BlueMLModel):
         callbacks=None,
         early_stopping_patience=2,
     ):
-        self.n_targets = series.n_targets
-        self.targets_names = series.targets.names
+        self._target_names = series.targets.names
+        self._feature_names = series.features.names
         if callbacks is None:
             monitor = "loss"
             if series_val is not None:
@@ -59,9 +59,6 @@ class BlueKerasSequential(BlueMLModel):
         )
 
     def predict(self, series: Timeseries):
-        # Convert Ts and TsItem to Ts. Avoids errors when calling series.features
-        series = Timeseries(series)
-
         # Create windowed dataset
         ts_window = self.window.make_dataset(series.features.values, shuffle=False)
 
@@ -74,7 +71,7 @@ class BlueKerasSequential(BlueMLModel):
         nd_pred = nd_pred.reshape(-1, self.n_targets)
         # To Dataframe
         ## Column names
-        column_labels = list(self.targets_names)
+        column_labels = list(self.target_names)
 
         # To Timeseries
         ## Use input timeseries as template
@@ -116,8 +113,8 @@ class BlueKerasFunctional(BlueMLModel):
         callbacks=None,
         early_stopping_patience=2,
     ):
-        self.n_targets = series.n_targets
-        self.targets_names = series.targets.names
+        self._target_names = series.targets.names
+        self._feature_names = series.features.names
         # TODO: Implement callbacks
         # if callbacks is None:
         #     monitor = "loss"
@@ -136,6 +133,8 @@ class BlueKerasFunctional(BlueMLModel):
             self.output_names[i]: series.targets.values[:, i]
             for i in range(self.n_outputs)
         }
+        if self.n_targets == 1:
+            y_train = list(y_train.values())
 
         if series_val is not None:
             raise NotImplementedError(
@@ -152,15 +151,13 @@ class BlueKerasFunctional(BlueMLModel):
         )
 
     def predict(self, series: Timeseries):
-        # Convert Ts and TsItem to Ts. Avoids errors when calling series.features
-        series = Timeseries(series)
-
+        X_ = series.features.values
         # Predict
         ## Get data
         if self.tree[0] == "1":
-            x_pred = [series.features.values]
+            x_pred = [X_]
         else:
-            x_pred = [series.features.values] * self.n_targets
+            x_pred = [X_] * self.n_targets
         ## Predict
         nd_pred = np.array(
             self.model.predict(x_pred)
@@ -170,17 +167,11 @@ class BlueKerasFunctional(BlueMLModel):
             self.n_targets, -1
         ).T  # shape(sequence length, n_targets)
 
-        # Crete output timeseries
-        ## Column names
-        column_labels = list(self.targets_names)
-
         # To Timeseries
         ## Use input timeseries as template
-        ts_pred = series.copy()
-        ## Remove any targets in timeseries, if any
-        ts_pred = ts_pred.drop(ts_pred.targets.names)
+        ts_pred = Timeseries(features=series.features.to_dataframe())
         ## Populate targets
-        ts_pred.add_targets(nd_pred, names=column_labels, time=ts_pred.time)
+        ts_pred.add_targets(nd_pred, names=self.target_names, time=ts_pred.time)
 
         return ts_pred
 

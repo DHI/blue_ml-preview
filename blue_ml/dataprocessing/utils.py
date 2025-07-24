@@ -1,21 +1,17 @@
 import os
 import re
-import warnings
-
-import xarray as xr
-import pandas as pd
-import numpy as np
+from fnmatch import fnmatch
+from typing import Any, Dict, List, Literal, Optional, Union
 
 import matplotlib.pyplot as plt
-
-from typing import List, Literal, Optional, Union, Dict, Any
-
+import numpy as np
+import pandas as pd
+import xarray as xr
 from darts import TimeSeries as DartsTimeSeries
 from sklearn.decomposition import PCA
-from fnmatch import fnmatch
-
 
 from blue_ml.dataprocessing.variables import variable_dictionary
+from blue_ml._utils import warn
 
 
 def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):
@@ -202,7 +198,7 @@ def prune_variables(
                 return chosen_models[0]
             else:
                 chosen_model = models[0]
-                warnings.warn(
+                warn(
                     f"Multiple available models found and none is prioritized. Choosing {chosen_model} for {variable}",
                     UserWarning,
                 )

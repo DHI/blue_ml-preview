@@ -36,7 +36,7 @@ def fit_lstm_model(ts_for_training):
 
 @fixture
 def fit_dense_nn_model(ts_for_training):
-    dense_nn_model = BlueDense(units_per_layer=[12, 24])
+    dense_nn_model = BlueDense.start_multi().add_multi(12).add_multi(24)
     dense_nn_model.fit(ts_for_training)
     return dense_nn_model
 

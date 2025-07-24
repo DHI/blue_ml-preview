@@ -271,16 +271,6 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
         return x_out
 
 
-class SelectTime(GenericVariableTransformer):
-    def __init__(self, time_start: int = None, time_end: int = 0):
-        self.time_start = time_start
-        self.time_end = time_end
-
-    def transform(self, x: Timeseries, **params):
-        x_out = x.isel(time=slice(self.time_start, self.time_end))
-        return x_out
-
-
 class DeLagTargets(LimitedVariableTransformer):
     """Transformer that inverse lags of targets
 
@@ -889,6 +879,7 @@ class DropVars(LimitedVariableTransformer):
         return x_out
 
 
+# TODO: Reconsider the fixed_names attr https://github.com/DHI/blue_ml/issues/90
 class _SkScalerWrapper(GenericVariableTransformer):
     """
     While we are technically able to use SkLearn scalers directly,
@@ -1287,18 +1278,18 @@ class DropEmptyAttrs(GenericVariableTransformer):
         for data_var in ts_out._ds.data_vars:
             attrs = ts_out._ds[data_var].attrs
 
-            for k in list(attrs.keys()):
+            for k in attrs.keys():
                 if attrs[k] is None:
-                    if self.replacevalue is None:
-                        del attrs[k]
-                    else:
+                    if self.replacevalue:
                         ts_out._ds[data_var].attrs[k] = self.replacevalue
-        for k in list(ts_out._ds.attrs.keys()):
+                    else:
+                        del attrs[k]
+        for k in ts_out._ds.attrs.keys():
             if ts_out._ds.attrs[k] is None:
-                if self.replacevalue is None:
-                    del ts_out._ds.attrs[k]
-                else:
+                if self.replacevalue:
                     ts_out._ds.attrs[k] = self.replacevalue
+                else:
+                    del ts_out._ds.attrs[k]
 
         ts_out._reset_targets_features()
         return ts_out

@@ -817,7 +817,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return ts
 
     def _reset_targets_features(self):
-        """Solves an  issue whewre features/targets._ds does not reflect Timeseries._ds"""
+        """TODO: improve Timeseries vs TimeseriesData dependancies.
+        Solves an  issue whewre features/targets._ds does not reflect Timeseries._ds"""
         if not self.features.is_empty:
             new_features = self._ds[self.features.names]
             self.features = TimeseriesData(new_features, ItemClass.FEATURE)
@@ -975,18 +976,18 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             overwrite=overwrite,
         )
 
-    def drop(ts, values: Union[str, List[str]], inplace: bool = False) -> Timeseries:
+    def drop(ts, names: Union[str, List[str]], inplace: bool = False) -> Timeseries:
         # As per https://github.com/DHI/blue_ml/issues/25, currently target/feature names are handled independantly of the data
         if not inplace:
             ts = ts.copy()
-        ts._ds = ts._ds.drop_vars(values)
+        ts._ds = ts._ds.drop_vars(names)
 
         if ts.features is not None:
             features_to_keep = [
                 num for num in ts.features.names if num in ts._ds.data_vars
             ]
             features_to_drop = set(ts.features.names).difference(set(features_to_keep))
-            if len(features_to_drop) > 0 and ts.features is not None:
+            if len(features_to_drop) > 0:
                 ts.features = ts.features.drop(features_to_drop)
 
         if ts.targets is not None:
@@ -994,7 +995,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 num for num in ts.targets.names if num in ts._ds.data_vars
             ]
             targets_to_drop = set(ts.targets.names).difference(set(targets_to_keep))
-            if len(targets_to_drop) > 0 and ts.targets is not None:
+            if len(targets_to_drop) > 0:
                 ts.targets = ts.targets.drop(targets_to_drop)
 
         ts._validate_data()

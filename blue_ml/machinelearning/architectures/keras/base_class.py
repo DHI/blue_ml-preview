@@ -3,7 +3,7 @@ import tensorflow as tf
 
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
-from blue_ml.timeseries import Timeseries, TimeseriesData
+from blue_ml.timeseries import Timeseries
 
 
 class BlueKerasSequential(BlueMLModel):
@@ -59,9 +59,6 @@ class BlueKerasSequential(BlueMLModel):
         )
 
     def predict(self, series: Timeseries):
-        # Convert Ts and TsItem to Ts. Avoids errors when calling series.features
-        # series = Timeseries(series)
-
         # Create windowed dataset
         ts_window = self.window.make_dataset(series.features.values, shuffle=False)
 
@@ -170,15 +167,11 @@ class BlueKerasFunctional(BlueMLModel):
             self.n_targets, -1
         ).T  # shape(sequence length, n_targets)
 
-        # Crete output timeseries
-        ## Column names
-        column_labels = list(self.target_names)
-
         # To Timeseries
         ## Use input timeseries as template
         ts_pred = Timeseries(features=series.features.to_dataframe())
         ## Populate targets
-        ts_pred.add_targets(nd_pred, names=column_labels, time=ts_pred.time)
+        ts_pred.add_targets(nd_pred, names=self.target_names, time=ts_pred.time)
 
         return ts_pred
 

@@ -23,7 +23,6 @@ from blue_ml.timeseries.transforms._transforms import (
     Resample,
     RobustScaler,
     Scale,
-    SelectTime,
     StandardScaler,
     TimeAsFeature,
 )
@@ -37,7 +36,6 @@ __all__ = [
     "CrossCorrelatedFeatures",
     "IncludeTemporalDifference",
     "IncludeLaggedFeatures",
-    "SelectTime",
     "AssertNames",
     "Resample",
     "Rename",

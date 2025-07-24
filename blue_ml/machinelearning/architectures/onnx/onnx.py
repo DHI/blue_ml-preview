@@ -14,11 +14,11 @@ class _OnnxEstimator:
     """We need a BlueOnnx.model with a predict() method.
     Since ONNX does not have a predict method, we create a wrapper class."""
 
-    def __init__(self, onx):
-        self.onx = onx
+    def __init__(self, onnx: onnx.ModelProto):
+        self.onnx = onnx
 
-    def predict(self, series):
-        session = InferenceSession(self.onx.SerializeToString())
+    def predict(self, series: Timeseries) -> np.ndarray:
+        session = InferenceSession(self.onnx.SerializeToString())
         # TODO: check item_type
         pred = session.run(None, {"X": series})[0]
         return pred
@@ -31,53 +31,53 @@ class BlueOnnx(BlueMLModel):
     It inherits from BlueMLModel and implements the required methods.
     """
 
-    def __init__(self, onx, _feature_names=None, _target_names=None):
-        # self.model = onx
+    def __init__(self, onnx, _feature_names=None, _target_names=None):
+        # self.model = onnx
         self._use_rfecv = False
 
-        self.model = _OnnxEstimator(onx)
+        self.model = _OnnxEstimator(onnx)
 
     @classmethod
-    def from_blue_model(cls, model: BlueMLModel):
+    def from_blue_model(cls, model: BlueMLModel) -> "BlueOnnx":
         """For SKLearn-based BlueML models, convert to ONNX model."""
         cls.validate_input_model(model)
 
         # Input shape (time, feautres) for ONNX
         initial_type = cls.get_initial_type(model)
 
-        onx = to_onnx(model.model, initial_types=initial_type)
+        onnx_model = to_onnx(model.model, initial_types=initial_type)
 
-        blueonx = cls(onx)
-        blueonx._feature_names = model._feature_names
-        blueonx._target_names = model._target_names
+        blueonnx = cls(onnx_model)
+        blueonnx._feature_names = model._feature_names
+        blueonnx._target_names = model._target_names
 
-        return blueonx
+        return blueonnx
 
     def fit(self, series: Timeseries):
         raise NotImplementedError("ONNX models do not support fit method.")
 
-    def to_file(self, path: str):
+    def to_file(self, path: str) -> None:
         """
         Save the ONNX model to a file.
         Args:
             path (str): Path to save the ONNX model.
         """
         with open(path, "wb") as f:
-            f.write(self.model.onx.SerializeToString())
+            f.write(self.model.onnx.SerializeToString())
 
     @classmethod
-    def from_file(cls, path: str):
+    def from_file(cls, path: str) -> "BlueOnnx":
         """
         Load the ONNX model from a file.
         Args:
             path (str): Path to load the ONNX model from.
         """
-        onx = onnx.load(path)
+        onnx_model = onnx.load(path)
 
-        return cls(onx)
+        return cls(onnx_model)
 
     @staticmethod
-    def get_initial_type(blueml_model):
+    def get_initial_type(blueml_model: BlueMLModel) -> list:
         """For compatibility, ONNX requires the input data as float32."""
         features_dtypes = blueml_model._feature_dtypes
         features_dtype_unique = set(features_dtypes.values())
@@ -94,7 +94,7 @@ class BlueOnnx(BlueMLModel):
         return initial_type
 
     @staticmethod
-    def validate_input_model(model):
+    def validate_input_model(model: BlueMLModel):
         if not isinstance(model, BlueMLModel):
             raise TypeError("model must be an instance of BlueMLModel")
         if not isinstance(model.model, BaseEstimator):

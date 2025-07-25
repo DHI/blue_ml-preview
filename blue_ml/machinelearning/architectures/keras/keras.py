@@ -301,8 +301,8 @@ class BlueDense(BlueKerasFunctional):
         self.compile(series)
 
         super().fit(
-            series=series,
-            series_val=series_val,
+            ts=series,
+            ts_val=series_val,
             batch_size=batch_size,
             epochs=epochs,
             callbacks=callbacks,

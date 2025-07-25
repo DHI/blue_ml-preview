@@ -50,6 +50,8 @@ class BlueOnnx(BlueMLModel):
         blueonnx = cls(onnx_model)
         blueonnx._feature_names = model._feature_names
         blueonnx._target_names = model._target_names
+        blueonnx._train_ts = model._train_ts
+        blueonnx._test_ts = model._test_ts
 
         return blueonnx
 
@@ -80,6 +82,7 @@ class BlueOnnx(BlueMLModel):
     def get_initial_type(blueml_model: BlueMLModel) -> list:
         """For compatibility, ONNX requires the input data as float32."""
         features_dtypes = blueml_model._feature_dtypes
+
         features_dtype_unique = set(features_dtypes.values())
         if not len(features_dtype_unique) == 1:
             raise ValueError("All features must have the same dtype.")
@@ -89,7 +92,7 @@ class BlueOnnx(BlueMLModel):
             raise ValueError("Features must be of type float32.")
 
         # Input shape (time, feautres) for ONNX
-        initial_type = [("X", FloatTensorType([None, len(features_dtypes)]))]
+        initial_type = [("X", FloatTensorType([None, blueml_model.n_features]))]
 
         return initial_type
 

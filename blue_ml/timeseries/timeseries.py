@@ -426,6 +426,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         for name in self.targets.names:
             ds[name].attrs.update({"_vartype": ItemClass.TARGET.name.lower()})
 
+        # Convert any dict-type attributes to strings for netCDF compatibility
+        for var in ds.data_vars:
+            for attr_key, attr_val in ds[var].attrs.items():
+                if isinstance(attr_val, dict):
+                    ds[var].attrs[attr_key] = str(attr_val)
+        for attr_key, attr_val in ds.attrs.items():
+            if isinstance(attr_val, dict):
+                ds.attrs[attr_key] = str(attr_val)
+
         if filename.split(".")[-1] != "nc":
             filename = filename + ".nc"
 
@@ -951,12 +960,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             drop=drop,
             **indexers_kwargs,
         )
-        ts_out = Timeseries()
-        if not self.features.is_empty:
-            ts_out.add_features(ds[self.features.names])
-        if not self.targets.is_empty:
-            ts_out.add_targets(ds[self.targets.names])
-        return ts_out
+        return Timeseries(
+            features=ds[self.features.names],
+            targets=ds[self.targets.names],
+            attrs=self.attrs,
+        )
 
     def isel(
         self,
@@ -968,12 +976,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         ds = self.as_xarray().isel(
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
-        ts_out = Timeseries()
-        if not self.features.is_empty:
-            ts_out.add_features(ds[self.features.names])
-        if not self.targets.is_empty:
-            ts_out.add_targets(ds[self.targets.names])
-        return ts_out
+        return Timeseries(
+            features=ds[self.features.names],
+            targets=ds[self.targets.names],
+            attrs=self.attrs,
+        )
 
     @property
     def n_features(self) -> int:

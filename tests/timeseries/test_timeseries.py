@@ -220,10 +220,10 @@ def test_init_ts_from_dataframe(simple_df):
 
 
 def test_write_read(tmpdir, simple_timeseries_with_attrs):
-    filepath = tmpdir.mkdir("sub").join("test_write_read.nc")
+    filepath = str(tmpdir.mkdir("sub").join("test_write_read.nc"))
     simple_timeseries_with_attrs.write(filepath)
     ts_read = Timeseries.read(filepath)
-    assert ts_read._ds.equals(simple_timeseries_with_attrs._ds)
+    assert ts_read.as_xarray().equals(simple_timeseries_with_attrs.as_xarray())
 
 
 def test_shape(simple_timeseries):

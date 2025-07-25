@@ -58,9 +58,18 @@ class BlueMLModel(ABC, MLUtilsMixin):
     ):
         self.train_test_split(ts)
 
+        self._target_names = self._train_ts.targets.names
+        self._feature_names = self._train_ts.features.names
+        # Onnx requires dtypes
+        self._feature_dtypes = {
+            d: v for d, v in self._train_ts.features._ds.dtypes.items()
+        }
+        self._target_dtypes = {
+            d: v for d, v in self._train_ts.targets._ds.dtypes.items()
+        }
+
         X_ = self._train_ts.features.values
         y_ = self._train_ts.targets.values
-
         if y_.shape[1] == 1:
             y_ = y_.ravel()
 
@@ -160,19 +169,7 @@ class BlueMLModel(ABC, MLUtilsMixin):
 
     # Sort of duplicate for the above, but this isn't on the dictionary
     def write(self, filename: str):
-        """Export the model to a file
-
-        Uses the `pickle` module to write the model to a file.
-
-        Parameters
-        ----------
-        filename : str
-            File to write to
-
-        Returns
-        -------
-        None
-        """
+        """ """
         ZipIO.write_zip(filename, {"blue_ml_model": self})
 
     @property

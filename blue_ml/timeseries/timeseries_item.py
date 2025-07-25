@@ -187,6 +187,9 @@ class TimeseriesItem(
     def to_series(self) -> pd.Series:
         return self.as_xarray().to_series()
 
+    def as_xarray(self) -> xr.DataArray:
+        return self._ds
+
     def __eq__(self, other) -> bool:
         if not isinstance(other, TimeseriesItem):
             return False

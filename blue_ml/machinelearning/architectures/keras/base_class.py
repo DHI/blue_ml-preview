@@ -109,15 +109,19 @@ class BlueKerasFunctional(BlueMLModel):
 
     def fit(
         self,
-        series: Timeseries,
-        series_val: Timeseries = None,
+        ts: Timeseries,
+        ts_val: Timeseries = None,
         batch_size=32,
         epochs=20,
         callbacks=None,
         early_stopping_patience=2,
     ):
-        self._target_names = series.targets.names
-        self._feature_names = series.features.names
+        self.train_test_split(ts)
+        train_features = self._train_ts.features
+        train_targets = self._train_ts.targets
+
+        self._target_names = train_targets.names
+        self._feature_names = train_features.names
         # TODO: Implement callbacks
         # if callbacks is None:
         #     monitor = "loss"
@@ -128,18 +132,18 @@ class BlueKerasFunctional(BlueMLModel):
         #     )
         #     callbacks = [early_stopping]
         if self.tree[0] == "1":
-            x_train = [series.features.values]
+            x_train = [train_features.values]
         else:
-            x_train = [series.features.values] * self.n_targets
+            x_train = [train_features.values] * self.n_targets
 
         y_train = {
-            self.output_names[i]: series.targets.values[:, i]
+            self.output_names[i]: train_targets.values[:, i]
             for i in range(self.n_outputs)
         }
         if self.n_targets == 1:
             y_train = list(y_train.values())
 
-        if series_val is not None:
+        if ts_val is not None:
             raise NotImplementedError(
                 "Validation data not implemented for multi-output models"
             )
@@ -150,11 +154,13 @@ class BlueKerasFunctional(BlueMLModel):
             batch_size=batch_size,
             epochs=epochs,
             # callbacks=callbacks,
-            # validation_data=series_val,
+            # validation_data=ts_val,
         )
 
-    def predict(self, series: Timeseries):
-        X_ = series.features.values
+    def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False):
+        ts = self._set_ts_for_prediction(ts, use_test)
+
+        X_ = ts.features.values
         # Predict
         ## Get data
         if self.tree[0] == "1":
@@ -172,7 +178,7 @@ class BlueKerasFunctional(BlueMLModel):
 
         # To Timeseries
         ## Use input timeseries as template
-        ts_pred = Timeseries(features=series.features.to_dataframe())
+        ts_pred = Timeseries(features=ts.features.to_dataframe())
         ## Populate targets
         ts_pred.add_targets(nd_pred, names=self.target_names, time=ts_pred.time)
 

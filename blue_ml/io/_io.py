@@ -24,6 +24,8 @@ from typing import Any, Dict
 
 import numpy as np
 import onnx
+import pandas as pd
+import xarray as xr
 from keras.src.models.functional import Functional
 from keras.src.models.sequential import Sequential
 from keras.src.saving import saving_lib
@@ -50,6 +52,8 @@ class _EncodeDecode(ABC):
     MODELPATH = "FILEPATH:"
 
     _safe_modules = {
+        "xarray.Dataset",
+        "xarray.DataArray",
         "blue_ml.timeseries.transforms._transforms",
         "mikeio.eum._eum",
         "numpy.core.multiarray",
@@ -231,6 +235,19 @@ class BlueEncoder(json.JSONEncoder):
             return {"__ndarray__": obj.tolist()}
         elif isinstance(obj, slice):
             return SerializeSlice.encode(obj)
+        # Handling for datetime objects
+        elif isinstance(obj, datetime):
+            return {"__datetime__": obj.isoformat()}
+        elif isinstance(obj, pd.Timestamp):
+            return {"__pd_timestamp__": obj.isoformat()}
+        # Handling for xarray objects
+        elif isinstance(obj, xr.Dataset):
+            return {"__xr_dataset__": obj.to_dict()}
+        elif isinstance(obj, xr.DataArray):
+            return {"__xr_dataarray__": obj.to_dict()}
+        # Handling for pandas objects
+        elif isinstance(obj, pd.DatetimeIndex):
+            return {"__pd_datetimeindex__": obj.to_list()}
 
         # Handling for custom classes
         if Pipeline in obj.__class__.__mro__ or any(
@@ -311,6 +328,24 @@ class BlueDecoder(json.JSONDecoder):
             dct = SerializeSlice.decode(dct)
             return dct
 
+        # datetime objects
+        if "__datetime__" in dct:
+            return datetime.fromisoformat(dct["__datetime__"])
+
+        if "__pd_timestamp__" in dct:
+            return pd.Timestamp(dct["__pd_timestamp__"])
+
+        # xarray objects
+        if "__xr_dataset__" in dct:
+            return xr.Dataset.from_dict(dct["__xr_dataset__"])
+
+        if "__xr_dataarray__" in dct:
+            return xr.DataArray.from_dict(dct["__xr_dataarray__"])
+
+        # pandas objects
+        if "__pd_datetimeindex__" in dct:
+            return pd.DatetimeIndex(dct["__pd_datetimeindex__"])
+
         if "__ndarray__" in dct:
             dct = np.array(dct["__ndarray__"])
             return dct
@@ -352,6 +387,22 @@ class ZipIO:
             for key, value in objects.items():
                 # Serialize object to json
                 # We have a special case were we seperate the model from the json object
+
+                is_blueml_model = isinstance(
+                    value,
+                    getattr(
+                        sys.modules["blue_ml.machinelearning.architectures.base_class"],
+                        "BlueMLModel",
+                    ),
+                )
+
+                # BlueML models store the train and test data. Storing it as a Timeseries causes
+                # problems during serialization, so they are stored as xarray.Dataset, which needs to be
+                # converted back when reading
+                if is_blueml_model:
+                    value._train_ts = value._train_ts.as_xarray()
+                    value._test_ts = value._test_ts.as_xarray()
+
                 json_obj = json.dumps(value, indent=4, cls=BlueEncoder)
 
                 # Part 1: json_obj
@@ -359,13 +410,7 @@ class ZipIO:
                     # Save to zip file
                     fwrite.write(json_obj.encode("utf-8"))
 
-                if isinstance(
-                    value,
-                    getattr(
-                        sys.modules["blue_ml.machinelearning.architectures.base_class"],
-                        "BlueMLModel",
-                    ),
-                ):
+                if is_blueml_model:
                     model = value.model
                     ZipIO._write_model_to_zip(model, zipf, key)
 
@@ -398,6 +443,9 @@ class ZipIO:
 
     @staticmethod
     def read_zip(filepath: str) -> Dict:
+        # Import here to avoid circular imports
+        from blue_ml import Timeseries
+
         with zipfile.ZipFile(filepath, "r") as zipf:
             # Ensure that the zip file is a blue_ml file (.bmf) object
             ZipIO.verify_zip(zipf)
@@ -415,6 +463,26 @@ class ZipIO:
                     zip_obj = zipf.read(filename_json).decode("utf-8")
                     data = BlueDecoder(zipf=zipf).decode(zip_obj)
 
-                    objects[name] = data["__object__"]
+                    # BlueML models store the train and test data. Storing it as a Timeseries causes
+                    # problems during serialization, so they are stored as xarray.Dataset, which needs to be
+                    # converted back when reading
+                    obj = data["__object__"]
+                    if name == "blue_ml_model":
+                        train_ds = obj._train_ts
+                        test_ds = obj._test_ts
+                        feature_names = obj._feature_names
+                        target_names = obj._target_names
+                        obj._train_ts = Timeseries(
+                            train_ds,
+                            feature_names=feature_names,
+                            target_names=target_names,
+                        )
+                        obj._test_ts = Timeseries(
+                            test_ds,
+                            feature_names=feature_names,
+                            target_names=target_names,
+                        )
+
+                    objects[name] = obj
 
             return objects

@@ -913,6 +913,8 @@ class _SkScalerWrapper(GenericVariableTransformer):
                 f = lambda arr: method_i.transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
             x[item].values = f(x[item].values)
 
+        return x
+
     def get_params(self, deep=True):
         """
         Override method to get parameters for this estimator.
@@ -1186,26 +1188,23 @@ class CastTransformer(GenericVariableTransformer):
     def __init__(self, *, dtype=np.float32):
         self.dtype = dtype
 
-    def _cast(self, a, name):
+    def _cast(self, ts: Timeseries, name: str):
         try:
-            a2 = a._ds.astype(np.float32)
+            a2 = ts.as_xarray().astype(np.float32)
         except ValueError as e:
             raise ValueError(
-                "Unable to cast {} from {} into {}.".format(name, a.dtype, self.dtype)
+                "Unable to cast {} from {} into {}.".format(name, ts.dtype, self.dtype)
             ) from e
         return a2
 
-    def transform(self, X, y=None):
+    def transform(self, ts: Timeseries, y=None):
         """
         Casts array X.
         """
-        X_out = self._cast(X, "X")
-        ts_out = Timeseries()
-        if not X.features.is_empty:
-            ts_out.add_features(X_out[X.features.names])
-        if not X.targets.is_empty:
-            ts_out.add_targets(X_out[X.targets.names])
-        return ts_out
+        X_out = self._cast(ts, "X")
+        return Timeseries(
+            X_out, feature_names=ts.features.names, target_names=ts.targets.names
+        )
 
 
 class DropEmptyAttrs(GenericVariableTransformer):

@@ -255,6 +255,7 @@ class BlueDense(BlueKerasFunctional):
         activation: str = "relu",
         **kwargs,
     ):
+        self._initialize_train_test_slices()
         # Old init method
         if all(x is not None for x in [units_per_layer, tree, activation]):
             self.seq_model_kwargs = _process_kwargs(
@@ -291,18 +292,19 @@ class BlueDense(BlueKerasFunctional):
 
     def fit(
         self,
-        series: Timeseries,
-        series_val: Timeseries = None,
+        ts: Timeseries,
+        ts_val: Timeseries = None,
         batch_size=32,
         epochs=20,
         callbacks=None,
         early_stopping_patience=2,
     ):
-        self.compile(series)
+        self.train_test_split(ts)
+        self.compile(ts)
 
         super().fit(
-            ts=series,
-            ts_val=series_val,
+            ts=ts,
+            ts_val=ts_val,
             batch_size=batch_size,
             epochs=epochs,
             callbacks=callbacks,

@@ -400,10 +400,12 @@ class ZipIO:
                 # problems during serialization, so they are stored as xarray.Dataset, which needs to be
                 # converted back when reading
                 if is_blueml_model:
-                    value._train_ts = value._train_ts.as_xarray()
-                    value._test_ts = value._test_ts.as_xarray()
-
-                json_obj = json.dumps(value, indent=4, cls=BlueEncoder)
+                    blue_model = value.copy()
+                    blue_model._train_ts = value._train_ts.as_xarray()
+                    blue_model._test_ts = value._test_ts.as_xarray()
+                    json_obj = json.dumps(blue_model, indent=4, cls=BlueEncoder)
+                else:
+                    json_obj = json.dumps(value, indent=4, cls=BlueEncoder)
 
                 # Part 1: json_obj
                 with zipf.open(f"{key}.json", "w") as fwrite:

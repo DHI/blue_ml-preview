@@ -7,26 +7,6 @@ from blue_ml.machinelearning.architectures.regression import (
 )
 
 
-# @fixture
-# def ts_for_training(long_timeseries):
-#     return long_timeseries.split(0.8)[0]
-
-
-# @fixture
-# def ts_for_testing(long_timeseries):
-#     return long_timeseries.split(0.8)[1]
-
-
-# @fixture
-# def ts32bit_for_training(long_timeseries_32bit):
-#     return long_timeseries_32bit.split(0.8)[0]
-
-
-# @fixture
-# def ts32bit_for_testing(long_timeseries_32bit):
-#     return long_timeseries_32bit.split(0.8)[1]
-
-
 @fixture
 def fit_lstm_model(long_timeseries):
     lstm_model = BlueLSTM(timesteps_width=3, units_per_layer=[12, 24])

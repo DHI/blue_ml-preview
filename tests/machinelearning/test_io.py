@@ -8,7 +8,7 @@ def assert_read_write_standard(tmpdir, fitted_model):
     model_from_memory = machinelearning.read(filepath)
     ts_pred_memory = model_from_memory.predict(use_test=True)
 
-    ts_pred = fitted_model.predict()
+    ts_pred = fitted_model.predict(use_test=True)
 
     assert np.allclose(ts_pred.values, ts_pred_memory.values)
 

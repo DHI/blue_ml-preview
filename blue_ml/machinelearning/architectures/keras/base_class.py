@@ -34,7 +34,9 @@ class BlueKerasSequential(BlueMLModel):
         train_features = self._train_ts.features
         train_targets = self._train_ts.targets
 
-        self.targets_names = train_targets.names
+        self._target_names = train_targets.names
+        self._feature_names = train_features.names
+
         if callbacks is None:
             monitor = "loss"
             if ts_val is not None:
@@ -93,7 +95,7 @@ class BlueKerasSequential(BlueMLModel):
 # TODO: Is this class used? Need to incorporate MLUtils functions (like train_test_split)
 class BlueKerasFunctional(BlueMLModel):
     def __init__(self):
-        pass
+        self._initialize_train_test_slices()
 
     def compile(self, func_model):
         self.model = func_model
@@ -168,13 +170,12 @@ class BlueKerasFunctional(BlueMLModel):
         else:
             x_pred = [X_] * self.n_targets
         ## Predict
-        nd_pred = np.array(
-            self.model.predict(x_pred)
-        )  # shape(n_targets, sequence length, batch size?=1)
+        prediction = self.model.predict(x_pred)
+        # shape(n_targets, sequence length, batch size?=1)
         # reshape
-        nd_pred = nd_pred.reshape(
-            self.n_targets, -1
-        ).T  # shape(sequence length, n_targets)
+        nd_pred = (
+            np.array(prediction).reshape(self.n_targets, -1).T
+        )  # shape(sequence length, n_targets)
 
         # To Timeseries
         ## Use input timeseries as template

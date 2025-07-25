@@ -2,6 +2,8 @@ import warnings
 from abc import ABC, abstractmethod
 from typing import Optional
 
+from copy import deepcopy
+
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -40,7 +42,7 @@ class MLUtilsMixin:
         """
         Split data into subsets, e.g. train, val and test
         """
-        i_cut = int(self._train_pct * ts.n_time)
+        i_cut = int(self.train_pct * ts.n_time)
         train_slice = ts.sel(time=ts.time[:i_cut])
         test_slice = ts.sel(time=ts.time[i_cut:])
 
@@ -53,6 +55,9 @@ class BlueMLModel(ABC, MLUtilsMixin):
     @abstractmethod
     def __init__(self):
         pass
+
+    def copy(self):
+        return deepcopy(self)
 
     def fit(
         self,

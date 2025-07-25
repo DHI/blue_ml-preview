@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import warnings
 import os
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
-import warnings
+from html import escape
+
 import mikeio
 import numpy as np
 import pandas as pd
@@ -25,29 +27,27 @@ from typing import (
 
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
-
-from html import escape
-from xarray.core.formatting_html import (
-    dim_section,
-    coord_section,
-    datavar_section,
-    attr_section,
-    _obj_repr,
-    _get_indexes_dict,
-)
 from xarray.core.formatting import (
-    render_human_readable_nbytes,
-    _calculate_col_width,
     OPTIONS,
-    pretty_print,
-    dim_summary_limited,
-    coords_repr,
-    unindexed_dims_repr,
-    data_vars_repr,
+    _calculate_col_width,
     _get_boolean_with_default,
+    attrs_repr,
+    coords_repr,
+    data_vars_repr,
+    dim_summary_limited,
     filter_nondefault_indexes,
     indexes_repr,
-    attrs_repr,
+    pretty_print,
+    render_human_readable_nbytes,
+    unindexed_dims_repr,
+)
+from xarray.core.formatting_html import (
+    _get_indexes_dict,
+    _obj_repr,
+    attr_section,
+    coord_section,
+    datavar_section,
+    dim_section,
 )
 
 from blue_ml.timeseries._report import TimeseriesReport
@@ -64,6 +64,7 @@ from blue_ml.timeseries._mixins import (
     _TSDataFormatMapperMixin,
     _DataPropertiesMixin,
 )
+
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
@@ -950,11 +951,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             drop=drop,
             **indexers_kwargs,
         )
-        return Timeseries(
-            features=ds[self.features.names],
-            targets=ds[self.targets.names],
-            attrs=self.attrs,
-        )
+        ts_out = Timeseries()
+        if not self.features.is_empty:
+            ts_out.add_features(ds[self.features.names])
+        if not self.targets.is_empty:
+            ts_out.add_targets(ds[self.targets.names])
+        return ts_out
 
     def isel(
         self,
@@ -966,11 +968,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         ds = self.as_xarray().isel(
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
-        return Timeseries(
-            features=ds[self.features.names],
-            targets=ds[self.targets.names],
-            attrs=self.attrs,
-        )
+        ts_out = Timeseries()
+        if not self.features.is_empty:
+            ts_out.add_features(ds[self.features.names])
+        if not self.targets.is_empty:
+            ts_out.add_targets(ds[self.targets.names])
+        return ts_out
 
     @property
     def n_features(self) -> int:

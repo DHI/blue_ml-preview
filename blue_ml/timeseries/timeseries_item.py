@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import os
 import sys
+from enum import Enum
+from typing import Iterable, Optional, Tuple, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
 
-from enum import Enum
-from typing import Tuple, Union, Iterable, Optional
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
@@ -16,21 +17,19 @@ else:
     from typing import Self
 
 from xarray.core.formatting_html import (
-    coord_section,
     OrderedDict,
-    format_dims,
-    array_section,
-    index_section,
-    attr_section,
-    _obj_repr,
     _get_indexes_dict,
+    _obj_repr,
+    array_section,
+    attr_section,
+    coord_section,
+    format_dims,
+    index_section,
 )
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 from blue_ml.config import CONFIG
-
-
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
@@ -188,5 +187,17 @@ class TimeseriesItem(
     def to_series(self) -> pd.Series:
         return self.as_xarray().to_series()
 
-    def as_xarray(self) -> xr.DataArray:
-        return self._ds
+    def __eq__(self, other) -> bool:
+        if not isinstance(other, TimeseriesItem):
+            return False
+        names_are_equal = self.name == other.name
+        values_are_equal = np.allclose(self.values, other.values)
+        time_is_equal = all(self.time == other.time)
+        attrs_are_equal = self.attrs == other.attrs
+
+        return (
+            names_are_equal and values_are_equal and time_is_equal and attrs_are_equal
+        )
+
+    def __hash__(self):
+        return hash(self.name)

@@ -1,14 +1,13 @@
 import warnings
+from abc import ABC, abstractmethod
+from typing import Optional
 
 import numpy as np
 import pandas as pd
 import xarray as xr
 
-from abc import ABC, abstractmethod
-from typing import Optional
-
-from blue_ml.timeseries import Timeseries
 from blue_ml.io._io import ZipIO
+from blue_ml.timeseries import Timeseries
 
 
 class MLUtilsMixin:
@@ -183,3 +182,19 @@ class BlueMLModel(ABC, MLUtilsMixin):
     @name.setter
     def name(self, model_name: str):
         self._name = model_name
+
+    @property
+    def n_targets(self) -> int:
+        return len(self._target_names)
+
+    @property
+    def n_features(self) -> int:
+        return len(self._feature_names)
+
+    @property
+    def target_names(self) -> int:
+        return self._target_names
+
+    @property
+    def feature_names(self) -> int:
+        return self._feature_names

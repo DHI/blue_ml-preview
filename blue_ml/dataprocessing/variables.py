@@ -1,8 +1,8 @@
 from blue_ml.dataprocessing.categories import (
-    ModelScope,
     Magnitude,
-    WaveSource,
+    ModelScope,
     WaveFeature,
+    WaveSource,
     WindHeight,
 )
 

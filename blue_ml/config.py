@@ -7,6 +7,7 @@ class _CONFIG:
         "variable_source_separator": " @ ",
         "strict_source_seperator": True,
         "allow_invalid_timeseries": True,
+        "supress_warnings": False,
     }
     # Only these can be set
     __setters = ["variable_source_separator", "strict_source_seperator"]

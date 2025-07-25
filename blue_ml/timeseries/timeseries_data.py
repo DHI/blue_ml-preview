@@ -28,6 +28,9 @@ class TimeseriesData(
 ):
     """Class for subset of timeseries data (targets or features)"""
 
+    _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+
+    # TODO: Implement __init__ for empty dataset
     def __init__(
         self,
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
@@ -36,6 +39,15 @@ class TimeseriesData(
         self._item_class = item_class
 
         self._ds = self._type_to_ds(data)
+
+    # TODO: Implement __init__ for empty dataset
+    @staticmethod
+    def _init_empty(item_class: ItemClass) -> TimeseriesData:
+        """Initialize an empty dataset"""
+        cls = TimeseriesData.__new__(TimeseriesData)
+        cls._item_class = item_class
+        cls._ds = TimeseriesData._empty_ds
+        return cls
 
     def contains_item(self, name: str) -> bool:
         return name in self.names
@@ -73,6 +85,22 @@ class TimeseriesData(
         elif isinstance(key, Iterable):
             return type(self)(self.as_xarray()[key], self.item_class)
 
+    def __iter__(self):
+        self._pointer = 0
+        return self
+
+    def __next__(self):
+        self._pointer += 1
+        if self._pointer < (len(self.names) + 1):
+            return self.to_dataframe().iloc[:, self._pointer - 1]
+        raise StopIteration
+
+    def to_dataframe(self) -> pd.DataFrame:
+        return self._ds.to_dataframe()
+
+    def to_dataset(self) -> xr.Dataset:
+        return self._ds
+
     def drop(self, names: Union[List[str], str]):
         ds_after_drop = self.as_xarray().drop_vars(names)
         return type(self)(ds_after_drop, self.item_class)
@@ -93,9 +121,6 @@ class TimeseriesData(
         self._ds.attrs.update(new_attrs)
         for name, item_attrs in new_attrs.items():
             self._ds[name].attrs.update(item_attrs)
-
-    def clear_attrs(self):
-        self._ds.attrs.clear()
 
     @property
     def attrs(self) -> dict[str, dict]:

@@ -20,7 +20,7 @@ def test_lstm_predict(fit_lstm_model):
 
 # This tests raises an error during integration workflow, so for now it is skipped
 # TODO: fix
-@pytest.mark.skip
+@pytest.mark.skip()
 def test_dense_nn_predict(fit_dense_nn_model):
     ts_pred = fit_dense_nn_model.predict(use_test=True)
     ts_for_testing = fit_dense_nn_model._test_ts

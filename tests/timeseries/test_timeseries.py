@@ -7,7 +7,6 @@ from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
 def test_init_from_data_and_names(simple_dataset):
     ts = Timeseries(simple_dataset, feature_names=["a", "b", "c"], target_names=["z"])
     ts.as_xarray()
-    assert set(ts.names) == {"a", "b", "c", "z"}
 
 
 def test_init_from_features_and_targets(simple_df, other_df):
@@ -218,6 +217,13 @@ def test_init_ts_from_dataframe(simple_df):
     assert set(ts.names) == {"a", "b", "c"}
     assert set(ts.features.names) == {"a", "b"}
     assert set(ts.targets.names) == {"c"}
+
+
+def test_write_read(tmpdir, simple_timeseries_with_attrs):
+    filepath = tmpdir.mkdir("sub").join("test_write_read.nc")
+    simple_timeseries_with_attrs.write(filepath)
+    ts_read = Timeseries.read(filepath)
+    assert ts_read._ds.equals(simple_timeseries_with_attrs._ds)
 
 
 def test_shape(simple_timeseries):

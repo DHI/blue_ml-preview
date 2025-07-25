@@ -3,6 +3,8 @@ import os
 import cProfile
 import pstats
 
+import pytest
+
 # Removes warning on openDNN
 os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 
@@ -21,7 +23,9 @@ from blue_ml.machinelearning.architectures import BlueGBoost
 from blue_ml.config import CONFIG
 
 
-data_folder = "./blue_ml/tests/testdata/uk_waves/"
+data_folder = (
+    os.path.join(os.path.dirname(__file__), "..", "testdata", "uk_waves") + os.sep
+)
 
 filenames = os.listdir(data_folder)
 filenames = [fn for fn in filenames if fn[-3:] == ".nc"]
@@ -32,6 +36,7 @@ filepath = f"{data_folder}{filename}"
 CONFIG.strict_source_seperator = False
 
 
+@pytest.mark.skip(reason="Performance test, not a unit test. Relies on external data.")
 def test_performance():
     ds = xr.open_dataset(filepath)
     target_names = ["Sign. Wave Height"]

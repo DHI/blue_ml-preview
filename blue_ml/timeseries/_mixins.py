@@ -4,17 +4,20 @@ import os
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
-import warnings
+from copy import deepcopy
+from typing import List, Optional, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
 
-from copy import deepcopy
-from typing import List, Optional, Union
+from blue_ml._utils import warn
 
 
 class _BaseFunctionsMixin:
+    _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+
     def copy(self):
         return deepcopy(self)
 
@@ -71,6 +74,12 @@ class _BaseFunctionsMixin:
         attrs_are_equal = self.attrs == other.attrs
 
         return vars_are_equal and values_are_equal and time_is_equal and attrs_are_equal
+
+    @property
+    def is_empty(self) -> bool:
+        equals_default_empty_ds = self._ds.equals(self._empty_ds)
+        has_no_variables = len(self._ds.data_vars) == 0
+        return equals_default_empty_ds or has_no_variables
 
 
 class _TSDataFormatMapperMixin:
@@ -147,14 +156,14 @@ class _TSDataFormatMapperMixin:
         if ((not isinstance(data, self._UNNAMED_TYPES)) and (names is not None)) or (
             isinstance(data, pd.Series) and data.name is not None and names is not None
         ):
-            warnings.warn(
+            warn(
                 f"The data passed is of type {type(data)}."
                 "This type is already named, so the passed 'names' argument will be ignored.",
                 UserWarning,
             )
 
         if (not isinstance(data, self._UNINDEXED_TYPES)) and (time is not None):
-            warnings.warn(
+            warn(
                 f"The data passed is of type {type(data)}."
                 "This type already contains time index, so the passed 'time' argument will be ignored.",
                 UserWarning,
@@ -189,6 +198,8 @@ class _TSDataFormatMapperMixin:
             return self._mikeiods_to_ds(data)
         elif isinstance(data, mikeio.DataArray):
             return self._mikeioda_to_ds(data)
+        elif hasattr(data, "_ds"):
+            return self._ds_to_ds(data._ds)
         else:
             raise ValueError(f"Cannot set item from data type {type(data)}")
 

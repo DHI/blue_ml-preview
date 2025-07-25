@@ -18,6 +18,7 @@ from blue_ml.timeseries.transforms._base_class import (
     LimitedVariableTransformer,
     _SampleTransformer,
 )
+from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
 
 
 class AppliedFunction(GenericVariableTransformer):
@@ -1185,12 +1186,12 @@ class CastTransformer(GenericVariableTransformer):
         output are cast into that type
     """
 
-    def __init__(self, *, dtype=np.float32):
+    def __init__(self, *, dtype=ONNX_FLOAT_FORMAT):
         self.dtype = dtype
 
     def _cast(self, ts: Timeseries, name: str):
         try:
-            a2 = ts.as_xarray().astype(np.float32)
+            a2 = ts.as_xarray().astype(ONNX_FLOAT_FORMAT)
         except ValueError as e:
             raise ValueError(
                 "Unable to cast {} from {} into {}.".format(name, ts.dtype, self.dtype)

@@ -9,6 +9,8 @@ import xarray as xr
 from blue_ml.io._io import ZipIO
 from blue_ml.timeseries import Timeseries
 
+ONNX_FLOAT_FORMAT = np.float32
+
 
 class MLUtilsMixin:
     def _initialize_train_test_slices(self, train_pct: float = 0.75):
@@ -97,7 +99,8 @@ class BlueMLModel(ABC, MLUtilsMixin):
         self, ts: Optional[Timeseries] = None, *, use_test: bool = False
     ) -> Timeseries:
         ts = self._set_ts_for_prediction(ts, use_test)
-        X_ = ts.features.values
+        # Casting to float32 to comply with onnx requirements
+        X_ = ts.features.values.astype(ONNX_FLOAT_FORMAT)
         # TODO: This step should not be necessary. There is a problem
         # when sklearn calls a transform method, that could be overwriting
         # our implementation. Then, sklearn require a specific formatting
@@ -117,7 +120,7 @@ class BlueMLModel(ABC, MLUtilsMixin):
             for i, name in enumerate(prediction["lead_time"].values):
                 pred_i = prediction.sel(lead_time=name)
                 pred_i.name = ts.targets.names[i]
-                ts.add_targets(pred_i.drop_vars("lead_time"))
+                ts[pred_i.name].values = pred_i.drop_vars("lead_time").values
         else:
             pred_values = pred_values.reshape(-1, ts.n_targets)
             for i, item in enumerate(ts.targets.names):

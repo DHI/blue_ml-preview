@@ -255,7 +255,6 @@ class BlueDense(BlueKerasFunctional):
         activation: str = "relu",
         **kwargs,
     ):
-        self._initialize_train_test_slices()
         # Old init method
         if all(x is not None for x in [units_per_layer, tree, activation]):
             self.seq_model_kwargs = _process_kwargs(
@@ -275,6 +274,7 @@ class BlueDense(BlueKerasFunctional):
                 )
 
             self.tree = tree
+        super().__init__()
 
     def compile(self, series: Timeseries) -> None:
         # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()

@@ -96,6 +96,7 @@ class BlueKerasSequential(BlueMLModel):
 class BlueKerasFunctional(BlueMLModel):
     def __init__(self):
         self._initialize_train_test_slices()
+        print(1)
 
     def compile(self, func_model):
         self.model = func_model

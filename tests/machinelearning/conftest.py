@@ -16,7 +16,9 @@ def fit_lstm_model(long_timeseries):
 
 @fixture
 def fit_dense_nn_model(long_timeseries):
-    dense_nn_model = BlueDense.start_multi().add_multi(12).add_multi(24)
+    # TODO: fix and test initialization with chain: it overwrite _train_pct and others
+    # dense_nn_model = BlueDense.start_multi().add_multi(12).add_multi(24)
+    dense_nn_model = BlueDense(units_per_layer=[12, 24])
     dense_nn_model.fit(long_timeseries)
     return dense_nn_model
 

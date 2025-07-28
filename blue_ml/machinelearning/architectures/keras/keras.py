@@ -1,4 +1,4 @@
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Self
 
 from tensorflow.keras import Input, Model, Sequential  # type: ignore
 from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
@@ -12,18 +12,22 @@ from blue_ml.machinelearning.architectures.keras.base_class import (
 from blue_ml.timeseries.timeseries import Timeseries
 
 
-class TreeElement(Enum):
-    N: 1
-    One: 2
+class Branch(Enum):
+    N = 1
+    One = 2
 
 
-def _parse_tree_element(element: int | str | TreeElement) -> TreeElement:
+def _parse_tree_element(element: int | str | Branch) -> Branch:
     if element in [1, "1"]:
-        return TreeElement.One
+        return Branch.One
     elif element in ["n", "N"]:
-        return TreeElement.N
+        return Branch.N
+    elif element in [Branch.N, Branch.One]:
+        return element
     else:
-        raise ValueError("Invalid tree element, should be one of ['1', 'N']")
+        raise ValueError(
+            f"Invalid tree element '{element}', should be one of ['1', 'N']"
+        )
 
 
 def _process_kwargs(units: List[int] | Tuple[int] | int, **kwargs):
@@ -120,10 +124,10 @@ def _functional_model(
         """
         # one (1) to many (N)
         branch = _parse_tree_element(branch)
-        if branch == TreeElement.One:
+        if branch == Branch.One:
             return [Input(shape=(n_features,), name="input")]
         # many (N) to many (N)
-        elif branch == TreeElement.N:
+        elif branch == Branch.N:
             return [
                 Input(shape=(n_features,), name="input_{0}".format(i))
                 for i in range(n_targets)
@@ -143,7 +147,7 @@ def _functional_model(
         basename = f"step{step_no}_layer"
         # _ to many (N)
         branch = _parse_tree_element(branch)
-        if branch == TreeElement.N:
+        if branch == Branch.N:
             for i in range(n_targets):
                 name = f"{basename}{i}"
                 # many (N) to many (N).
@@ -153,7 +157,7 @@ def _functional_model(
                 else:
                     tree_next.append(Dense(name=name, **layer_args)(tree_previous[0]))
         # _ to one (1)
-        elif branch == TreeElement.One:
+        elif branch == Branch.One:
             # many (N) to one (1)
             if len(tree_previous) > 1:
                 tree_next = Concatenate(axis=1, name=f"step{step_no}_concat")(
@@ -277,13 +281,13 @@ class BlueDense(BlueKerasFunctional):
 
     def _parse_tree(
         self,
-        tree: List[str] | List[TreeElement],
-    ) -> List[TreeElement]:
+        tree: List[str] | List[Branch],
+    ) -> List[Branch]:
         n_layers = len(self.seq_model_kwargs)
         if tree is None:
-            return [TreeElement.N] * n_layers
+            return [Branch.N] * n_layers
         else:
-            if len(tree) != len(n_layers) + 1:
+            if len(tree) != n_layers + 1:
                 raise ValueError(
                     f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({n_layers})"
                 )
@@ -324,7 +328,7 @@ class BlueDense(BlueKerasFunctional):
             early_stopping_patience=early_stopping_patience,
         )
 
-    def _add(self, tree_type: str, units: int, activation: str):
+    def _add(self, tree_type: str, units: int, activation: str) -> Self:
         """Add a layer to the model
 
         Parameters
@@ -342,19 +346,17 @@ class BlueDense(BlueKerasFunctional):
             New instance of BlueDense with the added layer
         """
 
-        chain = BlueDense.__new__(BlueDense)
-        chain.tree = self.tree.copy()
-        chain.seq_model_kwargs = self.seq_model_kwargs.copy()
-        chain.tree.append(tree_type)
-        chain.seq_model_kwargs.append(
+        self.tree.append(tree_type)
+        self.seq_model_kwargs.append(
             {
                 "units": units,
                 "activation": activation,
             }
         )
-        return chain
 
-    def add_multi(self, units: int = 64, activation: str = "relu"):
+        return self
+
+    def add_multi(self, units: int = 64, activation: str = "relu") -> Self:
         """Add a multi-output layer to the model
 
         Parameters
@@ -368,9 +370,9 @@ class BlueDense(BlueKerasFunctional):
         BlueDense
             New instance of BlueDense with the added layer
         """
-        return self._add("N", units, activation)
+        return self._add(Branch.N, units, activation)
 
-    def add_uni(self, units: int = 64, activation: str = "relu"):
+    def add_uni(self, units: int = 64, activation: str = "relu") -> Self:
         """Add a single-output layer to the model
 
         Parameters
@@ -384,27 +386,7 @@ class BlueDense(BlueKerasFunctional):
         BlueDense
             New instance of BlueDense with the added layer
         """
-        return self._add("1", units, activation)
-
-    @classmethod
-    def _start(cls, tree_type: str | int | TreeElement):
-        """Start a new BlueDense model with a given tree type
-
-        Parameters
-        ----------
-        tree_type : str
-            Type of tree to be used in the model, either "N" or "1"
-            "N" indicates that the branch will have one input per target
-            "1" indicates that the branch will have a single input shared by all targets
-        Returns
-        -------
-        BlueDense
-            New instance of BlueDense with the given tree type
-        """
-        chain = cls()
-        chain.tree = [tree_type]
-        chain.seq_model_kwargs = []
-        return chain
+        return self._add(Branch.One, units, activation)
 
     @classmethod
     def start_multi(cls):
@@ -414,7 +396,7 @@ class BlueDense(BlueKerasFunctional):
         BlueDense
             New instance of BlueDense with with one input per target.
         """
-        return BlueDense._start("N")
+        return cls(units_per_layer=[], tree=[Branch.N])
 
     @classmethod
     def start_uni(cls):
@@ -424,4 +406,4 @@ class BlueDense(BlueKerasFunctional):
         BlueDense
             New instance of BlueDense with with a single input shared by all targets.
         """
-        return BlueDense._start("1")
+        return cls(units_per_layer=[], tree=[Branch.One])

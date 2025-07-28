@@ -1,5 +1,7 @@
 import pytest
 from blue_ml import Timeseries
+from blue_ml.machinelearning.architectures import BlueDense
+from blue_ml.machinelearning.architectures.keras.keras import Branch
 
 
 def test_lstm_predict_returns_ts(fit_lstm_model):
@@ -17,9 +19,12 @@ def test_lstm_prediction_shape(fit_lstm_model, tstep_width):
     assert ts_pred.targets.names == ts_test.targets.names
 
 
-@pytest.mark.skip()
-def test_dense_nn_alt_init(initialized_dense_nn):
-    assert True
+def test_dense_nn_alt_init():
+    dense_nn_model = BlueDense.start_multi().add_uni(12).add_multi(24)
+    assert dense_nn_model.tree == [Branch.N, Branch.One, Branch.N]
+    assert dense_nn_model.seq_model_kwargs[0] == {"units": 12, "activation": "relu"}
+    assert dense_nn_model.seq_model_kwargs[1] == {"units": 24, "activation": "relu"}
+    assert len(dense_nn_model.seq_model_kwargs) == 2
 
 
 # This tests raises an error during integration workflow, so for now it is skipped

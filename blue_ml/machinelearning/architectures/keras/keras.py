@@ -132,7 +132,7 @@ def _functional_model(
             ]
 
     def intermediate_step(
-        previoes_edges, edge, n_targets, layer_args, step_no
+        previous_edges, edge, n_targets, layer_args, step_no
     ) -> List[Layer]:
         """
         Intermediate layers - there are four paths ([previous step] to [current step])
@@ -148,18 +148,18 @@ def _functional_model(
         if edge == EdgeType.N:
             for i in range(n_targets):
                 name = f"{basename}{i}"
-                if len(previoes_edges) > 1:  # many (N) to many (N).
-                    next_edges.append(Dense(name=name, **layer_args)(previoes_edges[i]))
+                if len(previous_edges) > 1:  # many (N) to many (N).
+                    next_edges.append(Dense(name=name, **layer_args)(previous_edges[i]))
                 else:  # one (1) to many (N).
-                    next_edges.append(Dense(name=name, **layer_args)(previoes_edges[0]))
+                    next_edges.append(Dense(name=name, **layer_args)(previous_edges[0]))
         elif edge == EdgeType.One:  # _ to one (1)
-            if len(previoes_edges) > 1:  # many (N) to one (1)
+            if len(previous_edges) > 1:  # many (N) to one (1)
                 next_edges = Concatenate(axis=1, name=f"step{step_no}_concat")(
-                    [previoes_edges[j] for j in range(n_targets)]
+                    [previous_edges[j] for j in range(n_targets)]
                 )
                 next_edges = [Dense(name=basename, **layer_args)(next_edges)]
             else:  # one (1) to one (1)
-                next_edges = [Dense(name=basename, **layer_args)(previoes_edges[0])]
+                next_edges = [Dense(name=basename, **layer_args)(previous_edges[0])]
 
         return next_edges
 
@@ -181,12 +181,10 @@ def _functional_model(
 
     # 2. Here we define the layers
     output_edges = input_edges
-    for step_no, layer_args in enumerate(list_of_kwargs):
-        # Get settings for Dense layer
-        edge = edges[step_no + 1]
-        # Define edge from previous step to current step
+    for step, layer_args in enumerate(list_of_kwargs):
+        # - Define edge from previous step to current step
         output_edges = intermediate_step(
-            output_edges, edge, n_targets, layer_args, step_no
+            output_edges, edges[step], n_targets, layer_args, step
         )
 
     # 3. Create the final set of layers

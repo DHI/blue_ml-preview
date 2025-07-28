@@ -93,11 +93,17 @@ class SerializeObject(_EncodeDecode):
         module = dct[_EncodeDecode.OBJMODULE]
         name = dct[_EncodeDecode.OBJNAME]
         if module in _EncodeDecode._safe_modules:
-            cls = getattr(sys.modules[module], name)
-            obj = cls.__new__(cls)
+            if "__dict__" in dct.keys():
+                obj_dict = dct["__dict__"].copy()
+                obj_value = None
+                if "_value_" in obj_dict.keys():
+                    obj_value = obj_dict["_value_"]
+            else:
+                obj_dict = obj_value = None
 
-            if dct["__dict__"] is not None:
-                obj.__dict__.update(**dct["__dict__"])
+            cls = getattr(sys.modules[module], name)
+            obj = cls.__new__(cls, obj_value)
+            obj.__dict__.update(**obj_dict)
             return obj
         else:
             raise ValueError(f"Module {module} is not in safe modules")

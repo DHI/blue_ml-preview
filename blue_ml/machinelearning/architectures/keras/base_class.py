@@ -180,9 +180,10 @@ class BlueKerasFunctional(BlueMLModel):
 
         # To Timeseries
         ## Use input timeseries as template
-        ts_pred = Timeseries(features=ts.features.to_dataframe())
+        ts_pred = ts.copy()
         ## Populate targets
-        ts_pred.add_targets(nd_pred, names=self.target_names, time=ts_pred.time)
+        for i, item in enumerate(ts_pred.targets.names):
+            ts_pred[item].values = nd_pred[:, i]
 
         return ts_pred
 

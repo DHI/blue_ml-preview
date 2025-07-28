@@ -1033,7 +1033,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     def __setitem__(self, item: str, other: Union[float, Iterable, TimeseriesItem]):
         if isinstance(other, TimeseriesItem):
             self[item]._ds.values = other.values
-            # TODO: add attrs 
+            # TODO: add attrs
         elif isinstance(other, float | int):
             self[item]._ds.values = np.repeat(other, self.n_time)
         elif isinstance(other, Iterable):

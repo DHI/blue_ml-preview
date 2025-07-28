@@ -8,17 +8,32 @@ from blue_ml.machinelearning.architectures.regression import (
 
 
 @fixture
-def fit_lstm_model(long_timeseries):
-    lstm_model = BlueLSTM(timesteps_width=3, units_per_layer=[12, 24])
+def tstep_width():
+    return 3
+
+
+@fixture
+def units_by_layer():
+    return [12, 24]
+
+
+@fixture
+def fit_lstm_model(long_timeseries, tstep_width, units_by_layer):
+    lstm_model = BlueLSTM(timesteps_width=tstep_width, units_per_layer=units_by_layer)
     lstm_model.fit(long_timeseries)
     return lstm_model
 
 
 @fixture
-def fit_dense_nn_model(long_timeseries):
+def initialized_dense_nn(units_by_layer):
+    return BlueDense(units_per_layer=units_by_layer)
+
+
+@fixture
+def fit_dense_nn_model(long_timeseries, units_by_layer):
     # TODO: fix and test initialization with chain: it overwrite _train_pct and others
     # dense_nn_model = BlueDense.start_multi().add_multi(12).add_multi(24)
-    dense_nn_model = BlueDense(units_per_layer=[12, 24])
+    dense_nn_model = BlueDense(units_per_layer=units_by_layer)
     dense_nn_model.fit(long_timeseries)
     return dense_nn_model
 

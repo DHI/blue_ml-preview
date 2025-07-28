@@ -1,7 +1,9 @@
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 from tensorflow.keras import Input, Model, Sequential  # type: ignore
 from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
+
+from enum import Enum
 
 from blue_ml.machinelearning.architectures.keras.base_class import (
     BlueKerasFunctional,
@@ -10,7 +12,21 @@ from blue_ml.machinelearning.architectures.keras.base_class import (
 from blue_ml.timeseries.timeseries import Timeseries
 
 
-def _process_kwargs(units, **kwargs):
+class TreeElement(Enum):
+    N: 1
+    One: 2
+
+
+def _parse_tree_element(element: int | str | TreeElement) -> TreeElement:
+    if element in [1, "1"]:
+        return TreeElement.One
+    elif element in ["n", "N"]:
+        return TreeElement.N
+    else:
+        raise ValueError("Invalid tree element, should be one of ['1', 'N']")
+
+
+def _process_kwargs(units: List[int] | Tuple[int] | int, **kwargs):
     """Converts kwargs to a list of dicts with the same length as `units`
 
     Parameters
@@ -26,26 +42,22 @@ def _process_kwargs(units, **kwargs):
     List of dict
         List of sequentual kwargs to be passed to each layer
     """
-
-    kwargs_out = []
-
-    # Parse inputs
     if not isinstance(units, list | tuple):
         units = [units]
     n_units = len(units)
 
-    for i, unit in enumerate(units):
-        kwargs_out.append({"units": unit})
+    kwargs_out = [{"units": unit} for unit in units]
+    for name, value in kwargs.items():
+        if isinstance(value, list | tuple):
+            if len(value) != n_units:
+                raise ValueError(
+                    f"Invalid layer property ('{name}') format, should be as long as number of units: {n_units}"
+                )
+        else:
+            value = [value] * n_units
 
-    for k, v in kwargs.items():
-        if not isinstance(v, list | tuple):
-            v = [v] * n_units
-
-        if len(v) != n_units:
-            raise ValueError(f"Length of {k} does not match length of units_per_layer")
-
-        for i in range(n_units):
-            kwargs_out[i][k] = v[i]
+        for i, value_i in enumerate(value):
+            kwargs_out[i].update({name: value_i})
 
     return kwargs_out
 
@@ -107,19 +119,18 @@ def _functional_model(
             one for every target (independant input layers, tree = "N")
         """
         # one (1) to many (N)
-        if branch == "1":
+        branch = _parse_tree_element(branch)
+        if branch == TreeElement.One:
             return [Input(shape=(n_features,), name="input")]
         # many (N) to many (N)
-        elif branch == "N":
+        elif branch == TreeElement.N:
             return [
                 Input(shape=(n_features,), name="input_{0}".format(i))
                 for i in range(n_targets)
             ]
-        else:
-            raise ValueError("Invalid branch type")
 
     def intermediate_step(
-        tree_previous, tree_branch, n_targets, layer_args, step_no
+        tree_previous, branch, n_targets, layer_args, step_no
     ) -> List[Layer]:
         """
         Intermediate layers - there are four paths ([previous step] to [current step])
@@ -131,7 +142,8 @@ def _functional_model(
         tree_next = []
         basename = f"step{step_no}_layer"
         # _ to many (N)
-        if tree_branch == "N":
+        branch = _parse_tree_element(branch)
+        if branch == TreeElement.N:
             for i in range(n_targets):
                 name = f"{basename}{i}"
                 # many (N) to many (N).
@@ -141,7 +153,7 @@ def _functional_model(
                 else:
                     tree_next.append(Dense(name=name, **layer_args)(tree_previous[0]))
         # _ to one (1)
-        elif tree_branch == "1":
+        elif branch == TreeElement.One:
             # many (N) to one (1)
             if len(tree_previous) > 1:
                 tree_next = Concatenate(axis=1, name=f"step{step_no}_concat")(
@@ -151,8 +163,7 @@ def _functional_model(
             # one (1) to one (1)
             else:
                 tree_next = [Dense(name=basename, **layer_args)(tree_previous[0])]
-        else:
-            raise ValueError("Invalid branch type")
+
         return tree_next
 
     def final_step(tree, n_targets) -> List[Layer]:
@@ -250,31 +261,33 @@ class BlueDense(BlueKerasFunctional):
 
     def __init__(
         self,
-        units_per_layer: int = None,
+        units_per_layer: List[int] = [],
         tree: List[str] = None,
         activation: str = "relu",
         **kwargs,
     ):
-        # Old init method
-        if all(x is not None for x in [units_per_layer, tree, activation]):
-            self.seq_model_kwargs = _process_kwargs(
-                units=units_per_layer,
-                activation=activation,
-                **kwargs,
-            )
+        self.seq_model_kwargs = _process_kwargs(
+            units=units_per_layer,
+            activation=activation,
+            **kwargs,
+        )
 
-            # Set default tree
-            if tree is None:
-                tree = ["N"] * (len(self.seq_model_kwargs) + 1)
-
-            # QC
-            if len(tree) != len(self.seq_model_kwargs) + 1:
-                raise ValueError(
-                    f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({len(self.seq_model_kwargs)})"
-                )
-
-            self.tree = tree
+        self.tree = self._parse_tree(tree)
         super().__init__()
+
+    def _parse_tree(
+        self,
+        tree: List[str] | List[TreeElement],
+    ) -> List[TreeElement]:
+        n_layers = len(self.seq_model_kwargs)
+        if tree is None:
+            return [TreeElement.N] * n_layers
+        else:
+            if len(tree) != len(n_layers) + 1:
+                raise ValueError(
+                    f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({n_layers})"
+                )
+            return [_parse_tree_element(branch) for branch in tree]
 
     def compile(self, series: Timeseries) -> None:
         # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
@@ -374,7 +387,7 @@ class BlueDense(BlueKerasFunctional):
         return self._add("1", units, activation)
 
     @classmethod
-    def _start(cls, tree_type: str):
+    def _start(cls, tree_type: str | int | TreeElement):
         """Start a new BlueDense model with a given tree type
 
         Parameters

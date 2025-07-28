@@ -1244,5 +1244,4 @@ class DropEmptyAttrs(GenericVariableTransformer):
                 else:
                     del ts_out._ds.attrs[k]
 
-        ts_out._reset_targets_features()
         return ts_out

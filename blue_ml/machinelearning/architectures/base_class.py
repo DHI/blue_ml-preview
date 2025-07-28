@@ -118,12 +118,13 @@ class BlueMLModel(ABC, MLUtilsMixin):
         else:
             pred_values = self.model.predict(X_)
 
-        prediction = self._convert_numpy_to_dataarray(pred_values, ts.time)
+        pred_as_da = self._convert_numpy_to_dataarray(pred_values, ts.time)
+
         # TODO: check if the names of the predictions will always allow for this
         # TODO: Fix and test assigning values of predictions
-        if "lead_time" in prediction.coords:
-            for i, name in enumerate(prediction["lead_time"].values):
-                pred_i = prediction.sel(lead_time=name)
+        if "lead_time" in pred_as_da.coords:
+            for i, name in enumerate(pred_as_da["lead_time"].values):
+                pred_i = pred_as_da.sel(lead_time=name)
                 pred_i.name = ts.targets.names[i]
                 ts[pred_i.name] = pred_i.drop_vars("lead_time").values
         else:

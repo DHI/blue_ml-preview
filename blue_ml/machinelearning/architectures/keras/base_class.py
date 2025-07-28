@@ -92,7 +92,6 @@ class BlueKerasSequential(BlueMLModel):
         return ts_pred
 
 
-# TODO: Is this class used? Need to incorporate MLUtils functions (like train_test_split)
 class BlueKerasFunctional(BlueMLModel):
     def __init__(self):
         self._initialize_train_test_slices()

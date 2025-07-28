@@ -191,3 +191,18 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
     def to_series(self) -> pd.Series:
         return self._as_array.to_series()
+
+    def __eq__(self, other) -> bool:
+        if not isinstance(other, TimeseriesItem):
+            return False
+        names_are_equal = self.name == other.name
+        values_are_equal = np.allclose(self.values, other.values)
+        time_is_equal = all(self.time == other.time)
+        attrs_are_equal = self.attrs == other.attrs
+
+        return (
+            names_are_equal and values_are_equal and time_is_equal and attrs_are_equal
+        )
+
+    def __hash__(self):
+        return hash(self.name)

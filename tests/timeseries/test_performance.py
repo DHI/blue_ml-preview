@@ -1,3 +1,4 @@
+import pytest
 import os
 
 # Removes warning on openDNN
@@ -18,7 +19,9 @@ from blue_ml.machinelearning.architectures import BlueGBoost
 from blue_ml.config import CONFIG
 
 
-data_folder = "./blue_ml/tests/testdata/uk_waves/"
+data_folder = (
+    os.path.join(os.path.dirname(__file__), "..", "testdata", "uk_waves") + os.sep
+)
 
 filenames = os.listdir(data_folder)
 filenames = [fn for fn in filenames if fn[-3:] == ".nc"]
@@ -29,6 +32,7 @@ filepath = f"{data_folder}{filename}"
 CONFIG.strict_source_seperator = False
 
 
+@pytest.mark.skip("Only meant to run locally, since data is not available in CI.")
 def test_performance():
     ds = xr.open_dataset(filepath)
     target_names = ["Sign. Wave Height"]

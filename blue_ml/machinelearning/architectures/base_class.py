@@ -125,11 +125,11 @@ class BlueMLModel(ABC, MLUtilsMixin):
             for i, name in enumerate(prediction["lead_time"].values):
                 pred_i = prediction.sel(lead_time=name)
                 pred_i.name = ts.targets.names[i]
-                ts[pred_i.name].values = pred_i.drop_vars("lead_time").values
+                ts[pred_i.name] = pred_i.drop_vars("lead_time").values
         else:
             pred_values = pred_values.reshape(-1, ts.n_targets)
             for i, item in enumerate(ts.targets.names):
-                ts[item].values = pred_values[:, i]
+                ts[item] = pred_values[:, i]
 
         return ts
 

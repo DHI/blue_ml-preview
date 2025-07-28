@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import sys
 from enum import Enum
-from typing import Iterable, Optional, Tuple, Union
+from typing import Optional, Tuple, Union
 
 import mikeio
 import numpy as np
@@ -158,27 +158,6 @@ class TimeseriesItem(
     @property
     def source(self) -> str:
         return self._alias.source
-
-    @property
-    def values(self) -> np.ndarray:
-        # Necessary to define setter
-        return super().values
-
-    @values.setter
-    def values(self, other: Union[float, Iterable, TimeseriesItem]):
-        if isinstance(other, TimeseriesItem):
-            self._ds.values = other.values
-        elif isinstance(other, float):
-            self._ds.values = np.repeat(other, self.n_time)
-        elif isinstance(other, Iterable):
-            if len(other) == self.n_time:
-                self._ds.values = other
-            else:
-                raise ValueError(f"Lengths ({self.n_time}, {len(other)})do not match")
-        else:
-            raise ValueError(
-                "Values can only be set passing another 'TimeseriesItem' or an array"
-            )
 
     @property
     def attrs(self) -> dict[str, dict]:

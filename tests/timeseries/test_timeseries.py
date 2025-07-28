@@ -232,6 +232,22 @@ def test_shape(simple_timeseries):
     assert simple_timeseries.targets.shape == (10, 1)
 
 
+@pytest.mark.parametrize("other", [1, 3.5])
+def test_setitem_with_scalar(simple_timeseries, other):
+    simple_timeseries["a"] = other
+
+    assert np.allclose(
+        simple_timeseries["a"].values, np.repeat(other, simple_timeseries.n_time)
+    )
+
+
+def test_setitem_with_vector(simple_timeseries):
+    arbitrary_vector = np.random.random(10)
+    simple_timeseries["a"] = arbitrary_vector
+
+    assert np.allclose(simple_timeseries["a"].values, arbitrary_vector)
+
+
 class TestMathOperations:
     def test_addition(self, timeseries_of_integers):
         result = timeseries_of_integers["a"] + timeseries_of_integers["b"]

@@ -27,7 +27,7 @@ class _BaseFunctionsMixin:
         # Arthimetic
         ts = self.copy()
         values = op(self.values, other)
-        ts.values = values
+        ts._ds.values = values
         return ts
 
     def __other_value__(self, other):

@@ -787,7 +787,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             if len(items) > 0:
                 if overwrite:
                     for item in items:
-                        self[item].values = data[item].values.ravel()
+                        self[item] = data[item].values.ravel()
                 else:
                     raise ValueError(
                         f"'{items}' already exist in data, and 'overwrite' is set to {overwrite}."
@@ -1029,3 +1029,19 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             ts = self.sel(time=dfcast.index).copy()
             ts.add_targets(data=dfcast.iloc[:, 1:], attrs=new_attrs)
             return ts
+
+    def __setitem__(self, item: str, other: Union[float, Iterable, TimeseriesItem]):
+        if isinstance(other, TimeseriesItem):
+            self[item]._ds.values = other.values
+            # TODO: add attrs 
+        elif isinstance(other, float | int):
+            self[item]._ds.values = np.repeat(other, self.n_time)
+        elif isinstance(other, Iterable):
+            if len(other) == self.n_time:
+                self[item]._ds.values = other
+            else:
+                raise ValueError(f"Lengths ({self.n_time}, {len(other)})do not match")
+        else:
+            raise ValueError(
+                "Values can only be set passing another 'TimeseriesItem' or an array"
+            )

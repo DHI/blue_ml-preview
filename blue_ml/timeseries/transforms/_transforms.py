@@ -49,7 +49,7 @@ class AppliedFunction(GenericVariableTransformer):
         x_out = x.copy()
         items = self._get_items_to_transform(x)
         for item in items:
-            x_out[item].values = self.func(x_out[item].values)
+            x_out[item] = self.func(x_out[item].values)
 
         # Set/Update attrs
         final_attrs = x.attrs.copy() if x.attrs is not None else {}
@@ -81,7 +81,7 @@ class IncludeTemporalDifference(GenericVariableTransformer):
 
         items = self._get_items_to_transform(x)
         for item in items:
-            x_out[item].values = x_out[item].to_series().diff(self.order).values
+            x_out[item] = x_out[item].to_series().diff(self.order).values
             new_name = ItemAlias.from_variable_name(item).update_name(
                 preffix=self.preffix
             )
@@ -380,7 +380,7 @@ class ReplaceZerosWithValue(GenericVariableTransformer):
         x_out = x.copy()
         items = self._get_items_to_transform(x)
         for item in items:
-            x_out[item].values = self.replace_zero_with_value(x_out[item].values)
+            x_out[item] = self.replace_zero_with_value(x_out[item].values)
 
         # Set/Update attrs
         if x.attrs is not None:
@@ -912,7 +912,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
                 f = lambda arr: method_i.inverse_transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
             else:
                 f = lambda arr: method_i.transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
-            x[item].values = f(x[item].values)
+            x[item] = f(x[item].values)
 
         return x
 

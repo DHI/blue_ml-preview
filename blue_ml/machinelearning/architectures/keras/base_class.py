@@ -87,7 +87,7 @@ class BlueKerasSequential(BlueMLModel):
         # TODO: guarantee that value assignments match item in case of multi-target
         # Populate targets
         for i, item in enumerate(ts_pred.targets.names):
-            ts_pred[item].values = nd_pred[:, i]
+            ts_pred[item] = nd_pred[:, i]
 
         return ts_pred
 
@@ -183,7 +183,7 @@ class BlueKerasFunctional(BlueMLModel):
         ts_pred = ts.copy()
         ## Populate targets
         for i, item in enumerate(ts_pred.targets.names):
-            ts_pred[item].values = nd_pred[:, i]
+            ts_pred[item] = nd_pred[:, i]
 
         return ts_pred
 

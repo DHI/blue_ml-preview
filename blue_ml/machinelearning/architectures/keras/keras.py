@@ -12,22 +12,20 @@ from blue_ml.machinelearning.architectures.keras.base_class import (
 from blue_ml.timeseries.timeseries import Timeseries
 
 
-class Branch(Enum):
+class EdgeType(Enum):
     N = 1
     One = 2
 
 
-def _parse_tree_element(element: int | str | Branch) -> Branch:
-    if element in [1, "1"]:
-        return Branch.One
-    elif element in ["n", "N"]:
-        return Branch.N
-    elif element in [Branch.N, Branch.One]:
-        return element
+def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
+    if edge in [1, "1"]:
+        return EdgeType.One
+    elif edge in ["n", "N"]:
+        return EdgeType.N
+    elif edge in [EdgeType.N, EdgeType.One]:
+        return edge
     else:
-        raise ValueError(
-            f"Invalid tree element '{element}', should be one of ['1', 'N']"
-        )
+        raise ValueError(f"Invalid edge element '{edge}', should be one of ['1', 'N']")
 
 
 def _process_kwargs(units: List[int] | Tuple[int] | int, **kwargs):
@@ -94,7 +92,7 @@ def _sequence_model(
 
 def _functional_model(
     list_of_kwargs: List[Dict],
-    tree_branches: List[str],
+    edges: List[str],
     n_targets: int,
     n_features: int,
 ) -> Model:
@@ -112,29 +110,29 @@ def _functional_model(
 
     1,N,1
     -<=>-<=
-    4 steps, start from same input, diverge to independant branches, converge to single output before diverging to final outputs
+    4 steps, start from same input, diverge to independend edges, converge to single output before diverging to final outputs
 
     """
 
-    def initial_step(branch, n_targets, n_features) -> List[Input]:
+    def initial_step(edge, n_targets, n_features) -> List[Input]:
         """
         Create inputs with shape of (None, n_features).
-        Number of inputs can be 1 shared by all targets (dependant input layer, tree = "1") or
-            one for every target (independant input layers, tree = "N")
+        Number of inputs can be 1 shared by all targets (dependant input layer, edge = "1") or
+            one for every target (independant input layers, edge = "N")
         """
         # one (1) to many (N)
-        branch = _parse_tree_element(branch)
-        if branch == Branch.One:
+        edge = parse_edge_type(edge)
+        if edge == EdgeType.One:
             return [Input(shape=(n_features,), name="input")]
         # many (N) to many (N)
-        elif branch == Branch.N:
+        elif edge == EdgeType.N:
             return [
                 Input(shape=(n_features,), name="input_{0}".format(i))
                 for i in range(n_targets)
             ]
 
     def intermediate_step(
-        tree_previous, branch, n_targets, layer_args, step_no
+        previoes_edges, edge, n_targets, layer_args, step_no
     ) -> List[Layer]:
         """
         Intermediate layers - there are four paths ([previous step] to [current step])
@@ -143,65 +141,59 @@ def _functional_model(
         - many (N) to many (N) =====
         - many (N) to one (1)  ==>--
         """
-        tree_next = []
+        next_edges = []
         basename = f"step{step_no}_layer"
         # _ to many (N)
-        branch = _parse_tree_element(branch)
-        if branch == Branch.N:
+        edge = parse_edge_type(edge)
+        if edge == EdgeType.N:
             for i in range(n_targets):
                 name = f"{basename}{i}"
-                # many (N) to many (N).
-                if len(tree_previous) > 1:
-                    tree_next.append(Dense(name=name, **layer_args)(tree_previous[i]))
-                # one (1) to many (N).
-                else:
-                    tree_next.append(Dense(name=name, **layer_args)(tree_previous[0]))
-        # _ to one (1)
-        elif branch == Branch.One:
-            # many (N) to one (1)
-            if len(tree_previous) > 1:
-                tree_next = Concatenate(axis=1, name=f"step{step_no}_concat")(
-                    [tree_previous[j] for j in range(n_targets)]
+                if len(previoes_edges) > 1:  # many (N) to many (N).
+                    next_edges.append(Dense(name=name, **layer_args)(previoes_edges[i]))
+                else:  # one (1) to many (N).
+                    next_edges.append(Dense(name=name, **layer_args)(previoes_edges[0]))
+        elif edge == EdgeType.One:  # _ to one (1)
+            if len(previoes_edges) > 1:  # many (N) to one (1)
+                next_edges = Concatenate(axis=1, name=f"step{step_no}_concat")(
+                    [previoes_edges[j] for j in range(n_targets)]
                 )
-                tree_next = [Dense(name=basename, **layer_args)(tree_next)]
-            # one (1) to one (1)
-            else:
-                tree_next = [Dense(name=basename, **layer_args)(tree_previous[0])]
+                next_edges = [Dense(name=basename, **layer_args)(next_edges)]
+            else:  # one (1) to one (1)
+                next_edges = [Dense(name=basename, **layer_args)(previoes_edges[0])]
 
-        return tree_next
+        return next_edges
 
-    def final_step(tree, n_targets) -> List[Layer]:
+    def final_step(edge, n_targets) -> List[Layer]:
         """
         Final step; will always have N outputs of shape (None, 1)
         """
-        # Final output
-        tree_final = []
+        final_edges = []
         for i in range(n_targets):
             name = f"ouput_{i}"
-            if len(tree) > 1:
-                tree_final.append(Dense(1, name=name)(tree[i]))
+            if len(edge) > 1:
+                final_edges.append(Dense(1, name=name)(edge[i]))
             else:
-                tree_final.append(Dense(1, name=name)(tree[0]))
-        return tree_final
+                final_edges.append(Dense(1, name=name)(edge[0]))
+        return final_edges
 
     # 1. Inputs is not an actual Layer but a list of inputs
-    tree_inputs = initial_step(tree_branches[0], n_targets, n_features)
+    input_edges = initial_step(edges[0], n_targets, n_features)
 
     # 2. Here we define the layers
-    tree_outputs = tree_inputs
+    output_edges = input_edges
     for step_no, layer_args in enumerate(list_of_kwargs):
         # Get settings for Dense layer
-        tree_branch = tree_branches[step_no + 1]
-        # Define branch connection from previous step to current step
-        tree_outputs = intermediate_step(
-            tree_outputs, tree_branch, n_targets, layer_args, step_no
+        edge = edges[step_no + 1]
+        # Define edge from previous step to current step
+        output_edges = intermediate_step(
+            output_edges, edge, n_targets, layer_args, step_no
         )
 
     # 3. Create the final set of layers
-    tree_outputs = final_step(tree_outputs, n_targets)
+    output_edges = final_step(output_edges, n_targets)
 
     # Create the Functional Model
-    return Model(inputs=tree_inputs, outputs=tree_outputs)
+    return Model(inputs=input_edges, outputs=output_edges)
 
 
 class BlueLSTM(BlueKerasSequential):
@@ -250,12 +242,12 @@ class BlueDense(BlueKerasFunctional):
         Number of units per layer, by default [64, 64]
         If a single value is passed, a single layer is created
         Excludes the final Dense layer of 1 unit
-    tree  : list(str), optional
-        Tree structure of the model, by default ["N", "N", "N"]
-        First branch is the input layer, thus have one element more than units_per_layer
+    edges  : list(str), optional
+        Edge structure of the model, by default ["N", "N", "N"]
+        First edge is the input layer, thus have one element more than units_per_layer
         Each element in the list is either "N" or "1"
-        "N" indicates that the branch will have one input per target
-        "1" indicates that the branch will have a single input shared by all targets
+        "N" indicates that the edge will have one input per target
+        "1" indicates that the edge will have a single input shared by all targets
     activation : str or list(str), optional
         Activation function for each layer, by default "relu"
         If a single value is passed, the same activation is used for all layers
@@ -266,7 +258,7 @@ class BlueDense(BlueKerasFunctional):
     def __init__(
         self,
         units_per_layer: List[int] = [],
-        tree: List[str] = None,
+        edges: List[str] = None,
         activation: str = "relu",
         **kwargs,
     ):
@@ -276,22 +268,22 @@ class BlueDense(BlueKerasFunctional):
             **kwargs,
         )
 
-        self.tree = self._parse_tree(tree)
+        self.tree = self._parse_tree(edges)
         super().__init__()
 
     def _parse_tree(
         self,
-        tree: List[str] | List[Branch],
-    ) -> List[Branch]:
+        edges: List[str] | List[EdgeType],
+    ) -> List[EdgeType]:
         n_layers = len(self.seq_model_kwargs)
-        if tree is None:
-            return [Branch.N] * n_layers
+        if edges is None:
+            return [EdgeType.N] * n_layers
         else:
-            if len(tree) != n_layers + 1:
+            if len(edges) != n_layers + 1:
                 raise ValueError(
-                    f"Length of tree ({len(tree)}) must be 1 longer than length of units_per_layer ({n_layers})"
+                    f"Length of edges ({len(edges)}) must be 1 longer than length of units_per_layer ({n_layers})"
                 )
-            return [_parse_tree_element(branch) for branch in tree]
+            return [parse_edge_type(edge) for edge in edges]
 
     def compile(self, series: Timeseries) -> None:
         # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
@@ -300,7 +292,7 @@ class BlueDense(BlueKerasFunctional):
 
         func_model = _functional_model(
             list_of_kwargs=self.seq_model_kwargs,
-            tree_branches=self.tree,
+            edges=self.tree,
             n_targets=self.n_targets,
             n_features=self.n_features,
         )
@@ -328,12 +320,12 @@ class BlueDense(BlueKerasFunctional):
             early_stopping_patience=early_stopping_patience,
         )
 
-    def _add(self, tree_type: str, units: int, activation: str) -> Self:
+    def _add(self, edge_type: str, units: int, activation: str) -> Self:
         """Add a layer to the model
 
         Parameters
         ----------
-        tree_type : str
+        edge_type : str
             Type of layer to be added, either "N" or "1"
         units : int
 
@@ -346,7 +338,7 @@ class BlueDense(BlueKerasFunctional):
             New instance of BlueDense with the added layer
         """
 
-        self.tree.append(tree_type)
+        self.tree.append(edge_type)
         self.seq_model_kwargs.append(
             {
                 "units": units,
@@ -370,7 +362,7 @@ class BlueDense(BlueKerasFunctional):
         BlueDense
             New instance of BlueDense with the added layer
         """
-        return self._add(Branch.N, units, activation)
+        return self._add(EdgeType.N, units, activation)
 
     def add_uni(self, units: int = 64, activation: str = "relu") -> Self:
         """Add a single-output layer to the model
@@ -386,7 +378,7 @@ class BlueDense(BlueKerasFunctional):
         BlueDense
             New instance of BlueDense with the added layer
         """
-        return self._add(Branch.One, units, activation)
+        return self._add(EdgeType.One, units, activation)
 
     @classmethod
     def start_multi(cls):
@@ -396,7 +388,7 @@ class BlueDense(BlueKerasFunctional):
         BlueDense
             New instance of BlueDense with with one input per target.
         """
-        return cls(units_per_layer=[], tree=[Branch.N])
+        return cls(units_per_layer=[], edges=[EdgeType.N])
 
     @classmethod
     def start_uni(cls):
@@ -406,4 +398,4 @@ class BlueDense(BlueKerasFunctional):
         BlueDense
             New instance of BlueDense with with a single input shared by all targets.
         """
-        return cls(units_per_layer=[], tree=[Branch.One])
+        return cls(units_per_layer=[], edges=[EdgeType.One])

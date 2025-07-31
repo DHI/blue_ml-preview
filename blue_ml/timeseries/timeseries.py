@@ -41,17 +41,14 @@ from blue_ml.dataprocessing.utils import match_attrs_wildcard
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
+    _DataPropertiesMixin,
 )
 from blue_ml._utils import warn
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
 from blue_ml.timeseries.timeseries_data import TimeseriesData
-from blue_ml.timeseries.timeseries_item import (
-    ItemAlias,
-    ItemClass,
-    TimeseriesItem,
-)
+from blue_ml.timeseries.timeseries_item import ItemAlias, ItemClass, TimeseriesItem
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
@@ -74,7 +71,7 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
             raise ValueError("Invalid item class: try `target` or `feature`")
 
 
-class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
+class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin):
     """Xarray based timeseries data structure with features and targets
 
     Parameters
@@ -143,7 +140,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             self._initialize_empty_attributes()
             self._add_features_and_targets(features, targets)
 
-        self.set_attrs_by_item(attrs)
+        self.set_item_attrs(attrs)
         self.report = TimeseriesReport(self)
         self.plot = Timeseries.plotter(self)
 
@@ -181,23 +178,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         )
         self.targets: Optional[TimeseriesData] = TimeseriesData._init_empty(
             ItemClass.TARGET
-        )
-
-    def __eq__(self, other: Timeseries) -> bool:
-        have_same_variables = (
-            len(set(self.names).symmetric_difference(set(other.names))) == 0
-        )
-        values_are_equal = all(
-            [np.allclose(self[name].values, other[name].values) for name in self.names]
-        )
-        time_is_equal = all(self.time == other.time)
-        attrs_are_equal = self.attrs == other.attrs
-
-        return (
-            have_same_variables
-            and values_are_equal
-            and time_is_equal
-            and attrs_are_equal
         )
 
     def __getitem__(
@@ -332,13 +312,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return _obj_repr(ds, header_components, sections)
 
     @property
-    def shape(self):
-        return self.values.shape
-
-    def __len__(self):
-        return len(self.values)
-
-    @property
     def is_valid_for_ml(self) -> bool:
         """Check if the dataset is valid for ML use
 
@@ -356,10 +329,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         equals_default_empty_ds = self._ds.equals(self._empty_ds)
         has_no_variables = len(self._ds.data_vars) == 0
         return equals_default_empty_ds or has_no_variables
-
-    @property
-    def time(self):
-        return self.to_dataframe().index
 
     @staticmethod
     def read(
@@ -410,6 +379,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
             ds[name].attrs.update({"_vartype": ItemClass.FEATURE.name.lower()})
         for name in self.targets.names:
             ds[name].attrs.update({"_vartype": ItemClass.TARGET.name.lower()})
+
+        # Convert any dict-type attributes to strings for netCDF compatibility
+        for var in ds.data_vars:
+            for attr_key, attr_val in ds[var].attrs.items():
+                if isinstance(attr_val, dict):
+                    ds[var].attrs[attr_key] = str(attr_val)
+        for attr_key, attr_val in ds.attrs.items():
+            if isinstance(attr_val, dict):
+                ds.attrs[attr_key] = str(attr_val)
 
         ds.to_netcdf(filename)
 
@@ -670,24 +648,28 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
 
         return ts
 
-    def set_attrs_by_item(self, attrs: Dict[str, dict]) -> None:
-        """Set metadata for items in Timeseries.
+    def set_item_attrs(self, new_attrs: Dict[str, dict]) -> None:
+        """Set metadata for items in Timeseries."""
 
-        Parameters
-        ----------
-        attrs : dictionary
-            Mapping between item (str) to attr_dict (dict)
-        """
+        self._ds.attrs.update(new_attrs)
+        if isinstance(new_attrs, dict):
+            if self.features is not None:
+                feature_attrs = {
+                    k: v for k, v in new_attrs.items() if k in self.features.names
+                }
+                self.features.update_item_attrs(feature_attrs)
 
-        if isinstance(attrs, dict):
-            for item_name_i, attrs_i in attrs.items():
-                self._ds[item_name_i].attrs.update(attrs_i)
-                if self.contains_item(item_name_i, ItemClass.FEATURE):
-                    self.features._ds[item_name_i].attrs.update(attrs_i)
-                elif self.contains_item(item_name_i, ItemClass.TARGET):
-                    self.targets._ds[item_name_i].attrs.update(attrs_i)
+            if self.targets is not None:
+                target_attrs = {
+                    k: v for k, v in new_attrs.items() if k in self.targets.names
+                }
+                self.targets.update_item_attrs(target_attrs)
         else:
             raise ValueError("attrs must be a dictionary")
+
+    @property
+    def attrs(self) -> dict[str, dict]:
+        return self.features.attrs | self.targets.attrs
 
     def to_dataframe(self) -> pd.DataFrame:
         df_out = self._ds.to_dataframe()
@@ -885,7 +867,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
                 if self.n_time != len(data.time):
                     warn(f"Time length mismatch: {self.n_time} != {len(data.time)}.")
                 data = xr.merge(
-                    [data, self._ds], join=self._join_method, compat="override"
+                    [data, self._ds],
+                    join=self._join_method,
+                    compat="override",
+                    combine_attrs="drop_conflicts",
                 )
             self._ds = self._load_data_from_similar_class(data)
 
@@ -923,9 +908,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         merge_new_data_and_store(data[incoming_item_names])
         update_timeseries_data(data)
         sort_ds_variable_names()
+
+        # When adding items we pass only the attributes by item
+        item_attrs = {var: data[var].attrs for var in data.data_vars}
         if attrs is not None:
-            matched_attrs = match_attrs_wildcard(attrs, incoming_item_names)
-            self.set_attrs_by_item(matched_attrs)
+            item_attrs.update(attrs)
+        else:
+            attrs = item_attrs
+        matched_attrs = match_attrs_wildcard(item_attrs, incoming_item_names)
+        self.set_item_attrs(matched_attrs)
         self._validate_data()
 
     def add_features(
@@ -1123,15 +1114,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         }
 
     @property
-    def attrs(self) -> Dict:
-        """Dictionary of global attributes on this dataset"""
-        attrs_ = {v: self._ds[v].attrs for v in self.names}
-        if all([attrs_i == {} for attrs_i in attrs_.values()]):
-            return None
-        else:
-            return attrs_
-
-    @property
     def is_classified(self) -> bool:
         """We say a Timeseries is classified if its items have been classified as targets or features"""
         features_are_defined = self.features is not None
@@ -1219,7 +1201,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         for attr in unchanged:
             new_attributes[attr] = original_attributes[attr]
 
-        self.set_attrs_by_item({to_item.name: new_attributes})
+        self.set_item_attrs({to_item.name: new_attributes})
 
     def set_multihorizon_target(self, horizon: int) -> Timeseries:
         horizon += 1

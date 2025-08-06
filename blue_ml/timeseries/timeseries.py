@@ -6,7 +6,7 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
 from html import escape
-from typing import Dict, Iterable, List, Literal, Optional, Sequence, Tuple, Union
+from typing import Dict, Iterable, List, Literal, Optional, Sequence, Tuple, Union, Any
 
 import mikeio
 import numpy as np
@@ -903,20 +903,34 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 target_names = self.targets.names
             self._ds = self._ds[feature_names + target_names]
 
+        def set_data_attrs(
+            data: Union[xr.Dataset, xr.DataArray], attrs: Dict[str, Any]
+        ) -> Dict:
+            data_attrs = {var: data[var].attrs for var in data.data_vars}
+            if len(attrs) > 0:
+                vars_in_attrs = set(attrs.keys()).intersection(set(data.data_vars))
+                if vars_in_attrs == {}:
+                    # Option 1: passed attrs apply to all variables in data (attrs.keys() does not intersect with data.data_vars)
+                    for k in data_attrs.keys():
+                        data_attrs[k].update(attrs)
+                else:
+                    # Option 2: passed attrs are specified per variable
+                    for var in vars_in_attrs:
+                        data_attrs[var].update(attrs[var])
+            return data_attrs
+
         names_already_present, incoming_item_names = create_name_lists()
         drop_exisiting_vars(names_already_present)
         merge_new_data_and_store(data[incoming_item_names])
         update_timeseries_data(data)
         sort_ds_variable_names()
 
-        # When adding items we pass only the attributes by item
-        item_attrs = {var: data[var].attrs for var in data.data_vars}
-        if attrs is not None:
-            item_attrs.update(attrs)
-        else:
-            attrs = item_attrs
-        matched_attrs = match_attrs_wildcard(item_attrs, incoming_item_names)
-        self.set_item_attrs(matched_attrs)
+        if attrs is None:
+            attrs = {}
+        matched_attrs = match_attrs_wildcard(attrs, incoming_item_names)
+        data_attrs = set_data_attrs(data, matched_attrs)
+
+        self.set_item_attrs(data_attrs)
         self._validate_data()
 
     def add_features(

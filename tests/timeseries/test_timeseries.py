@@ -223,6 +223,24 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     }
 
 
+@pytest.mark.parametrize(
+    "argname", ["simple_timeseries", "simple_timeseries_with_attrs"]
+)
+def test_pass_new_attrs(argname, request):
+    ts = request.getfixturevalue(argname)
+    original_attrs = ts.attrs.copy()
+    da = ts["b"]._ds.copy()
+
+    da.name = "k"
+    da.attrs = {"name": "test_var", "units": "meter"}
+    ts.add_features(da, attrs={"k": {"foo": "bar"}})
+
+    assert ts["k"].attrs == {"foo": "bar", "name": "test_var", "units": "meter"}
+
+    original_attrs.update({"k": {"foo": "bar", "name": "test_var", "units": "meter"}})
+    assert ts.attrs == original_attrs
+
+
 def test_init_ts_from_index_and_values(time_index, ndarray_10x3):
     ts = Timeseries.from_index_and_values(
         ndarray_10x3, time_index, target_names="c", column_names=["a", "b", "c"]

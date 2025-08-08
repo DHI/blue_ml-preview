@@ -15,11 +15,14 @@ import xarray as xr
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
+    _DataPropertiesMixin,
 )
 from blue_ml.timeseries.timeseries_item import ItemClass, TimeseriesItem
 
 
-class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
+class TimeseriesData(
+    _BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin
+):
     """Class for subset of timeseries data (targets or features)"""
 
     _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
@@ -108,8 +111,19 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return ts_data
 
     @property
-    def attrs(self) -> Dict:
-        return {v: self._ds[v].attrs for v in self.names}
+    def item_class(self) -> ItemClass:
+        return self._item_class
+
+    def update_item_attrs(self, new_attrs: dict):
+        self._ds.attrs.update(new_attrs)
+        for name, item_attrs in new_attrs.items():
+            self._ds[name].attrs.update(item_attrs)
+
+    @property
+    def attrs(self) -> dict[str, dict]:
+        return {
+            name: self[name].attrs for name in self.names if len(self[name].attrs) > 0
+        }
 
     @attrs.setter
     def attrs(self, attrs: dict):
@@ -167,10 +181,6 @@ class TimeseriesData(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def values(self, values: np.ndarray) -> None:
         for i, data_var in enumerate(self.names):
             self._ds[data_var].values = values[:, i]
-
-    @property
-    def item_class(self) -> ItemClass:
-        return self._item_class
 
     def __eq__(self, other: TimeseriesData) -> bool:
         if not isinstance(other, TimeseriesData):

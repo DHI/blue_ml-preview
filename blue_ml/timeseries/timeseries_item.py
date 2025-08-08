@@ -3,12 +3,13 @@ from __future__ import annotations
 import os
 import sys
 from enum import Enum
-from typing import Dict, Iterable, Optional, Tuple, Union
+from typing import Iterable, Optional, Tuple, Union
 
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
+
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
@@ -32,6 +33,7 @@ from blue_ml.config import CONFIG
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
+    _DataPropertiesMixin,
 )
 
 
@@ -96,7 +98,9 @@ class ItemClass(Enum):
     FEATURE = "feature"
 
 
-class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
+class TimeseriesItem(
+    _BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin
+):
     """Non-public xr.DataArray view class for item based operations"""
 
     def __init__(
@@ -105,11 +109,13 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         name: str,
     ):
         ds = self._type_to_ds(data)
-        self._as_array = ds[name]
+        self._ds = ds[name]
         self._alias = ItemAlias.from_variable_name(name)
 
+        self._ds.attrs = ds.attrs[name] if name in ds.attrs else {}
+
     def _repr_html_(self) -> str:
-        arr = self._as_array
+        arr = self._ds
         dims = OrderedDict((k, v) for k, v in zip(arr.dims, arr.shape))
         if hasattr(arr, "xindexes"):
             indexed_dims = arr.xindexes.dims
@@ -139,19 +145,7 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
         return _obj_repr(arr, header_components, sections)
 
     def __repr__(self) -> str:
-        return self._as_array.__repr__()
-
-    @property
-    def values(self) -> np.ndarray:
-        return self._as_array.values
-
-    @property
-    def time(self) -> pd.DatetimeIndex:
-        return self._as_array.time
-
-    @property
-    def attrs(self) -> Dict:
-        return self._as_array.attrs
+        return self._ds.__repr__()
 
     @property
     def name(self) -> str:
@@ -165,32 +159,35 @@ class TimeseriesItem(_BaseFunctionsMixin, _TSDataFormatMapperMixin):
     def source(self) -> str:
         return self._alias.source
 
+    @property
+    def values(self) -> np.ndarray:
+        # Necessary to define setter
+        return super().values
+
     @values.setter
     def values(self, other: Union[float, Iterable, TimeseriesItem]):
         if isinstance(other, TimeseriesItem):
-            self._as_array.values = other.values
+            self._ds.values = other.values
         elif isinstance(other, float):
-            self._as_array.values = np.repeat(other, len(self._as_array.values))
+            self._ds.values = np.repeat(other, len(self._ds.values))
         elif isinstance(other, Iterable):
-            if len(other) == len(self._as_array.values):
-                self._as_array.values = other
+            if len(other) == len(self._ds.values):
+                self._ds.values = other
             else:
                 raise ValueError(
-                    f"Lengths ({len(self._as_array.values)}, {len(other)})do not match"
+                    f"Lengths ({len(self._ds.values)}, {len(other)})do not match"
                 )
         else:
             raise ValueError(
                 "Values can only be set passing another 'TimeseriesItem' or an array"
             )
 
-    def to_xarray(self) -> xr.DataArray:
-        return self._as_array
-
-    def to_dataframe(self) -> pd.DataFrame:
-        return self._as_array.to_dataframe()
+    @property
+    def attrs(self) -> dict[str, dict]:
+        return self.as_xarray().attrs
 
     def to_series(self) -> pd.Series:
-        return self._as_array.to_series()
+        return self.as_xarray().to_series()
 
     def __eq__(self, other) -> bool:
         if not isinstance(other, TimeseriesItem):

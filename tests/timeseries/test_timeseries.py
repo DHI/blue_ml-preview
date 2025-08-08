@@ -32,8 +32,6 @@ def test_init_from_data_as_timeseries(simple_timeseries_with_attrs):
     assert ts.attrs == {
         "a": {"k_test": "value_1"},
         "b": {"k_test": "value_2"},
-        "c": {},
-        "z": {},
     }
     assert set(ts.names) == {"a", "b", "c", "z"}
 
@@ -60,7 +58,7 @@ def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
     assert ts.targets._ds.equals(dataset_10x1)
     assert set(ts.features.names) == {"a", "b", "c"}
     assert set(ts.targets.names) == {"z"}
-    assert ts.attrs is None
+    assert ts.attrs == {}
     assert set(ts.names) == {"a", "b", "c", "z"}
 
 
@@ -110,7 +108,6 @@ def test_add_target_with_wildcard_attrs(
     assert timeseries.attrs == {
         "a_1": {"k_test": "value_1"},
         "a_2": {"k_test": "value_1"},
-        "b_1": {},
         "e": {"k_test": "value_2"},
         "f": {"k_test": "value_2"},
     }
@@ -132,21 +129,8 @@ def test_add_features_from_dataset(simple_timeseries, other_dataset_with_attrs):
     assert all(
         simple_timeseries.features["f"].values == other_dataset_with_attrs["f"].values
     )
-    assert simple_timeseries.features.attrs == {
-        "e": {"var_attr": "attr_value"},
-        "a": {},
-        "b": {},
-        "c": {},
-        "f": {},
-    }
-    assert simple_timeseries.attrs == {
-        "e": {"var_attr": "attr_value"},
-        "a": {},
-        "b": {},
-        "c": {},
-        "f": {},
-        "z": {},
-    }
+    assert simple_timeseries.features.attrs == {"e": {"var_attr": "attr_value"}}
+    assert simple_timeseries.attrs == {"e": {"var_attr": "attr_value"}}
 
 
 def test_add_feature_with_existing_name(simple_timeseries, simple_df):
@@ -232,13 +216,29 @@ def test_contains_item(simple_timeseries):
 
 
 def test_set_attrs_by_item(simple_timeseries, simple_attributes):
-    simple_timeseries.set_attrs_by_item(simple_attributes)
+    simple_timeseries.set_item_attrs(simple_attributes)
     assert simple_timeseries.attrs == {
         "a": {"k_test": "value_1"},
         "b": {"k_test": "value_2"},
-        "c": {},
-        "z": {},
     }
+
+
+@pytest.mark.parametrize(
+    "argname", ["simple_timeseries", "simple_timeseries_with_attrs"]
+)
+def test_pass_new_attrs(argname, request):
+    ts = request.getfixturevalue(argname)
+    original_attrs = ts.attrs.copy()
+    da = ts["b"]._ds.copy()
+
+    da.name = "k"
+    da.attrs = {"name": "test_var", "units": "meter"}
+    ts.add_features(da, attrs={"k": {"foo": "bar"}})
+
+    assert ts["k"].attrs == {"foo": "bar", "name": "test_var", "units": "meter"}
+
+    original_attrs.update({"k": {"foo": "bar", "name": "test_var", "units": "meter"}})
+    assert ts.attrs == original_attrs
 
 
 def test_init_ts_from_index_and_values(time_index, ndarray_10x3):

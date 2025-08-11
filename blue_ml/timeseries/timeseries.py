@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import warnings
 import os
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
@@ -795,12 +794,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                         f"'{items}' already exist in data, and 'overwrite' is set to {overwrite}."
                     )
 
-        def merge_new_data_and_store(data: xr.Dataset) -> xr.Dataset:
-            """Merge new data with existing data and store it"""
-            if self.n_time != len(data.time):
-                warnings.warn(
-                    f"Time length mismatch: {self.n_time} != {len(data.time)}."
-                )
             return xr.merge(
                 [data, self.as_xarray()],
                 join=self._join_method,

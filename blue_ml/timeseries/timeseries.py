@@ -815,11 +815,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             elif item_class == ItemClass.FEATURE:
                 self.features.add_items(new)
 
-        def sort_ds_variable_names(ds) -> xr.Dataset:
-            feature_names = self.features.names
-            target_names = self.targets.names
-            return ds[feature_names + target_names]
-
         def set_data_attrs(
             data: Union[xr.Dataset, xr.DataArray], attrs: Dict[str, Any]
         ) -> Dict:
@@ -838,17 +833,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         present_items, incoming_items = create_item_lists()
         overwrite_items(present_items)
-        ds = merge_new_data_and_store(data[incoming_items])
-        update_timeseries_data(data)
-        ds = sort_ds_variable_names(ds)
+        update_timeseries_data(data[incoming_items])
 
         if attrs is None:
             attrs = {}
         matched_attrs = match_attrs_wildcard(attrs, incoming_items)
         data_attrs = set_data_attrs(data, matched_attrs)
-
         self.set_item_attrs(data_attrs)
-        self._validate_data()
 
     def add_features(
         self,

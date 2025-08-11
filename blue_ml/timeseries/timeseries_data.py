@@ -96,10 +96,10 @@ class TimeseriesData(
         raise StopIteration
 
     def to_dataframe(self) -> pd.DataFrame:
-        return self._ds.to_dataframe()
+        return self.as_xarray().to_dataframe()
 
     def to_dataset(self) -> xr.Dataset:
-        return self._ds
+        return self.as_xarray()
 
     def drop(self, names: Union[List[str], str]):
         ds_after_drop = self.as_xarray().drop_vars(names)

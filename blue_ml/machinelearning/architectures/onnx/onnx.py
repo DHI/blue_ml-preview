@@ -6,7 +6,10 @@ from skl2onnx.common.data_types import FloatTensorType
 from sklearn.base import BaseEstimator
 from sklearn.utils.validation import _is_fitted
 
-from blue_ml.machinelearning.architectures.base_class import BlueMLModel
+from blue_ml.machinelearning.architectures.base_class import (
+    BlueMLModel,
+    ONNX_FLOAT_FORMAT,
+)
 from blue_ml.timeseries import Timeseries
 
 
@@ -50,6 +53,8 @@ class BlueOnnx(BlueMLModel):
         blueonnx = cls(onnx_model)
         blueonnx._feature_names = model._feature_names
         blueonnx._target_names = model._target_names
+        blueonnx._train_ts = model._train_ts
+        blueonnx._test_ts = model._test_ts
 
         return blueonnx
 
@@ -80,16 +85,17 @@ class BlueOnnx(BlueMLModel):
     def get_initial_type(blueml_model: BlueMLModel) -> list:
         """For compatibility, ONNX requires the input data as float32."""
         features_dtypes = blueml_model._feature_dtypes
+
         features_dtype_unique = set(features_dtypes.values())
         if not len(features_dtype_unique) == 1:
             raise ValueError("All features must have the same dtype.")
 
         dtype = next(iter(features_dtype_unique))
-        if dtype != np.float32:
-            raise ValueError("Features must be of type float32.")
+        if dtype != ONNX_FLOAT_FORMAT:
+            raise ValueError(f"Features must be of type {ONNX_FLOAT_FORMAT}.")
 
         # Input shape (time, feautres) for ONNX
-        initial_type = [("X", FloatTensorType([None, len(features_dtypes)]))]
+        initial_type = [("X", FloatTensorType([None, blueml_model.n_features]))]
 
         return initial_type
 

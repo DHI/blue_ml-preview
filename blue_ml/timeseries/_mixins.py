@@ -16,6 +16,8 @@ from blue_ml._utils import warn
 
 
 class _BaseFunctionsMixin:
+    _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
+
     def copy(self):
         return deepcopy(self)
 
@@ -25,7 +27,7 @@ class _BaseFunctionsMixin:
         # Arthimetic
         ts = self.copy()
         values = op(self.values, other)
-        ts.values = values
+        ts._ds.values = values
         return ts
 
     def __other_value__(self, other):
@@ -51,6 +53,27 @@ class _BaseFunctionsMixin:
 
     def __truediv__(self, other):
         return self.__math_op__(other, np.divide)
+
+    def __eq__(self, other) -> bool:
+        vars_are_equal = (
+            len(set(self.names).symmetric_difference(set(other.names))) == 0
+        )
+        try:
+            values_are_equal = all(
+                [
+                    np.allclose(self[name].values, other[name].values)
+                    for name in self.names
+                ]
+            )
+        except TypeError:
+            # 'TimeseriesItem' is not subscriptable so we include this
+            # to compare only values
+            values_are_equal = np.allclose(self.values, other.values)
+
+        time_is_equal = all(self.time == other.time)
+        attrs_are_equal = self.attrs == other.attrs
+
+        return vars_are_equal and values_are_equal and time_is_equal and attrs_are_equal
 
     @property
     def is_empty(self) -> bool:
@@ -202,3 +225,46 @@ class _TSDataFormatMapperMixin:
             return [data.name]
         elif isinstance(data, xr.Dataset):
             return list(data.data_vars)
+
+
+class _DataPropertiesMixin:
+    @property
+    def n_items(self) -> int:
+        return len(self.names)
+
+    @property
+    def n_time(self) -> int:
+        return len(self.time)
+
+    @property
+    def names(self) -> List[str]:
+        ds = self.as_xarray()
+        return ds.to_dataframe().columns.tolist()
+
+    @property
+    def values(self) -> np.ndarray:
+        ds = self.as_xarray()
+        if isinstance(ds, xr.DataArray):
+            return ds.T.values
+        elif isinstance(ds, xr.Dataset):
+            return ds.to_array().T.values
+
+    @property
+    def time(self) -> pd.DatetimeIndex:
+        ds = self.as_xarray()
+        return pd.DatetimeIndex(ds.time)
+
+    @property
+    def freq(self) -> str:
+        return pd.infer_freq(self.time)
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return self.values.shape
+
+    def __len__(self):
+        return len(self.values)
+
+    def to_dataframe(self) -> pd.DataFrame:
+        ds = self.as_xarray()
+        return ds.to_dataframe()

@@ -23,12 +23,12 @@ dependencies = [
 ]
 
 authors = [
-  { name="Stephan Kistner",email="stki@dhigroup.com"},
-  { name="Jaume Palmer Real",email="japr@dhigroup.com"},
+    { name = "Stephan Kistner", email = "stki@dhigroup.com" },
+    { name = "Jaume Palmer Real", email = "japr@dhigroup.com" },
 ]
 
-description="Time series prediction, simplified"
-license="MIT"
+description = "Time series prediction, simplified"
+license = "MIT"
 readme = "README.md"
 requires-python = ">=3.11"
 classifiers = [
@@ -43,19 +43,17 @@ classifiers = [
 [project.optional-dependencies]
 dev = ["pytest", "black"]
 
-test =  [
-        "pytest",
-        "pytest-cov",
-        "netCDF4",
-        "mypy",
-        "darts",
-        "optuna",
-        "ruff==0.8.*",
-        ]
+test = [
+    "pytest",
+    "pytest-cov",
+    "netCDF4",
+    "mypy",
+    "darts",
+    "optuna",
+    "ruff==0.8.*",
+]
 
-notebooks = [
-            "jupyter",
-        ]
+notebooks = ["jupyter"]
 
 
 [project.urls]
@@ -63,9 +61,4 @@ notebooks = [
 "Bug Tracker" = "https://github.com/DHI/blue.ml/issues"
 
 [tool.uv]
-dev-dependencies = [
-    "ipykernel>=6.29.5",
-    "pip>=24.2",
-    "pytest",
-    "ruff>=0.6.2",
-]
+dev-dependencies = ["ipykernel>=6.29.5", "pip>=24.2", "pytest", "ruff>=0.6.2"]

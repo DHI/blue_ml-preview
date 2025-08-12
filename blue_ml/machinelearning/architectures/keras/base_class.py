@@ -1,6 +1,8 @@
 import numpy as np
 import tensorflow as tf
 
+from typing import Optional
+
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
 from blue_ml.timeseries import Timeseries
@@ -8,6 +10,7 @@ from blue_ml.timeseries import Timeseries
 
 class BlueKerasSequential(BlueMLModel):
     def __init__(self, seq_model, timesteps_width=1):
+        self._initialize_train_test_slices()
         self.model = seq_model
         self.window = WindowGenerator(
             timesteps_input=timesteps_width, timesteps_output=1, shift=0
@@ -20,18 +23,23 @@ class BlueKerasSequential(BlueMLModel):
 
     def fit(
         self,
-        series: Timeseries,
-        series_val: Timeseries = None,
-        batch_size=32,
-        epochs=20,
+        ts: Timeseries,
+        ts_val: Optional[Timeseries] = None,
+        batch_size: int = 32,
+        epochs: int = 20,
         callbacks=None,
-        early_stopping_patience=2,
+        early_stopping_patience: int = 2,
     ):
-        self._target_names = series.targets.names
-        self._feature_names = series.features.names
+        self.train_test_split(ts)
+        train_features = self._train_ts.features
+        train_targets = self._train_ts.targets
+
+        self._target_names = train_targets.names
+        self._feature_names = train_features.names
+
         if callbacks is None:
             monitor = "loss"
-            if series_val is not None:
+            if ts_val is not None:
                 monitor = "val_loss"
             early_stopping = tf.keras.callbacks.EarlyStopping(
                 monitor=monitor, patience=early_stopping_patience, mode="min"
@@ -39,15 +47,15 @@ class BlueKerasSequential(BlueMLModel):
             callbacks = [early_stopping]
 
         xy_train = self.window(
-            series.features.values,
-            series.targets.values,
+            train_features.values,
+            train_targets.values,
             batch_size=batch_size,
         )
 
-        if series_val is not None:
-            series_val = self.window(
-                series_val.features.values,
-                series_val.targets.values,
+        if ts_val is not None:
+            ts_val = self.window(
+                ts_val.features.values,
+                ts_val.targets.values,
                 batch_size=batch_size,
             )
 
@@ -55,42 +63,39 @@ class BlueKerasSequential(BlueMLModel):
             xy_train,
             epochs=epochs,
             callbacks=callbacks,
-            validation_data=series_val,
+            validation_data=ts_val,
         )
 
-    def predict(self, series: Timeseries):
+    def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False):
+        ts = self._set_ts_for_prediction(ts, use_test)
         # Create windowed dataset
-        ts_window = self.window.make_dataset(series.features.values, shuffle=False)
+        ts_window = self.window.make_dataset(ts.features.values, shuffle=False)
 
         # Predict
         nd_pred = self.model.predict(
             ts_window
         )  # shape of (batch size, sequence length, targets)
+        nd_pred = nd_pred.reshape(-1, ts.n_targets)
 
-        # reshape
-        nd_pred = nd_pred.reshape(-1, self.n_targets)
-        # To Dataframe
-        ## Column names
-        column_labels = list(self.target_names)
-
-        # To Timeseries
-        ## Use input timeseries as template
-        ts_pred = series.copy()
-        ## Trim time series (window-length - 1)
+        # Use input timeseries as template
+        ts_pred = ts.copy()
+        # Trim time series (window-length - 1)
         ts_pred = ts_pred.isel(
             time=slice(self.window.total_window_size - 1, None)
         )  # TODO: This may not work if there is a shift
-        ## Remove any targets in timeseries, if any
-        ts_pred = ts_pred.drop(ts_pred.targets.names)
-        ## Populate targets
-        ts_pred.add_targets(nd_pred, names=column_labels, time=ts_pred.time)
+
+        # TODO: guarantee that value assignments match item in case of multi-target
+        # Populate targets
+        for i, item in enumerate(ts_pred.targets.names):
+            ts_pred[item] = nd_pred[:, i]
 
         return ts_pred
 
 
 class BlueKerasFunctional(BlueMLModel):
     def __init__(self):
-        pass
+        self._initialize_train_test_slices()
+        print(1)
 
     def compile(self, func_model):
         self.model = func_model
@@ -106,15 +111,19 @@ class BlueKerasFunctional(BlueMLModel):
 
     def fit(
         self,
-        series: Timeseries,
-        series_val: Timeseries = None,
+        ts: Timeseries,
+        ts_val: Timeseries = None,
         batch_size=32,
         epochs=20,
         callbacks=None,
         early_stopping_patience=2,
     ):
-        self._target_names = series.targets.names
-        self._feature_names = series.features.names
+        self.train_test_split(ts)
+        train_features = self._train_ts.features
+        train_targets = self._train_ts.targets
+
+        self._target_names = train_targets.names
+        self._feature_names = train_features.names
         # TODO: Implement callbacks
         # if callbacks is None:
         #     monitor = "loss"
@@ -125,18 +134,18 @@ class BlueKerasFunctional(BlueMLModel):
         #     )
         #     callbacks = [early_stopping]
         if self.tree[0] == "1":
-            x_train = [series.features.values]
+            x_train = [train_features.values]
         else:
-            x_train = [series.features.values] * self.n_targets
+            x_train = [train_features.values] * self.n_targets
 
         y_train = {
-            self.output_names[i]: series.targets.values[:, i]
+            self.output_names[i]: train_targets.values[:, i]
             for i in range(self.n_outputs)
         }
         if self.n_targets == 1:
             y_train = list(y_train.values())
 
-        if series_val is not None:
+        if ts_val is not None:
             raise NotImplementedError(
                 "Validation data not implemented for multi-output models"
             )
@@ -147,11 +156,13 @@ class BlueKerasFunctional(BlueMLModel):
             batch_size=batch_size,
             epochs=epochs,
             # callbacks=callbacks,
-            # validation_data=series_val,
+            # validation_data=ts_val,
         )
 
-    def predict(self, series: Timeseries):
-        X_ = series.features.values
+    def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False):
+        ts = self._set_ts_for_prediction(ts, use_test)
+
+        X_ = ts.features.values
         # Predict
         ## Get data
         if self.tree[0] == "1":
@@ -159,19 +170,19 @@ class BlueKerasFunctional(BlueMLModel):
         else:
             x_pred = [X_] * self.n_targets
         ## Predict
-        nd_pred = np.array(
-            self.model.predict(x_pred)
-        )  # shape(n_targets, sequence length, batch size?=1)
+        prediction = self.model.predict(x_pred)
+        # shape(n_targets, sequence length, batch size?=1)
         # reshape
-        nd_pred = nd_pred.reshape(
-            self.n_targets, -1
-        ).T  # shape(sequence length, n_targets)
+        nd_pred = (
+            np.array(prediction).reshape(self.n_targets, -1).T
+        )  # shape(sequence length, n_targets)
 
         # To Timeseries
         ## Use input timeseries as template
-        ts_pred = Timeseries(features=series.features.to_dataframe())
+        ts_pred = ts.copy()
         ## Populate targets
-        ts_pred.add_targets(nd_pred, names=self.target_names, time=ts_pred.time)
+        for i, item in enumerate(ts_pred.targets.names):
+            ts_pred[item] = nd_pred[:, i]
 
         return ts_pred
 

@@ -517,7 +517,7 @@ class TimeseriesTimeReport(_PrettyReport):
         Union[pd.Timedelta, None]
             Inferred timestep of the Timeseries
         """
-        inferred_freq = self.ts._ds.get_index("time").inferred_freq
+        inferred_freq = self.ts.freq
         if inferred_freq is None:
             return None
         # value-less freqs, otherwise timedelta will fail

@@ -1,17 +1,21 @@
-import pytest
 import os
+
+import cProfile
+import pstats
+
+import pytest
 
 # Removes warning on openDNN
 os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 
 import xarray as xr
-from datetime import datetime
 from blue_ml.timeseries import Timeseries
 from blue_ml.timeseries.transforms import (
     MinMaxScaler,
     CrossCorrelatedFeatures,
     IncludeLaggedFeatures,
     DropNaN,
+    AppliedFunction,
 )
 
 from blue_ml.timeseries.pipeline import BluePipeline
@@ -32,41 +36,49 @@ filepath = f"{data_folder}{filename}"
 CONFIG.strict_source_seperator = False
 
 
-@pytest.mark.skip("Only meant to run locally, since data is not available in CI.")
+@pytest.mark.skip(reason="Performance test, not a unit test. Relies on external data.")
 def test_performance():
     ds = xr.open_dataset(filepath)
     target_names = ["Sign. Wave Height"]
-    feature_names = [
-        "Peak Wave Period",
-        "Mean Wave Period",
-        "Zero-crossing Wave Period",
-    ]
-    start = datetime.now()
+    feature_names = list(set(ds.data_vars).difference(set(target_names)))
+    features_to_keep = feature_names[:10]
+    features_to_drop = feature_names[10:]
+
     # Initialize time series:
     #  - Declaring features by attribute
-    ts = Timeseries(features=ds[feature_names], targets=ds[target_names])
+    ts = Timeseries(ds, feature_names=feature_names, target_names=target_names)
+    ts.drop(features_to_drop, inplace=True)
 
     # Initialize Pipeline
     pipeline_steps = [
+        (
+            "lags",
+            IncludeLaggedFeatures(items=features_to_keep, lags=[-10, -5, -4, 3, 10]),
+        ),
+        ("dropna", DropNaN()),
+        ("squared", AppliedFunction(func=lambda x: x**2)),
         ("minmax", MinMaxScaler()),
         ("cc", CrossCorrelatedFeatures()),
-        ("lags", IncludeLaggedFeatures(items=["Peak Wave Period"])),
-        ("dropna", DropNaN()),
     ]
     pipeline = BluePipeline(pipeline_steps)
     processed_ts = pipeline.fit_transform(ts)
-    train_ts, test_ts = processed_ts.split(locations=[0.75])
     # Fit model
-    xgb = BlueGBoost()
-    xgb.fit(train_ts)
+    xgb = BlueGBoost(gb_params=dict(n_estimators=7))
+    xgb.fit(processed_ts)
     # Predict with model
-    prediction = xgb.predict(test_ts)
-    print(prediction)
+    _ = xgb.predict(use_test=True)
 
-    end = datetime.now()
-    elapsed = end - start
-    print(elapsed.total_seconds())
+
+def main():
+    with cProfile.Profile() as pr:
+        test_performance()
+
+    stats = pstats.Stats(pr)
+    stats.sort_stats(pstats.SortKey.TIME)
+    # stats.print_stats()
+    stats.dump_stats(filename="profile.prof")
 
 
 if __name__ == "__main__":
-    test_performance()
+    main()
+    print("Done!")

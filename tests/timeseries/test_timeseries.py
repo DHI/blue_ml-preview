@@ -4,38 +4,14 @@ from blue_ml import Timeseries
 from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
 
 
-def test_init_empty_ts(empty_ds):
-    ts = Timeseries()
-    assert ts._ds.equals(empty_ds)
-    assert ts.features.is_empty
-    assert ts.targets.is_empty
+def test_init_from_data_and_names(simple_dataset):
+    ts = Timeseries(simple_dataset, feature_names=["a", "b", "c"], target_names=["z"])
+    ts.as_xarray()
 
 
-# TODO: Should the Timeseries class accept datasets without features and targets specified?
-@pytest.mark.skip()
-def test_init_from_data_as_dataset(simple_dataset):
-    ts = Timeseries(simple_dataset)
-    assert ts.features is None
-    assert ts.targets is None
-    assert ts.features.names == []
-    assert ts.targets.names == []
-    assert ts.attrs is None
-    assert set(ts.names) == {"a", "b", "c", "z"}
-
-
-def test_init_from_data_as_timeseries(simple_timeseries_with_attrs):
-    ts = Timeseries(simple_timeseries_with_attrs)
-    assert ts.features._ds.equals(simple_timeseries_with_attrs.features._ds)
-    assert ts.targets._ds.equals(simple_timeseries_with_attrs.targets._ds)
-    assert set(ts.features.names) == {"a", "b", "c"}
-    assert set(ts.targets.names) == {"z"}
-    assert ts.attrs == {
-        "a": {"k_test": "value_1"},
-        "b": {"k_test": "value_2"},
-        "c": {},
-        "z": {},
-    }
-    assert set(ts.names) == {"a", "b", "c", "z"}
+def test_init_from_features_and_targets(simple_df, other_df):
+    ts = Timeseries(features=simple_df, targets=other_df)
+    assert set(ts.names) == {"a", "b", "c", "e", "f"}
 
 
 def test_init_with_data_without_time_coord(dataset_without_time):
@@ -60,7 +36,7 @@ def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
     assert ts.targets._ds.equals(dataset_10x1)
     assert set(ts.features.names) == {"a", "b", "c"}
     assert set(ts.targets.names) == {"z"}
-    assert ts.attrs is None
+    assert ts.attrs == {}
     assert set(ts.names) == {"a", "b", "c", "z"}
 
 
@@ -101,6 +77,8 @@ def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
     assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
 
 
+# TODO: test passing wildcards during initialization
+@pytest.mark.skip(reason="Disabled the possibility of initializing empty series")
 def test_add_target_with_wildcard_attrs(
     wildcard_df, other_df, wildcard_attributes_features, wildcard_attributes_targets
 ):
@@ -110,7 +88,6 @@ def test_add_target_with_wildcard_attrs(
     assert timeseries.attrs == {
         "a_1": {"k_test": "value_1"},
         "a_2": {"k_test": "value_1"},
-        "b_1": {},
         "e": {"k_test": "value_2"},
         "f": {"k_test": "value_2"},
     }
@@ -132,21 +109,8 @@ def test_add_features_from_dataset(simple_timeseries, other_dataset_with_attrs):
     assert all(
         simple_timeseries.features["f"].values == other_dataset_with_attrs["f"].values
     )
-    assert simple_timeseries.features.attrs == {
-        "e": {"var_attr": "attr_value"},
-        "a": {},
-        "b": {},
-        "c": {},
-        "f": {},
-    }
-    assert simple_timeseries.attrs == {
-        "e": {"var_attr": "attr_value"},
-        "a": {},
-        "b": {},
-        "c": {},
-        "f": {},
-        "z": {},
-    }
+    assert simple_timeseries.features.attrs == {"e": {"var_attr": "attr_value"}}
+    assert simple_timeseries.attrs == {"e": {"var_attr": "attr_value"}}
 
 
 def test_add_feature_with_existing_name(simple_timeseries, simple_df):
@@ -180,13 +144,8 @@ def test_overwrite_existing_feature(simple_timeseries, other_df):
 
 def test_overwrite_existing_feature_as_target(simple_timeseries, other_df):
     other_df.rename(columns={"e": "a"}, inplace=True)
-    simple_timeseries.add_targets(other_df[["a"]], overwrite=True)
-    assert all(simple_timeseries["a"].values == other_df["a"].values)
-    assert "a" not in simple_timeseries.features.names
-    assert (
-        simple_timeseries.features.names + simple_timeseries.targets.names
-        == simple_timeseries.names
-    )
+    with pytest.raises(ValueError):
+        simple_timeseries.add_targets(other_df[["a"]], overwrite=True)
 
 
 def test_rename_feature(simple_timeseries):
@@ -206,15 +165,17 @@ def test_item_name_ordering(simple_timeseries, simple_feature_names):
         simple_timeseries.features.to_dataframe().columns.to_list()
         == simple_feature_names
     )
-    assert (
-        simple_timeseries.to_dataframe()["Features"].columns.tolist()
-        == simple_feature_names
-    )
 
 
 def test_drop_item(simple_timeseries):
-    simple_timeseries = simple_timeseries.drop("a")
-    assert "a" not in simple_timeseries.names
+    simple_timeseries = simple_timeseries.drop("b")
+    assert "b" not in simple_timeseries.names
+
+
+def test_drop_all_targets(simple_timeseries):
+    assert set(simple_timeseries.targets.names) == {"z"}
+    with pytest.raises(ValueError):
+        simple_timeseries.drop("z")
 
 
 def test_dropna(simple_timeseries_with_nans):
@@ -232,13 +193,29 @@ def test_contains_item(simple_timeseries):
 
 
 def test_set_attrs_by_item(simple_timeseries, simple_attributes):
-    simple_timeseries.set_attrs_by_item(simple_attributes)
+    simple_timeseries.set_item_attrs(simple_attributes)
     assert simple_timeseries.attrs == {
         "a": {"k_test": "value_1"},
         "b": {"k_test": "value_2"},
-        "c": {},
-        "z": {},
     }
+
+
+@pytest.mark.parametrize(
+    "argname", ["simple_timeseries", "simple_timeseries_with_attrs"]
+)
+def test_pass_new_attrs(argname, request):
+    ts = request.getfixturevalue(argname)
+    original_attrs = ts.attrs.copy()
+    da = ts["b"]._ds.copy()
+
+    da.name = "k"
+    da.attrs = {"name": "test_var", "units": "meter"}
+    ts.add_features(da, attrs={"k": {"foo": "bar"}})
+
+    assert ts["k"].attrs == {"foo": "bar", "name": "test_var", "units": "meter"}
+
+    original_attrs.update({"k": {"foo": "bar", "name": "test_var", "units": "meter"}})
+    assert ts.attrs == original_attrs
 
 
 def test_init_ts_from_index_and_values(time_index, ndarray_10x3):
@@ -261,16 +238,32 @@ def test_init_ts_from_dataframe(simple_df):
 
 
 def test_write_read(tmpdir, simple_timeseries_with_attrs):
-    filepath = tmpdir.mkdir("sub").join("test_write_read.nc")
+    filepath = str(tmpdir.mkdir("sub").join("test_write_read.nc"))
     simple_timeseries_with_attrs.write(filepath)
     ts_read = Timeseries.read(filepath)
-    assert ts_read._ds.equals(simple_timeseries_with_attrs._ds)
+    assert ts_read.as_xarray().equals(simple_timeseries_with_attrs.as_xarray())
 
 
 def test_shape(simple_timeseries):
     assert simple_timeseries.shape == (10, 4)
     assert simple_timeseries.features.shape == (10, 3)
     assert simple_timeseries.targets.shape == (10, 1)
+
+
+@pytest.mark.parametrize("other", [1, 3.5])
+def test_setitem_with_scalar(simple_timeseries, other):
+    simple_timeseries["a"] = other
+
+    assert np.allclose(
+        simple_timeseries["a"].values, np.repeat(other, simple_timeseries.n_time)
+    )
+
+
+def test_setitem_with_vector(simple_timeseries):
+    arbitrary_vector = np.random.random(10)
+    simple_timeseries["a"] = arbitrary_vector
+
+    assert np.allclose(simple_timeseries["a"].values, arbitrary_vector)
 
 
 class TestMathOperations:

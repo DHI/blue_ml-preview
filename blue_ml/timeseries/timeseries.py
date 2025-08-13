@@ -258,12 +258,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self.plot = Timeseries.plotter(self)
 
     def _get_single_item(self, item: str) -> TimeseriesItem:
-        if self.contains_item(item, item_class="feature"):
+        try:
             return self.features[item]
-        elif self.contains_item(item, item_class="target"):
+        except KeyError:
+            pass
+        try:
             return self.targets[item]
-        else:
-            raise KeyError(f"'{item}' not found in Timeseries")
+        except KeyError:
+            pass
+        raise KeyError(f"'{item}' not found in Timeseries")
 
     @overload
     def __getitem__(self, key: str) -> TimeseriesItem: ...

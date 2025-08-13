@@ -23,6 +23,21 @@ from blue_ml.timeseries._mixins import (
 from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemAlias, ItemClass
 
 
+class ItemList:
+    """Helper class to store multiple items and access them"""
+
+    def __init__(self, data: xr.Dataset):
+        self._items = {
+            name: TimeseriesItem(data[name], name) for name in data.data_vars
+        }
+
+    def __getitem__(self, key: str) -> TimeseriesItem:
+        return self._items[key]
+
+    def __repr__(self):
+        return f"ItemList({[name for name in self._items.keys()]})"
+
+
 class TimeseriesData(
     _BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin
 ):
@@ -37,8 +52,8 @@ class TimeseriesData(
         item_class: ItemClass,
     ):
         self._item_class = item_class
-
         self._ds = self._type_to_ds(data)
+        self.items = ItemList(self._ds)
 
     # TODO: Implement __init__ for empty dataset
     @staticmethod
@@ -81,7 +96,7 @@ class TimeseriesData(
 
     def __getitem__(self, key: Union[str, Iterable]) -> Union[TimeseriesItem, Self]:
         if isinstance(key, str):
-            return TimeseriesItem(self.as_xarray(), key)
+            return self.items[key]
         elif isinstance(key, Iterable):
             return type(self)(self.as_xarray()[key], self.item_class)
 

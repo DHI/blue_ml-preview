@@ -227,9 +227,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         elif features_and_targets_only:
             # Currently, TimeseriesData objects cannot be initialized passing another
             # TimeseriesData object, so we transform to df
-            if isinstance(features, (TimeseriesData, xr.Dataset, xr.DataArray, mikeio.DataArray)):
+            if isinstance(
+                features, (TimeseriesData, xr.Dataset, xr.DataArray, mikeio.DataArray)
+            ):
                 features = features.to_dataframe()
-            if isinstance(targets, (TimeseriesData, xr.Dataset, xr.DataArray, mikeio.DataArray)):
+            if isinstance(
+                targets, (TimeseriesData, xr.Dataset, xr.DataArray, mikeio.DataArray)
+            ):
                 targets = targets.to_dataframe()
 
             feature_names = list(features.columns)
@@ -930,6 +934,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             )
 
     def drop(self, vars: Union[str, List[str]], inplace: bool = False) -> Timeseries:
+        if isinstance(vars, str):
+            vars = [vars]
         features_to_keep = list(set(self.features.names).difference(set(vars)))
         targets_to_keep = list(set(self.targets.names).difference(set(vars)))
 

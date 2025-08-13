@@ -278,25 +278,28 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         if isinstance(key, str):
             return self._get_single_item(key)
         else:
-            feature_names = self.features.intersect_names(key)
-            target_names = self.targets.intersect_names(key)
-            selected_names = feature_names + target_names
-            n_selected = len(selected_names)
+            try:
+                features = self.features[key]  # All selected_names are features
+            except KeyError:
+                features = None
 
-            if n_selected > 0:
-                if len(target_names) == 0:  # All selected_names are features
-                    return self.features[feature_names]
-                elif len(feature_names) == 0:  # All selected_names are targets
-                    return self.targets[target_names]
-                else:
-                    # selected_names include both features and targets
-                    return Timeseries(
-                        features=self.features[feature_names].to_dataframe(),
-                        targets=self.targets[target_names].to_dataframe(),
-                        attrs=self.attrs,
-                    )
+            try:
+                targets = self.targets[key]  # All selected_names are targets
+            except KeyError:
+                targets = None
+
+            if (targets is not None) and (features is None):
+                return targets
+            elif (targets is None) and (features is not None):
+                return features
+            elif (targets is not None) and (features is not None):
+                return type(self)(
+                    features=features,
+                    targets=targets,
+                    attrs=self.attrs,
+                )
             else:
-                raise ValueError(
+                raise KeyError(
                     "None of the passed variables are not found in Timeseries"
                 )
 

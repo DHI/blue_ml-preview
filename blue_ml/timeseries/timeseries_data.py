@@ -98,7 +98,7 @@ class TimeseriesData(
         if isinstance(key, str):
             return self.items[key]
         elif isinstance(key, Iterable):
-            return type(self)(self.as_xarray()[key], self.item_class)
+            return type(self)(self._ds[key], self.item_class)
 
     def __iter__(self):
         self._pointer = 0

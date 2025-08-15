@@ -106,6 +106,8 @@ def _find_names_by_attr(
     items : list of str
         List of matching items
     """
+    attrs = match_attrs_wildcard(attrs, ds.data_vars)
+
     items = []
     for varname in ds.data_vars:
         for attr_key, values in attrs.items():
@@ -177,23 +179,24 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         ] = None,
         attrs: Optional[Dict] = None,
     ):
-        def _get_item_names(names, attrs):
-            if attrs is not None:
-                if names is not None:
-                    raise ValueError(
-                        "*_attrs and *_names were passed for targets/features, they might conflict. Choose one method to specify items."
-                    )
-                else:
-                    return _find_names_by_attr(data, attrs)
-            else:
-                return names
+        def _get_item_names(
+            names: Optional[Union[str, List[str]]],
+            attrs: Optional[Dict[str, Any]],
+        ) -> List[str]:
+            if data is None:
+                raise ValueError("'data' should not be empty.")
 
-        passed_attrs = attrs is not None
-        if not passed_attrs:
-            attrs = {}
+            if (attrs is not None) and (names is not None):
+                raise ValueError(
+                    "*_attrs and *_names were passed for targets/features, they might conflict. Choose one method to specify items."
+                )
 
-        feature_names = _get_item_names(feature_names, feature_attrs)
-        target_names = _get_item_names(target_names, target_attrs)
+            if names is None:
+                names = _find_names_by_attr(data, attrs)
+            elif isinstance(names, str):
+                names = [names]
+
+            return names
 
         data_and_names_only = (
             data is not None
@@ -211,10 +214,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         )
 
         if data_and_names_only:
-            if isinstance(feature_names, str):
-                feature_names = [feature_names]
-            if isinstance(target_names, str):
-                target_names = [target_names]
+            feature_names = _get_item_names(feature_names, feature_attrs)
+            target_names = _get_item_names(target_names, target_attrs)
+
             all_names = feature_names + target_names
             all_names_in_data = all([name in data.data_vars for name in all_names])
             if all_names_in_data:
@@ -225,10 +227,17 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         elif features_and_targets_only:
             # Currently, TimeseriesData objects cannot be initialized passing another
             # TimeseriesData object, so we transform to df
-            if isinstance(features, TimeseriesData):
+            if isinstance(
+                features, (TimeseriesData, xr.Dataset, xr.DataArray, mikeio.DataArray)
+            ):
                 features = features.to_dataframe()
-            if isinstance(targets, TimeseriesData):
+            if isinstance(
+                targets, (TimeseriesData, xr.Dataset, xr.DataArray, mikeio.DataArray)
+            ):
                 targets = targets.to_dataframe()
+
+            feature_names = list(features.columns)
+            target_names = list(targets.columns)
         else:
             raise ValueError(
                 "Timeseries can only be initialized in two ways: passing {data, feature_names, target_names} or {features, targets}"
@@ -236,6 +245,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         self.features = TimeseriesData(features, ItemClass.FEATURE)
         self.targets = TimeseriesData(targets, ItemClass.TARGET)
+
+        if attrs is None:
+            attrs = {}
+        if feature_attrs is not None:
+            attrs.update(match_attrs_wildcard(feature_attrs, feature_names))
+        if target_attrs is not None:
+            attrs.update(match_attrs_wildcard(target_attrs, target_names))
 
         self.set_item_attrs(attrs)
         self.report = TimeseriesReport(self)
@@ -918,6 +934,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             )
 
     def drop(self, vars: Union[str, List[str]], inplace: bool = False) -> Timeseries:
+        if isinstance(vars, str):
+            vars = [vars]
         features_to_keep = list(set(self.features.names).difference(set(vars)))
         targets_to_keep = list(set(self.targets.names).difference(set(vars)))
 

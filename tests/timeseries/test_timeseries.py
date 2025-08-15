@@ -77,22 +77,6 @@ def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
     assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
 
 
-# TODO: test passing wildcards during initialization
-@pytest.mark.skip(reason="Disabled the possibility of initializing empty series")
-def _test_add_target_with_wildcard_attrs(
-    wildcard_df, other_df, wildcard_attributes_features, wildcard_attributes_targets
-):
-    timeseries = Timeseries()
-    timeseries.add_features(wildcard_df, attrs=wildcard_attributes_features)
-    timeseries.add_targets(other_df, attrs=wildcard_attributes_targets)
-    assert timeseries.attrs == {
-        "a_1": {"k_test": "value_1"},
-        "a_2": {"k_test": "value_1"},
-        "e": {"k_test": "value_2"},
-        "f": {"k_test": "value_2"},
-    }
-
-
 def test_add_target_with_wildcard_attrs(
     wildcard_df, other_df, wildcard_attributes_features, wildcard_attributes_targets
 ):

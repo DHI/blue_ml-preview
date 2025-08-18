@@ -5,8 +5,25 @@ from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
 
 
 def test_init_from_data_and_names(simple_dataset):
-    ts = Timeseries(simple_dataset, feature_names=["a", "b", "c"], target_names=["z"])
-    ts.as_xarray()
+    ts = Timeseries(
+        simple_dataset,
+        features=["a", "b"],
+        targets=["z"],
+    )
+    assert set(ts.features.names) == {"a", "b"}
+    assert ts.n_time == 10
+    assert ts.attrs == {}
+
+
+def test_init_from_data_with_attrs(other_dataset_with_attrs):
+    ts = Timeseries(
+        other_dataset_with_attrs,
+        features={"var_attr": "attr_value"},
+        targets=["f"],
+    )
+    assert set(ts.features.names) == {"e"}
+    assert ts.n_time == 10
+    assert ts.attrs == {"e": {"var_attr": "attr_value"}}
 
 
 def test_init_from_features_and_targets(simple_df, other_df):
@@ -80,11 +97,14 @@ def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
 def test_add_target_with_wildcard_attrs(
     wildcard_df, other_df, wildcard_attributes_features, wildcard_attributes_targets
 ):
+    # TODO: feature_attrs is for fetching or setting?
+    attrs = wildcard_attributes_features
+    attrs.update(wildcard_attributes_targets)
+    
     timeseries = Timeseries(
         features=wildcard_df,
         targets=other_df,
-        feature_attrs=wildcard_attributes_features,
-        target_attrs=wildcard_attributes_targets,
+        attrs=attrs,
     )
 
     assert timeseries.attrs == {

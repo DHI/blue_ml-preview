@@ -91,7 +91,7 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
 def _find_names_by_attr(
     ds: xr.Dataset | xr.DataArray, attrs: dict[str, str]
 ) -> List[str]:
-    """For a given Timeseries object, select the items that have the specified attributes
+    """For a given ds object, select the items that have the specified attributes
 
     Parameters
     ----------
@@ -110,13 +110,9 @@ def _find_names_by_attr(
 
     items = []
     for varname in ds.data_vars:
-        for attr_key, values in attrs.items():
-            if "__len__" not in dir(values):
-                values = [values]
-            for vi in values:
-                variable_has_attribute = attr_key in ds[varname].attrs
-                attribute_equals_value = vi == ds[varname].attrs[attr_key]
-                if variable_has_attribute and attribute_equals_value:
+        for attr_key, attr_value in attrs.items():
+            if attr_key in ds[varname].attrs:  # Variable has attribute
+                if attr_value == ds[varname].attrs[attr_key]:  # Attribute matches value
                     items.append(varname)
     return items
 
@@ -167,55 +163,68 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self,
         data: Optional[xr.Dataset] = None,
         *,
-        feature_names: Optional[Union[str, List[str]]] = None,
-        target_names: Optional[Union[str, List[str]]] = None,
-        feature_attrs: Optional[dict[str, str]] = None,
-        target_attrs: Optional[dict[str, str]] = None,
         features: Optional[
-            Union[TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset]
-        ] = None,
+            Union[
+                str,
+                List[str],
+                Dict[str, str],
+                TimeseriesData,
+                mikeio.DataArray,
+                pd.DataFrame,
+                xr.Dataset,
+            ]
+        ],
         targets: Optional[
-            Union[TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset]
+            Union[
+                str,
+                List[str],
+                Dict[str, str],
+                TimeseriesData,
+                mikeio.DataArray,
+                pd.DataFrame,
+                xr.Dataset,
+            ]
         ] = None,
-        attrs: Optional[Dict] = None,
+        item_attrs: Dict = {},
+        global_attrs: Dict = {},
     ):
         def _get_item_names(
-            names: Optional[Union[str, List[str]]],
-            attrs: Optional[Dict[str, Any]],
+            match: Optional[Union[str, List[str], Dict[str, Any]]],
         ) -> List[str]:
+            """Function to retrieve names based on either a list of strings or attrs"""
             if data is None:
                 raise ValueError("'data' should not be empty.")
 
-            if (attrs is not None) and (names is not None):
-                raise ValueError(
-                    "*_attrs and *_names were passed for targets/features, they might conflict. Choose one method to specify items."
-                )
+            if isinstance(match, Dict):
+                match = _find_names_by_attr(data, match)
+            elif isinstance(match, str):
+                match = [match]
 
-            if names is None:
-                names = _find_names_by_attr(data, attrs)
-            elif isinstance(names, str):
-                names = [names]
+            return match
 
-            return names
+        def prepare_attrs(attrs: Dict[str, Any], names: List[str]) -> Dict[str, Any]:
+            by_item = set(attrs.keys()).issubset(set(names))
+            if not by_item:  # The attrs will be applied to all items
+                attrs = {key: attrs for key in names}
+            return match_attrs_wildcard(attrs, names)
 
-        data_and_names_only = (
-            data is not None
-            and feature_names is not None
-            and target_names is not None
-            and features is None
-            and targets is None
+        by_item_types = (Dict, str, List)
+        by_data_types = (TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset)
+
+        data_is_passed = (
+            (data is not None)
+            and isinstance(features, by_item_types)
+            and isinstance(targets, by_item_types)
         )
         features_and_targets_only = (
-            features is not None
-            and targets is not None
-            and data is None
-            and feature_names is None
-            and target_names is None
+            (data is None)
+            and isinstance(features, by_data_types)
+            and isinstance(targets, by_data_types)
         )
 
-        if data_and_names_only:
-            feature_names = _get_item_names(feature_names, feature_attrs)
-            target_names = _get_item_names(target_names, target_attrs)
+        if data_is_passed:
+            feature_names = _get_item_names(features)
+            target_names = _get_item_names(targets)
 
             all_names = feature_names + target_names
             all_names_in_data = all([name in data.data_vars for name in all_names])
@@ -224,36 +233,41 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 targets = data[target_names]
             else:
                 raise ValueError("Not all names found in data")
+
+            global_attrs.update(data.attrs)
+            item_attrs.update({var: data[var].attrs for var in all_names})
         elif features_and_targets_only:
+            # TODO: improve so we do not need to convert to DataFrame
             # Currently, TimeseriesData objects cannot be initialized passing another
             # TimeseriesData object, so we transform to df
-            if isinstance(
-                features, (TimeseriesData, xr.Dataset, xr.DataArray, mikeio.DataArray)
-            ):
+            if not isinstance(features, pd.DataFrame):
+                global_attrs.update(features.attrs)
+                attrs_by_item = {var: features[var].attrs for var in features.data_vars}
+                item_attrs.update(attrs_by_item)
                 features = features.to_dataframe()
-            if isinstance(
-                targets, (TimeseriesData, xr.Dataset, xr.DataArray, mikeio.DataArray)
-            ):
+
+            if not isinstance(targets, pd.DataFrame):
+                global_attrs.update(targets.attrs)
+                attrs_by_item = {var: targets[var].attrs for var in targets.data_vars}
+                item_attrs.update(attrs_by_item)
                 targets = targets.to_dataframe()
 
             feature_names = list(features.columns)
             target_names = list(targets.columns)
+
+            all_names = feature_names + target_names
         else:
             raise ValueError(
-                "Timeseries can only be initialized in two ways: passing {data, feature_names, target_names} or {features, targets}"
+                f"Timeseries can only be initialized in two ways: passing 'data', and 'features'/'targets' as one of {by_item_types} or 'features'/'targets' as {by_data_types} and 'data' as None"
             )
 
         self.features = TimeseriesData(features, ItemClass.FEATURE)
         self.targets = TimeseriesData(targets, ItemClass.TARGET)
 
-        if attrs is None:
-            attrs = {}
-        if feature_attrs is not None:
-            attrs.update(match_attrs_wildcard(feature_attrs, feature_names))
-        if target_attrs is not None:
-            attrs.update(match_attrs_wildcard(target_attrs, target_names))
+        self.global_attrs = global_attrs
+        item_attrs = prepare_attrs(item_attrs, all_names)
+        self.set_item_attrs(item_attrs)
 
-        self.set_item_attrs(attrs)
         self.report = TimeseriesReport(self)
         self.plot = Timeseries.plotter(self)
 

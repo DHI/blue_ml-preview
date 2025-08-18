@@ -31,6 +31,18 @@ class ItemList:
             name: TimeseriesItem(data[name], name) for name in data.data_vars
         }
 
+    def add(self, data: xr.Dataset):
+        new_items = {name: TimeseriesItem(data[name], name) for name in data.data_vars}
+        self._items.update(new_items)
+
+    def to_dataset(self, subset: Optional[Iterable] = None) -> xr.Dataset:
+        if subset is None:
+            subset = list(self._items.keys())
+        items_as_ds = {
+            key: value._ds for key, value in self._items.items() if key in subset
+        }
+        return xr.Dataset(items_as_ds)
+
     def __getitem__(self, key: str) -> TimeseriesItem:
         return self._items[key]
 
@@ -52,8 +64,8 @@ class TimeseriesData(
         item_class: ItemClass,
     ):
         self._item_class = item_class
-        self._ds = self._type_to_ds(data)
-        self.items = ItemList(self._ds)
+        ds = self._type_to_ds(data)
+        self.items = ItemList(ds)
 
     # TODO: Implement __init__ for empty dataset
     @staticmethod
@@ -61,7 +73,6 @@ class TimeseriesData(
         """Initialize an empty dataset"""
         cls = TimeseriesData.__new__(TimeseriesData)
         cls._item_class = item_class
-        cls._ds = TimeseriesData._empty_ds
         return cls
 
     def contains_item(self, name: str) -> bool:
@@ -78,7 +89,7 @@ class TimeseriesData(
         ],
     ):
         data = self._type_to_ds(data)
-        self._ds = xr.merge([self.as_xarray(), data], join="outer")
+        self.items.add(data)
 
     def __repr__(self):
         return (
@@ -98,7 +109,8 @@ class TimeseriesData(
         if isinstance(key, str):
             return self.items[key]
         elif isinstance(key, Iterable):
-            return type(self)(self._ds[key], self.item_class)
+            new_ds = self.items.to_dataset(subset=key)
+            return type(self)(new_ds, self.item_class)
 
     def __iter__(self):
         self._pointer = 0
@@ -133,9 +145,8 @@ class TimeseriesData(
         return self._item_class
 
     def update_item_attrs(self, new_attrs: dict):
-        self._ds.attrs.update(new_attrs)
         for name, item_attrs in new_attrs.items():
-            self._ds[name].attrs.update(item_attrs)
+            self[name].attrs.update(item_attrs)
 
     @property
     def attrs(self) -> dict[str, dict]:
@@ -144,7 +155,7 @@ class TimeseriesData(
         }
 
     def as_xarray(self) -> xr.Dataset:
-        return self._ds
+        return self.items.to_dataset()
 
     def copy_item_attributes(
         self,

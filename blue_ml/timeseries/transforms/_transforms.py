@@ -376,7 +376,7 @@ class ReplaceZerosWithValue(GenericVariableTransformer):
         x_out[x_out == 0] = self._new_value
         return x_out
 
-    def transform(self, x: Timeseries, **params):
+    def transform(self, x: Timeseries, **params) -> Timeseries:
         x_out = x.copy()
         items = self._get_items_to_transform(x)
         for item in items:

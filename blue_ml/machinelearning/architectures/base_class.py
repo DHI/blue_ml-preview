@@ -69,10 +69,10 @@ class BlueMLModel(ABC, MLUtilsMixin):
         self._feature_names = self._train_ts.features.names
         # Onnx requires dtypes
         self._feature_dtypes = {
-            d: v for d, v in self._train_ts.features._ds.dtypes.items()
+            d: v for d, v in self._train_ts.features.to_dataset().dtypes.items()
         }
         self._target_dtypes = {
-            d: v for d, v in self._train_ts.targets._ds.dtypes.items()
+            d: v for d, v in self._train_ts.targets.to_dataset().dtypes.items()
         }
 
         X_ = self._train_ts.features.values

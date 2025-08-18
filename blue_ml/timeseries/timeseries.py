@@ -339,7 +339,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         summary.append(
             data_vars_repr(
-                self.features._ds,
+                self.features.to_dataset(),
                 col_width=col_width,
                 max_rows=max_rows,
                 title="Features",
@@ -348,7 +348,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         summary.append(
             data_vars_repr(
-                self.targets._ds,
+                self.targets.to_dataset(),
                 col_width=col_width,
                 max_rows=max_rows,
                 title="Targets",
@@ -378,8 +378,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         sections = [
             dim_section(ds),
             coord_section(ds.coords),
-            datavar_section(self.features._ds, name="Features"),
-            datavar_section(self.targets._ds, name="Targets"),
+            datavar_section(self.features.to_dataset(), name="Features"),
+            datavar_section(self.targets.to_dataset(), name="Targets"),
             attr_section(ds.attrs),
         ]
 
@@ -713,8 +713,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         return self.features.attrs | self.targets.attrs
 
     def as_xarray(self) -> xr.Dataset:
-        features = self.features._ds
-        targets = self.targets._ds
+        features = self.features.to_dataset()
+        targets = self.targets.to_dataset()
 
         return xr.merge([features, targets])
 
@@ -826,7 +826,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         def update_timeseries_data(new: xr.Dataset):
             if item_class == ItemClass.TARGET:
                 self.targets.add_items(new)
-
             elif item_class == ItemClass.FEATURE:
                 self.features.add_items(new)
 

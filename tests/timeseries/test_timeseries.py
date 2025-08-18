@@ -32,8 +32,8 @@ def test_init_from_features_and_targets_as_mio():
 
 def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
     ts = Timeseries(features=dataset_10x3, targets=dataset_10x1)
-    assert ts.features._ds.equals(dataset_10x3)
-    assert ts.targets._ds.equals(dataset_10x1)
+    assert ts.features.to_dataset().equals(dataset_10x3)
+    assert ts.targets.to_dataset().equals(dataset_10x1)
     assert set(ts.features.names) == {"a", "b", "c"}
     assert set(ts.targets.names) == {"z"}
     assert ts.attrs == {}

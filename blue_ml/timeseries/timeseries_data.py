@@ -57,7 +57,6 @@ class TimeseriesData(
 
     _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
 
-    # TODO: Implement __init__ for empty dataset
     def __init__(
         self,
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
@@ -66,14 +65,6 @@ class TimeseriesData(
         self._item_class = item_class
         ds = self._type_to_ds(data)
         self.items = ItemList(ds)
-
-    # TODO: Implement __init__ for empty dataset
-    @staticmethod
-    def _init_empty(item_class: ItemClass) -> TimeseriesData:
-        """Initialize an empty dataset"""
-        cls = TimeseriesData.__new__(TimeseriesData)
-        cls._item_class = item_class
-        return cls
 
     def contains_item(self, name: str) -> bool:
         return name in self.names

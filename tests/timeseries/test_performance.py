@@ -46,7 +46,7 @@ def test_performance():
 
     # Initialize time series:
     #  - Declaring features by attribute
-    ts = Timeseries(ds, feature_names=feature_names, target_names=target_names)
+    ts = Timeseries(ds, features=feature_names, targets=target_names)
     ts.drop(features_to_drop, inplace=True)
 
     # Initialize Pipeline

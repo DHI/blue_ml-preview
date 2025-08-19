@@ -509,7 +509,7 @@ def wildcard_timeseries(wildcard_df, single_column_df):
 @fixture
 def simple_timeseries_with_attrs(simple_df, single_column_df, simple_attributes):
     return Timeseries(
-        features=simple_df, targets=single_column_df, attrs=simple_attributes
+        features=simple_df, targets=single_column_df, item_attrs=simple_attributes
     )
 
 
@@ -525,7 +525,7 @@ def simple_timeseries_with_nans(df_with_nans, single_column_df, simple_attribute
     return Timeseries(
         features=df_with_nans,
         targets=single_column_df,
-        attrs=simple_attributes,
+        item_attrs=simple_attributes,
     )
 
 
@@ -534,7 +534,7 @@ def simple_timeseries_with_zeros(df_with_zeros, single_column_df, simple_attribu
     return Timeseries(
         features=df_with_zeros,
         targets=single_column_df,
-        attrs=simple_attributes,
+        item_attrs=simple_attributes,
     )
 
 
@@ -543,7 +543,7 @@ def long_timeseries(long_df, long_single_col_df, simple_attributes):
     return Timeseries(
         features=long_df,
         targets=long_single_col_df,
-        attrs=simple_attributes,
+        item_attrs=simple_attributes,
     )
 
 
@@ -558,7 +558,7 @@ def timeseries_of_integers():
         {"a": [1, 2, 5, 1, 1, 3], "b": [3, 1, 2, 1, 5, 1], "c": [7, 5, 2, 1, 3, 1]},
         index=pd.date_range("01/01/2001", periods=6, freq="h"),
     )
-    return Timeseries.from_dataframe(df, target_names="b")
+    return Timeseries(targets=df[["b"]], features=df[["a", "c"]])
 
 
 @fixture
@@ -571,7 +571,7 @@ def timeseries_of_integers_with_zeros():
         },
         index=pd.date_range("01/01/2001", periods=6, freq="h"),
     )
-    return Timeseries.from_dataframe(df, target_names="b")
+    return Timeseries(targets=df[["b"]], features=df[["a", "c"]])
 
 
 @fixture

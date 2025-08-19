@@ -185,8 +185,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 xr.Dataset,
             ]
         ] = None,
-        item_attrs: Dict = {},
-        global_attrs: Dict = {},
+        item_attrs: Optional[Dict] = None,
+        global_attrs: Optional[Dict] = None,
     ):
         def _get_item_names(
             match: Optional[Union[str, List[str], Dict[str, Any]]],
@@ -221,6 +221,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             and isinstance(features, by_data_types)
             and isinstance(targets, by_data_types)
         )
+
+        if item_attrs is None:
+            item_attrs = {}
+        if global_attrs is None:
+            global_attrs = {}
 
         if data_is_passed:
             feature_names = _get_item_names(features)
@@ -264,7 +269,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self.features = TimeseriesData(features, ItemClass.FEATURE)
         self.targets = TimeseriesData(targets, ItemClass.TARGET)
 
-        self.global_attrs = global_attrs
+        self.global_attrs = global_attrs.copy()
         item_attrs = prepare_attrs(item_attrs, all_names)
         self.set_item_attrs(item_attrs)
 
@@ -764,9 +769,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         return Timeseries.from_darts(
             fill_missing_values(darts_ts, fill=fill, **interpolate_kwargs),
-            feature_names=self.features.names,
-            target_names=self.targets.names,
-            attrs=self.attrs,
+            features=self.features.names,
+            targets=self.targets.names,
+            item_attrs=self.attrs,
         )
 
     def gaps(self, mode="all") -> Tuple[pd.DataFrame, pd.DataFrame]:
@@ -977,9 +982,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         if not inplace:
             return Timeseries(
                 self.as_xarray(),
-                feature_names=features_to_keep,
-                target_names=targets_to_keep,
-                attrs=attrs,
+                features=features_to_keep,
+                targets=targets_to_keep,
+                item_attrs=attrs,
             )
 
         else:
@@ -1004,7 +1009,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         return Timeseries(
             features=ds[self.features.names],
             targets=ds[self.targets.names],
-            attrs=self.attrs,
+            item_attrs=self.attrs,
         )
 
     def isel(
@@ -1020,7 +1025,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         return Timeseries(
             features=ds[self.features.names],
             targets=ds[self.targets.names],
-            attrs=self.attrs,
+            item_attrs=self.attrs,
         )
 
     @property

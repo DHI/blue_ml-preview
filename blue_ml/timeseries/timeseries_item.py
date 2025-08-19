@@ -112,7 +112,7 @@ class TimeseriesItem(
 
         ds = self._type_to_ds(data)
         self._ds = ds[name]
-        self._ds.attrs = ds.attrs[name] if name in ds.attrs else {}
+        self._attrs = ds.attrs[name] if name in ds.attrs else {}
 
     def _repr_html_(self) -> str:
         arr = self.as_xarray()
@@ -161,7 +161,10 @@ class TimeseriesItem(
 
     @property
     def attrs(self) -> dict[str, dict]:
-        return self.as_xarray().attrs
+        return self._attrs
+
+    def update_attrs(self, new_attrs: dict):
+        self._attrs.update(new_attrs)
 
     def to_series(self) -> pd.Series:
         return self.as_xarray().to_series()

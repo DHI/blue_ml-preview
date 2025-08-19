@@ -482,13 +482,13 @@ class ZipIO:
                         target_names = obj._target_names
                         obj._train_ts = Timeseries(
                             train_ds,
-                            feature_names=feature_names,
-                            target_names=target_names,
+                            features=feature_names,
+                            targets=target_names,
                         )
                         obj._test_ts = Timeseries(
                             test_ds,
-                            feature_names=feature_names,
-                            target_names=target_names,
+                            features=feature_names,
+                            targets=target_names,
                         )
 
                     objects[name] = obj

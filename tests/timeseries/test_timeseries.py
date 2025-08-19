@@ -33,7 +33,7 @@ def test_init_from_features_and_targets(simple_df, other_df):
 
 def test_init_with_data_without_time_coord(dataset_without_time):
     with pytest.raises(ValueError) as e_info:
-        ts = Timeseries(dataset_without_time)  # noqa: F841
+        ts = Timeseries(dataset_without_time, features=["a"], targets=["b"])  # noqa: F841
         assert "Time" in e_info
 
 
@@ -100,7 +100,7 @@ def test_add_target_with_wildcard_attrs(
     # TODO: feature_attrs is for fetching or setting?
     attrs = wildcard_attributes_features
     attrs.update(wildcard_attributes_targets)
-    
+
     timeseries = Timeseries(
         features=wildcard_df,
         targets=other_df,

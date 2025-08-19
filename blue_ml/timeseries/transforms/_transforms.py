@@ -538,7 +538,7 @@ class DecomposeDirections(LimitedVariableTransformer):
             new_item_name_y = item_alias.update_name(suffix=self.suffix_y)
 
             values = x_out[name].values
-            item_attrs = x_out[name].attrs
+            item_attrs = x_out[name].attrs.copy()
             item_attrs["units"] = None
             item_attrs["eumUnit"] = None
             transformed_data = pd.DataFrame(
@@ -1203,9 +1203,7 @@ class CastTransformer(GenericVariableTransformer):
         Casts array X.
         """
         X_out = self._cast(ts, "X")
-        return Timeseries(
-            X_out, feature_names=ts.features.names, target_names=ts.targets.names
-        )
+        return Timeseries(X_out, features=ts.features.names, targets=ts.targets.names)
 
 
 class DropEmptyAttrs(GenericVariableTransformer):

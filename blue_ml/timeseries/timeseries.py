@@ -244,60 +244,71 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 tsdata = tsdata.to_dataframe()
             return tsdata, attrs_by_item
 
-        by_item_types = (Dict, str, List)
-        by_data_types = (TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset)
+        def extract_features_and_targets(data, features, targets):
+            by_item_types = (Dict, str, List)
+            by_data_types = (TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset)
 
-        data_is_passed = (
-            (data is not None)
-            and isinstance(features, by_item_types)
-            and isinstance(targets, by_item_types)
-        )
-        features_and_targets_only = (
-            (data is None)
-            and isinstance(features, by_data_types)
-            and isinstance(targets, by_data_types)
-        )
-
-        if item_attrs is None:
-            item_attrs = {}
-        if global_attrs is None:
             global_attrs = {}
 
-        if data_is_passed:
-            feature_names = _get_item_names(features)
-            target_names = _get_item_names(targets)
-
-            all_names = feature_names + target_names
-            all_names_in_data = all([name in data.data_vars for name in all_names])
-
-            if all_names_in_data:
-                features = data[feature_names]
-                targets = data[target_names]
-            else:
-                raise ValueError("Not all names found in data")
-
-            global_attrs.update(data.attrs)
-            attrs_in_data = {var: data[var].attrs for var in all_names}
-        elif features_and_targets_only:
-            global_attrs.update(features.attrs | targets.attrs)
-            features, feature_attrs_by_item = transform_data_and_get_attrs(features)
-            targets, target_attrs_by_item = transform_data_and_get_attrs(targets)
-
-            feature_names = list(features.columns)
-            target_names = list(targets.columns)
-
-            all_names = feature_names + target_names
-            attrs_in_data = feature_attrs_by_item | target_attrs_by_item
-        else:
-            raise ValueError(
-                f"Timeseries can only be initialized in two ways: passing 'data', and 'features'/'targets' as one of {by_item_types} or 'features'/'targets' as {by_data_types} and 'data' as None"
+            data_is_passed = (
+                (data is not None)
+                and isinstance(features, by_item_types)
+                and isinstance(targets, by_item_types)
             )
+            features_and_targets_only = (
+                (data is None)
+                and isinstance(features, by_data_types)
+                and isinstance(targets, by_data_types)
+            )
+
+            if data_is_passed:
+                feature_names = _get_item_names(features)
+                target_names = _get_item_names(targets)
+
+                all_names = feature_names + target_names
+                all_names_in_data = all([name in data.data_vars for name in all_names])
+
+                if all_names_in_data:
+                    features = data[feature_names]
+                    targets = data[target_names]
+                else:
+                    raise ValueError("Not all names found in data")
+
+                global_attrs.update(data.attrs)
+                attrs_by_item = {var: data[var].attrs for var in all_names}
+            elif features_and_targets_only:
+                global_attrs.update(features.attrs | targets.attrs)
+                features, feature_attrs_by_item = transform_data_and_get_attrs(features)
+                targets, target_attrs_by_item = transform_data_and_get_attrs(targets)
+
+                feature_names = list(features.columns)
+                target_names = list(targets.columns)
+
+                all_names = feature_names + target_names
+                attrs_by_item = feature_attrs_by_item | target_attrs_by_item
+
+            else:
+                raise ValueError(
+                    f"Timeseries can only be initialized in two ways: passing 'data', and 'features'/'targets' as one of {by_item_types} or 'features'/'targets' as {by_data_types} and 'data' as None"
+                )
+
+            return features, targets, attrs_by_item, global_attrs
+
+        features, targets, _item_attrs, _global_attrs = extract_features_and_targets(
+            data, features, targets
+        )
 
         self.features = TimeseriesData(features, ItemClass.FEATURE)
         self.targets = TimeseriesData(targets, ItemClass.TARGET)
 
+        if global_attrs is None:
+            global_attrs = {}
+        global_attrs.update(_global_attrs)
         self.global_attrs = global_attrs.copy()
-        item_attrs = prepare_item_attrs(item_attrs, attrs_in_data, all_names)
+
+        if item_attrs is None:
+            item_attrs = {}
+        item_attrs = prepare_item_attrs(item_attrs, _item_attrs, self.names)
         self.set_item_attrs(item_attrs)
 
         self.report = TimeseriesReport(self)

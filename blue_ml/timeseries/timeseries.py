@@ -228,7 +228,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
             return attrs
 
-        def prepare_tsdata(
+        def transform_data_and_get_attrs(
             tsdata: Union[TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset],
         ) -> Tuple[pd.DataFrame, Dict]:
             # TODO: improve so we do not need to convert to DataFrame
@@ -279,9 +279,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             global_attrs.update(data.attrs)
             attrs_in_data = {var: data[var].attrs for var in all_names}
         elif features_and_targets_only:
-            # TODO: update global attrs with tsdata (before converting to df) -> global_attrs.update(tsdata.attrs)
-            features, feature_attrs_by_item = prepare_tsdata(features)
-            targets, target_attrs_by_item = prepare_tsdata(targets)
+            global_attrs.update(features.attrs | targets.attrs)
+            features, feature_attrs_by_item = transform_data_and_get_attrs(features)
+            targets, target_attrs_by_item = transform_data_and_get_attrs(targets)
 
             feature_names = list(features.columns)
             target_names = list(targets.columns)
@@ -297,7 +297,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self.targets = TimeseriesData(targets, ItemClass.TARGET)
 
         self.global_attrs = global_attrs.copy()
-
         item_attrs = prepare_item_attrs(item_attrs, attrs_in_data, all_names)
         self.set_item_attrs(item_attrs)
 

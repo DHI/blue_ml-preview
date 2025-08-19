@@ -240,7 +240,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 try:
                     attrs_by_item = {var: tsdata[var].attrs for var in tsdata.data_vars}
                 except AttributeError:
+                    pass
+                try:
                     attrs_by_item = tsdata.attrs
+                except AttributeError:
+                    pass
                 tsdata = tsdata.to_dataframe()
             return tsdata, attrs_by_item
 
@@ -277,7 +281,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 global_attrs.update(data.attrs)
                 attrs_by_item = {var: data[var].attrs for var in all_names}
             elif features_and_targets_only:
-                global_attrs.update(features.attrs | targets.attrs)
+                try:
+                    global_attrs.update(features.attrs | targets.attrs)
+                except AttributeError:
+                    pass
                 features, feature_attrs_by_item = transform_data_and_get_attrs(features)
                 targets, target_attrs_by_item = transform_data_and_get_attrs(targets)
 

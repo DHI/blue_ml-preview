@@ -487,13 +487,8 @@ def simple_attributes():
 
 
 @fixture
-def wildcard_attributes_features():
-    return {"a*": {"k_test": "value_1"}}
-
-
-@fixture
-def wildcard_attributes_targets():
-    return {"*": {"k_test": "value_2"}}
+def wildcard_attributes():
+    return {"a*": {"k_test": "value_1"}, "*": {"q_test": "value_2"}}
 
 
 @fixture

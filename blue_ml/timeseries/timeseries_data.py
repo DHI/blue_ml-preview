@@ -138,7 +138,6 @@ class TimeseriesData(
     def update_item_attrs(self, new_attrs: dict):
         for name, item_attrs in new_attrs.items():
             self[name].update_attrs(item_attrs)
-        print(1)
 
     @property
     def attrs(self) -> dict[str, dict]:

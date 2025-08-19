@@ -94,24 +94,19 @@ def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
     assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
 
 
-def test_add_target_with_wildcard_attrs(
-    wildcard_df, other_df, wildcard_attributes_features, wildcard_attributes_targets
-):
-    # TODO: feature_attrs is for fetching or setting?
-    attrs = wildcard_attributes_features
-    attrs.update(wildcard_attributes_targets)
-
+def test_add_target_with_wildcard_attrs(wildcard_df, other_df, wildcard_attributes):
     timeseries = Timeseries(
         features=wildcard_df,
         targets=other_df,
-        attrs=attrs,
+        item_attrs=wildcard_attributes,
     )
 
     assert timeseries.attrs == {
-        "a_1": {"k_test": "value_1"},
-        "a_2": {"k_test": "value_1"},
-        "e": {"k_test": "value_2"},
-        "f": {"k_test": "value_2"},
+        "a_1": {"k_test": "value_1", "q_test": "value_2"},
+        "a_2": {"k_test": "value_1", "q_test": "value_2"},
+        "b_1": {"q_test": "value_2"},
+        "e": {"q_test": "value_2"},
+        "f": {"q_test": "value_2"},
     }
 
 

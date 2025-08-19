@@ -202,11 +202,47 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
             return match
 
-        def prepare_attrs(attrs: Dict[str, Any], names: List[str]) -> Dict[str, Any]:
-            by_item = set(attrs.keys()).issubset(set(names))
-            if not by_item:  # The attrs will be applied to all items
+        def prepare_item_attrs(
+            attrs: Dict[str, Any], other_attrs: Dict[str, Any], names: List[str]
+        ) -> Dict[str, Any]:
+            contains_wildcards = any("*" in k for k in attrs.keys())
+            if contains_wildcards:
+                attrs = match_attrs_wildcard(attrs, names)
+
+            # We check if the passed attributes are defined by item or apply to all
+            all_keys_are_names = set(attrs.keys()).issubset(set(names))
+            some_keys_are_names = len(set(attrs.keys()).intersection(set(names))) > 0
+            if some_keys_are_names and (not all_keys_are_names):
+                raise ValueError(
+                    "'item_attrs' should be specified per item (including wildcards) or without any item as key."
+                )
+
+            if not all_keys_are_names:  # The attrs will be applied to all items
                 attrs = {key: attrs for key in names}
-            return match_attrs_wildcard(attrs, names)
+
+            shared_keys = set(other_attrs.keys()).intersection(attrs.keys())
+            if len(shared_keys) > 0:
+                for var in shared_keys:
+                    attrs[var].update(other_attrs.pop(var))
+            attrs.update(other_attrs)
+
+            return attrs
+
+        def prepare_tsdata(
+            tsdata: Union[TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset],
+        ) -> Tuple[pd.DataFrame, Dict]:
+            # TODO: improve so we do not need to convert to DataFrame
+            # Currently, TimeseriesData objects cannot be initialized passing another
+            # TimeseriesData object, so we transform to df
+
+            attrs_by_item = {}
+            if not isinstance(tsdata, pd.DataFrame):
+                try:
+                    attrs_by_item = {var: tsdata[var].attrs for var in tsdata.data_vars}
+                except AttributeError:
+                    attrs_by_item = tsdata.attrs
+                tsdata = tsdata.to_dataframe()
+            return tsdata, attrs_by_item
 
         by_item_types = (Dict, str, List)
         by_data_types = (TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset)
@@ -233,6 +269,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
             all_names = feature_names + target_names
             all_names_in_data = all([name in data.data_vars for name in all_names])
+
             if all_names_in_data:
                 features = data[feature_names]
                 targets = data[target_names]
@@ -240,27 +277,17 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 raise ValueError("Not all names found in data")
 
             global_attrs.update(data.attrs)
-            item_attrs.update({var: data[var].attrs for var in all_names})
+            attrs_in_data = {var: data[var].attrs for var in all_names}
         elif features_and_targets_only:
-            # TODO: improve so we do not need to convert to DataFrame
-            # Currently, TimeseriesData objects cannot be initialized passing another
-            # TimeseriesData object, so we transform to df
-            if not isinstance(features, pd.DataFrame):
-                global_attrs.update(features.attrs)
-                attrs_by_item = {var: features[var].attrs for var in features.data_vars}
-                item_attrs.update(attrs_by_item)
-                features = features.to_dataframe()
-
-            if not isinstance(targets, pd.DataFrame):
-                global_attrs.update(targets.attrs)
-                attrs_by_item = {var: targets[var].attrs for var in targets.data_vars}
-                item_attrs.update(attrs_by_item)
-                targets = targets.to_dataframe()
+            # TODO: update global attrs with tsdata (before converting to df) -> global_attrs.update(tsdata.attrs)
+            features, feature_attrs_by_item = prepare_tsdata(features)
+            targets, target_attrs_by_item = prepare_tsdata(targets)
 
             feature_names = list(features.columns)
             target_names = list(targets.columns)
 
             all_names = feature_names + target_names
+            attrs_in_data = feature_attrs_by_item | target_attrs_by_item
         else:
             raise ValueError(
                 f"Timeseries can only be initialized in two ways: passing 'data', and 'features'/'targets' as one of {by_item_types} or 'features'/'targets' as {by_data_types} and 'data' as None"
@@ -270,7 +297,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self.targets = TimeseriesData(targets, ItemClass.TARGET)
 
         self.global_attrs = global_attrs.copy()
-        item_attrs = prepare_attrs(item_attrs, all_names)
+
+        item_attrs = prepare_item_attrs(item_attrs, attrs_in_data, all_names)
         self.set_item_attrs(item_attrs)
 
         self.report = TimeseriesReport(self)
@@ -315,7 +343,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 return type(self)(
                     features=features,
                     targets=targets,
-                    attrs=self.attrs,
+                    item_attrs=self.attrs,
                 )
             else:
                 raise KeyError(
@@ -554,7 +582,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         ).to_dataset("columns")
         for name in target_names:
             column_names.remove(name)
-        return cls(features=data[column_names], targets=data[target_names], attrs=attrs)
+        return cls(
+            features=data[column_names], targets=data[target_names], item_attrs=attrs
+        )
 
     @classmethod
     def from_dataframe(
@@ -641,7 +671,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         attrs: Optional[Dict] = None,
     ) -> Self:
         ds = ts._xa.to_dataset("component").isel({"sample": 0})
-        return cls(features=ds[feature_names], targets=ds[target_names], attrs=attrs)
+        return cls(
+            features=ds[feature_names], targets=ds[target_names], item_attrs=attrs
+        )
 
     @classmethod
     def from_dataset_collection(
@@ -769,9 +801,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         return Timeseries.from_darts(
             fill_missing_values(darts_ts, fill=fill, **interpolate_kwargs),
-            features=self.features.names,
-            targets=self.targets.names,
-            item_attrs=self.attrs,
+            feature_names=self.features.names,
+            target_names=self.targets.names,
+            attrs=self.attrs,
         )
 
     def gaps(self, mode="all") -> Tuple[pd.DataFrame, pd.DataFrame]:
@@ -802,9 +834,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         ds_without_na = ts.as_xarray().dropna(dim="time", how=how, thresh=thresh)
         return Timeseries(
             data=ds_without_na,
-            feature_names=self.features.names,
-            target_names=self.targets.names,
-            attrs=self.attrs,
+            features=self.features.names,
+            targets=self.targets.names,
+            item_attrs=self.attrs,
         )
 
     def _add_items(
@@ -954,7 +986,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             self.targets = renamed_targets
         else:
             return Timeseries(
-                features=renamed_features, targets=renamed_targets, attrs=self.attrs
+                features=renamed_features,
+                targets=renamed_targets,
+                item_attrs=self.attrs,
             )
 
     def drop(self, vars: Union[str, List[str]], inplace: bool = False) -> Timeseries:

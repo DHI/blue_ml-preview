@@ -43,8 +43,8 @@ def test_init_from_features_and_targets(simple_df, other_df):
 
 def test_init_with_data_without_time_coord(dataset_without_time):
     with pytest.raises(ValueError) as e_info:
-        ts = Timeseries(dataset_without_time, features=["a"], targets=["b"])  # noqa: F841
-    assert "Time" in str(e_info)
+        Timeseries(dataset_without_time, features=["a"], targets=["b"])
+    assert "dimension is missing" in str(e_info)
 
 
 def test_init_from_features_and_targets_as_df(single_column_df, simple_df):

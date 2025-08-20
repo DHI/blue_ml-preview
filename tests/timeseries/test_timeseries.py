@@ -26,6 +26,16 @@ def test_init_from_data_with_attrs(other_dataset_with_attrs):
     assert ts.attrs == {"e": {"var_attr": "attr_value"}}
 
 
+def test_faulty_timeseries_init(simple_dataset, other_df):
+    with pytest.raises(ValueError) as e_info:
+        Timeseries(
+            simple_dataset,
+            features=["a", "b"],
+            targets=other_df,
+        )
+    assert "initialized in two ways" in str(e_info)
+
+
 def test_init_from_features_and_targets(simple_df, other_df):
     ts = Timeseries(features=simple_df, targets=other_df)
     assert set(ts.names) == {"a", "b", "c", "e", "f"}
@@ -34,7 +44,7 @@ def test_init_from_features_and_targets(simple_df, other_df):
 def test_init_with_data_without_time_coord(dataset_without_time):
     with pytest.raises(ValueError) as e_info:
         ts = Timeseries(dataset_without_time, features=["a"], targets=["b"])  # noqa: F841
-        assert "Time" in e_info
+    assert "Time" in str(e_info)
 
 
 def test_init_from_features_and_targets_as_df(single_column_df, simple_df):
@@ -55,6 +65,21 @@ def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
     assert set(ts.targets.names) == {"z"}
     assert ts.attrs == {}
     assert set(ts.names) == {"a", "b", "c", "z"}
+
+
+@pytest.mark.parametrize(
+    "features_data,targets_data",
+    [("dataset_10x3", "single_column_df"), ("simple_df", "dataset_10x1")],
+)
+def test_init_from_features_and_targets_as_mix(features_data, targets_data, request):
+    features = request.getfixturevalue(features_data)
+    targets = request.getfixturevalue(targets_data)
+    ts = Timeseries(features=features, targets=targets)
+    assert set(ts.features.names) == {"a", "b", "c"}
+    assert set(ts.targets.names) == {"z"}
+    assert ts.attrs == {}
+    assert set(ts.names) == {"a", "b", "c", "z"}
+    assert ts.n_time == 10
 
 
 def test_timeseries_component_types(simple_timeseries):

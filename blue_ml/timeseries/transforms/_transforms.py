@@ -1221,10 +1221,13 @@ class DropEmptyAttrs(GenericVariableTransformer):
     def __init__(self, *, replacevalue=None):
         self.replacevalue = replacevalue
 
+    # TODO: remove _ds calls
     def transform(self, X, y=None):
         """
         Casts array X.
         """
+
+        raise NotImplementedError("Need to remove '_ds' calls from this transformation")
         ts_out = X.copy()
         for data_var in ts_out._ds.data_vars:
             attrs = ts_out._ds[data_var].attrs

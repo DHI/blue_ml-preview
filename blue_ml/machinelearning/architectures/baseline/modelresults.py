@@ -27,7 +27,7 @@ class NumericalModelResults(BlueMLModel):
     def predict(self, series: Timeseries) -> Timeseries:
         if self._reference_item in series.names:
             ts = series.copy()
-            prediction = ts._ds[self._reference_item]
+            prediction = ts[self._reference_item]
             prediction.name = series.targets.names[0]
             ts = ts.drop(series.targets.names)
             ts.add_targets(prediction)

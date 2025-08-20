@@ -181,8 +181,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 Dict[str, str],
                 TimeseriesData,
                 mikeio.DataArray,
+                mikeio.Dataset,
                 pd.DataFrame,
                 xr.Dataset,
+                xr.DataArray,
             ]
         ] = None,
         item_attrs: Optional[Dict] = None,
@@ -229,7 +231,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             return attrs
 
         def transform_data_and_get_attrs(
-            tsdata: Union[TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset],
+            tsdata: Union[
+                TimeseriesData,
+                mikeio.DataArray,
+                mikeio.Dataset,
+                pd.DataFrame,
+                xr.Dataset,
+            ],
         ) -> Tuple[pd.DataFrame, Dict]:
             # TODO: improve so we do not need to convert to DataFrame
             # Currently, TimeseriesData objects cannot be initialized passing another
@@ -250,7 +258,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         def extract_features_and_targets(data, features, targets):
             by_item_types = (Dict, str, List)
-            by_data_types = (TimeseriesData, mikeio.DataArray, pd.DataFrame, xr.Dataset)
+            by_data_types = (
+                pd.DataFrame,
+                TimeseriesData,
+                mikeio.DataArray,
+                mikeio.Dataset,
+                xr.DataArray,
+                xr.Dataset,
+            )
 
             global_attrs = {}
 

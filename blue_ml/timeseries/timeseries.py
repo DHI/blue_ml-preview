@@ -801,6 +801,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         return xr.merge([features, targets])
 
+    @property
+    def names(self) -> List[str]:
+        return self.features.names + self.targets.names
+
     def fill_missing_values(
         self, fill: Union[str, float] = "auto", **interpolate_kwargs
     ):

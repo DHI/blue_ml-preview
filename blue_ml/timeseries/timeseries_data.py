@@ -113,9 +113,6 @@ class TimeseriesData(
             return self.to_dataframe().iloc[:, self._pointer - 1]
         raise StopIteration
 
-    def to_dataframe(self) -> pd.DataFrame:
-        return self.as_xarray().to_dataframe()
-
     def to_dataset(self) -> xr.Dataset:
         return self.as_xarray()
 
@@ -130,6 +127,10 @@ class TimeseriesData(
             {name: renamer_dict.get(name, name) for name in self.names}
         )
         return type(self)(renamed_ds, self.item_class)
+
+    @property
+    def names(self) -> List[str]:
+        return list(self.items._items.keys())
 
     @property
     def item_class(self) -> ItemClass:

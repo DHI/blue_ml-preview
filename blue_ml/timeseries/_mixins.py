@@ -237,11 +237,6 @@ class _DataPropertiesMixin:
         return len(self.time)
 
     @property
-    def names(self) -> List[str]:
-        ds = self.as_xarray()
-        return ds.to_dataframe().columns.tolist()
-
-    @property
     def values(self) -> np.ndarray:
         ds = self.as_xarray()
         if isinstance(ds, xr.DataArray):

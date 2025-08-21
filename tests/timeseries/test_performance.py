@@ -37,6 +37,19 @@ CONFIG.strict_source_seperator = False
 
 
 @pytest.mark.skip(reason="Performance test, not a unit test. Relies on external data.")
+def test_access_names():
+    ds = xr.open_dataset(filepath)
+    target_names = ["Sign. Wave Height"]
+    feature_names = list(set(ds.data_vars).difference(set(target_names)))
+    # Initialize time series:
+    #  - Declaring features by attribute
+    ts = Timeseries(ds, features=feature_names, targets=target_names)
+
+    for _ in range(500):
+        ts.names
+
+
+@pytest.mark.skip(reason="Performance test, not a unit test. Relies on external data.")
 def test_performance():
     ds = xr.open_dataset(filepath)
     target_names = ["Sign. Wave Height"]
@@ -71,7 +84,7 @@ def test_performance():
 
 def main():
     with cProfile.Profile() as pr:
-        test_performance()
+        test_access_names()
 
     stats = pstats.Stats(pr)
     stats.sort_stats(pstats.SortKey.TIME)

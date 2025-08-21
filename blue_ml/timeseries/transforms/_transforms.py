@@ -376,7 +376,7 @@ class ReplaceZerosWithValue(GenericVariableTransformer):
         x_out[x_out == 0] = self._new_value
         return x_out
 
-    def transform(self, x: Timeseries, **params):
+    def transform(self, x: Timeseries, **params) -> Timeseries:
         x_out = x.copy()
         items = self._get_items_to_transform(x)
         for item in items:
@@ -538,7 +538,7 @@ class DecomposeDirections(LimitedVariableTransformer):
             new_item_name_y = item_alias.update_name(suffix=self.suffix_y)
 
             values = x_out[name].values
-            item_attrs = x_out[name].attrs
+            item_attrs = x_out[name].attrs.copy()
             item_attrs["units"] = None
             item_attrs["eumUnit"] = None
             transformed_data = pd.DataFrame(
@@ -1203,9 +1203,7 @@ class CastTransformer(GenericVariableTransformer):
         Casts array X.
         """
         X_out = self._cast(ts, "X")
-        return Timeseries(
-            X_out, feature_names=ts.features.names, target_names=ts.targets.names
-        )
+        return Timeseries(X_out, features=ts.features.names, targets=ts.targets.names)
 
 
 class DropEmptyAttrs(GenericVariableTransformer):
@@ -1223,10 +1221,13 @@ class DropEmptyAttrs(GenericVariableTransformer):
     def __init__(self, *, replacevalue=None):
         self.replacevalue = replacevalue
 
+    # TODO: remove _ds calls
     def transform(self, X, y=None):
         """
         Casts array X.
         """
+
+        raise NotImplementedError("Need to remove '_ds' calls from this transformation")
         ts_out = X.copy()
         for data_var in ts_out._ds.data_vars:
             attrs = ts_out._ds[data_var].attrs

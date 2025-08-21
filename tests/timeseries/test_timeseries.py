@@ -5,8 +5,35 @@ from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
 
 
 def test_init_from_data_and_names(simple_dataset):
-    ts = Timeseries(simple_dataset, feature_names=["a", "b", "c"], target_names=["z"])
-    ts.as_xarray()
+    ts = Timeseries(
+        simple_dataset,
+        features=["a", "b"],
+        targets=["z"],
+    )
+    assert set(ts.features.names) == {"a", "b"}
+    assert ts.n_time == 10
+    assert ts.attrs == {}
+
+
+def test_init_from_data_with_attrs(other_dataset_with_attrs):
+    ts = Timeseries(
+        other_dataset_with_attrs,
+        features={"var_attr": "attr_value"},
+        targets=["f"],
+    )
+    assert set(ts.features.names) == {"e"}
+    assert ts.n_time == 10
+    assert ts.attrs == {"e": {"var_attr": "attr_value"}}
+
+
+def test_faulty_timeseries_init(simple_dataset, other_df):
+    with pytest.raises(ValueError) as e_info:
+        Timeseries(
+            simple_dataset,
+            features=["a", "b"],
+            targets=other_df,
+        )
+    assert "initialized in two ways" in str(e_info)
 
 
 def test_init_from_features_and_targets(simple_df, other_df):
@@ -16,8 +43,8 @@ def test_init_from_features_and_targets(simple_df, other_df):
 
 def test_init_with_data_without_time_coord(dataset_without_time):
     with pytest.raises(ValueError) as e_info:
-        ts = Timeseries(dataset_without_time)  # noqa: F841
-        assert "Time" in e_info
+        Timeseries(dataset_without_time, features=["a"], targets=["b"])
+    assert "dimension is missing" in str(e_info)
 
 
 def test_init_from_features_and_targets_as_df(single_column_df, simple_df):
@@ -32,12 +59,27 @@ def test_init_from_features_and_targets_as_mio():
 
 def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):
     ts = Timeseries(features=dataset_10x3, targets=dataset_10x1)
-    assert ts.features._ds.equals(dataset_10x3)
-    assert ts.targets._ds.equals(dataset_10x1)
+    assert ts.features.to_dataset().equals(dataset_10x3)
+    assert ts.targets.to_dataset().equals(dataset_10x1)
     assert set(ts.features.names) == {"a", "b", "c"}
     assert set(ts.targets.names) == {"z"}
     assert ts.attrs == {}
     assert set(ts.names) == {"a", "b", "c", "z"}
+
+
+@pytest.mark.parametrize(
+    "features_data,targets_data",
+    [("dataset_10x3", "single_column_df"), ("simple_df", "dataset_10x1")],
+)
+def test_init_from_features_and_targets_as_mix(features_data, targets_data, request):
+    features = request.getfixturevalue(features_data)
+    targets = request.getfixturevalue(targets_data)
+    ts = Timeseries(features=features, targets=targets)
+    assert set(ts.features.names) == {"a", "b", "c"}
+    assert set(ts.targets.names) == {"z"}
+    assert ts.attrs == {}
+    assert set(ts.names) == {"a", "b", "c", "z"}
+    assert ts.n_time == 10
 
 
 def test_timeseries_component_types(simple_timeseries):
@@ -77,21 +119,19 @@ def test_add_target_from_dataframe(simple_timeseries, other_single_col_df):
     assert all(simple_timeseries.targets["x"].values == simple_timeseries["x"].values)
 
 
-def test_add_target_with_wildcard_attrs(
-    wildcard_df, other_df, wildcard_attributes_features, wildcard_attributes_targets
-):
+def test_add_target_with_wildcard_attrs(wildcard_df, other_df, wildcard_attributes):
     timeseries = Timeseries(
         features=wildcard_df,
         targets=other_df,
-        feature_attrs=wildcard_attributes_features,
-        target_attrs=wildcard_attributes_targets,
+        item_attrs=wildcard_attributes,
     )
 
     assert timeseries.attrs == {
-        "a_1": {"k_test": "value_1"},
-        "a_2": {"k_test": "value_1"},
-        "e": {"k_test": "value_2"},
-        "f": {"k_test": "value_2"},
+        "a_1": {"k_test": "value_1", "q_test": "value_2"},
+        "a_2": {"k_test": "value_1", "q_test": "value_2"},
+        "b_1": {"q_test": "value_2"},
+        "e": {"q_test": "value_2"},
+        "f": {"q_test": "value_2"},
     }
 
 

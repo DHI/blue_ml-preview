@@ -359,7 +359,10 @@ def match_attrs_wildcard(attrs: Dict[str, Any], item_names: List[str]) -> Dict:
                 item for item in list(item_names) if fnmatch(item, item_name_i)
             ]
             for item_name_j in items_found:
-                matched_attrs.update({item_name_j: attrs_i})
+                if item_name_j in matched_attrs.keys():
+                    matched_attrs[item_name_j].update(attrs_i)
+                else:
+                    matched_attrs.update({item_name_j: attrs_i})
         else:
             matched_attrs.update({item_name_i: attrs_i})
     return matched_attrs

@@ -170,8 +170,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 Dict[str, str],
                 TimeseriesData,
                 mikeio.DataArray,
+                mikeio.Dataset,
                 pd.DataFrame,
+                pd.Series,
                 xr.Dataset,
+                xr.DataArray,
             ]
         ],
         targets: Optional[
@@ -183,6 +186,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 mikeio.DataArray,
                 mikeio.Dataset,
                 pd.DataFrame,
+                pd.Series,
                 xr.Dataset,
                 xr.DataArray,
             ]
@@ -236,6 +240,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 mikeio.DataArray,
                 mikeio.Dataset,
                 pd.DataFrame,
+                pd.Series,
                 xr.Dataset,
             ],
         ) -> Tuple[pd.DataFrame, Dict]:
@@ -253,13 +258,17 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                     attrs_by_item = tsdata.attrs
                 except AttributeError:
                     pass
-                tsdata = tsdata.to_dataframe()
+                if isinstance(tsdata, pd.Series):
+                    tsdata = tsdata.to_frame()
+                else:
+                    tsdata = tsdata.to_dataframe()
             return tsdata, attrs_by_item
 
         def extract_features_and_targets(data, features, targets):
             by_item_types = (Dict, str, List)
             by_data_types = (
                 pd.DataFrame,
+                pd.Series,
                 TimeseriesData,
                 mikeio.DataArray,
                 mikeio.Dataset,

@@ -316,15 +316,15 @@ class TimeseriesWarningsReport(_PrettyReport):
         if self.TimeseriesTimeReport.is_sorted is False:
             warnings["time.is_sorted"] = "!Time is not sorted!"
         if (
-            "Features" in self.TimeseriesMissingValuesReport()
-            and len(self.TimeseriesMissingValuesReport()["Features"]) > 0
+            "features" in self.TimeseriesMissingValuesReport()
+            and len(self.TimeseriesMissingValuesReport()["features"]) > 0
         ):
-            warnings["missing_values.features"] = "!nans in Features!"
+            warnings["missing_values.features"] = "!nans in features!"
         if (
-            "Targets" in self.TimeseriesMissingValuesReport()
-            and len(self.TimeseriesMissingValuesReport()["Targets"]) > 0
+            "targets" in self.TimeseriesMissingValuesReport()
+            and len(self.TimeseriesMissingValuesReport()["targets"]) > 0
         ):
-            warnings["missing_values.targets"] = "!nans in Targets!"
+            warnings["missing_values.targets"] = "!nans in targets!"
         if len(warnings) == 0:
             warnings["noTimeseriesWarningsReport"] = "No warnings"
         return warnings
@@ -379,23 +379,19 @@ class TimeseriesMissingValuesReport(_PrettyReport):
 
     def __call__(self) -> dict:
         # Get count of missing values
-        df_missing = self.count_na()
+        dct_missing = self.count_na()
+        report_missing = {}
 
-        # Get 1st level in multiindex
-        dct_missing = {}
-        # Get dataframe of missing values
-        features_and_targets = df_missing.index.unique(0)
         # Loop through [features, targets]
-        for ft in features_and_targets:
-            df_missing_ft = df_missing.loc[ft]
+        for ft, df_missing_ft in dct_missing.items():
             items_missing = {i: v for i, v in df_missing_ft.items() if v > 0}
             if len(items_missing) > 0:
-                dct_missing[ft] = items_missing
+                report_missing[ft] = items_missing
 
-        if len(dct_missing) == 0:
-            dct_missing["no_missing_values"] = "No missing values"
+        if len(report_missing) == 0:
+            report_missing["no_missing_values"] = "No missing values"
 
-        return dct_missing
+        return report_missing
 
     def isna(self) -> pd.DataFrame:
         """Check for missing values
@@ -405,7 +401,11 @@ class TimeseriesMissingValuesReport(_PrettyReport):
         Timeseries
             Timeseries with boolean values for missing values
         """
-        return np.isnan(self.ts.to_dataframe())
+        dct_na = {}
+        for item_class in ["features", "targets"]:
+            df_na = np.isnan(getattr(self.ts, item_class).to_dataframe())
+            dct_na[item_class] = df_na
+        return dct_na
 
     def count_na(self, axis=0) -> pd.Series:
         """Count missing values for each item
@@ -421,8 +421,10 @@ class TimeseriesMissingValuesReport(_PrettyReport):
         pd.Series
             Count of missing values
         """
-
-        return self.isna().sum(axis=axis)
+        dct_count = {}
+        for item_class, df_na in self.isna().items():
+            dct_count[item_class] = df_na.sum(axis=axis)
+        return dct_count
 
 
 class TimeseriesTimeReport(_PrettyReport):

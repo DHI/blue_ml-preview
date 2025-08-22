@@ -170,8 +170,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 Dict[str, str],
                 TimeseriesData,
                 mikeio.DataArray,
+                mikeio.Dataset,
                 pd.DataFrame,
+                pd.Series,
                 xr.Dataset,
+                xr.DataArray,
             ]
         ],
         targets: Optional[
@@ -183,6 +186,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 mikeio.DataArray,
                 mikeio.Dataset,
                 pd.DataFrame,
+                pd.Series,
                 xr.Dataset,
                 xr.DataArray,
             ]
@@ -236,6 +240,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 mikeio.DataArray,
                 mikeio.Dataset,
                 pd.DataFrame,
+                pd.Series,
                 xr.Dataset,
             ],
         ) -> Tuple[pd.DataFrame, Dict]:
@@ -253,13 +258,17 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                     attrs_by_item = tsdata.attrs
                 except AttributeError:
                     pass
-                tsdata = tsdata.to_dataframe()
+                if isinstance(tsdata, pd.Series):
+                    tsdata = tsdata.to_frame()
+                else:
+                    tsdata = tsdata.to_dataframe()
             return tsdata, attrs_by_item
 
         def extract_features_and_targets(data, features, targets):
             by_item_types = (Dict, str, List)
             by_data_types = (
                 pd.DataFrame,
+                pd.Series,
                 TimeseriesData,
                 mikeio.DataArray,
                 mikeio.Dataset,
@@ -1030,8 +1039,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     def drop(self, vars: Union[str, List[str]], inplace: bool = False) -> Timeseries:
         if isinstance(vars, str):
             vars = [vars]
-        features_to_keep = list(set(self.features.names).difference(set(vars)))
-        targets_to_keep = list(set(self.targets.names).difference(set(vars)))
+        features_to_keep = [f for f in self.features.names if f not in vars]
+        targets_to_keep = [t for t in self.targets.names if t not in vars]
 
         if len(features_to_keep) == 0:
             raise ValueError(

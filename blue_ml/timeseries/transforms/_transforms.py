@@ -464,9 +464,9 @@ class FFTHarmonics(LimitedVariableTransformer):
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
         item_names = self._get_items_to_transform(x_out)
-        assert all(
-            [isinstance(item, str) for item in item_names]
-        ), "For this transformer, items should be strings"
+        assert all([isinstance(item, str) for item in item_names]), (
+            "For this transformer, items should be strings"
+        )
 
         attributes = {}
         new_data = []
@@ -907,12 +907,23 @@ class _SkScalerWrapper(GenericVariableTransformer):
             self.item_method = item_method
 
     def _replace_ts_values(self, x: Timeseries, inverse: bool = False):
-        for item, method_i in self.item_method.items():
+        if not self._fixed_names:
+            for item, method_i in self.item_method.items():
+                if inverse:
+                    f = lambda arr: method_i.inverse_transform(
+                        arr.reshape(-1, 1)
+                    ).ravel()  # noqa: E731
+                else:
+                    f = lambda arr: method_i.transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
+                x[item]._ds.values = f(x[item].values)
+        else:
             if inverse:
-                f = lambda arr: method_i.inverse_transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
+                f = lambda arr: self.item_method.inverse_transform(arr)  # noqa: E731
             else:
-                f = lambda arr: method_i.transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
-            x[item] = f(x[item].values)
+                f = lambda arr: self.item_method.transform(arr)
+            x_T = f(x.values)
+            for i, name in enumerate(x.names):
+                x[name]._ds.values = x_T[:, i]
 
         return x
 
@@ -940,16 +951,72 @@ class _SkScalerWrapper(GenericVariableTransformer):
                     out[key] = self.method_args[key]
             return out
 
-    def fit(self, x: Timeseries, y=None, fixed_names=False, **params):
+    def fit(self, x: Timeseries, fixed_names=False, **params):
+        """
+        Fit the transformer to the data.
+
+        Parameters
+        ----------
+        x : Timeseries
+            Input samples.
+        y : None, optional
+            Ignored, exists for compatibility with scikit-learn API.
+        fixed_names : bool, default=False
+            If True, names are ignored and the transformer is applied to all items with strict ordering.
+            If False, names are preserved and the transformer is applied to each item independently.
+        **params : dict
+            Additional fit parameters.
+        """
+
         self._fixed_names = fixed_names
         items = self._get_items_to_transform(x)
         self._set_item_method(x, items)
 
     def transform(self, x: Timeseries, **params):
+        """
+        Transform the input data.
+
+        Parameters
+        ----------
+        x : Timeseries
+            Input samples.
+
+        **params : dict
+            Additional transform parameters.
+
+        Returns
+        -------
+        x_out : Timeseries
+            Transformed samples.
+        """
+
         x_out = self._replace_ts_values(x.copy())
         return x_out
 
-    def fit_transform(self, x: Timeseries, y=None, fixed_names=False, **params):
+    def fit_transform(self, x: Timeseries, fixed_names=False, **params):
+        """
+        Fit to data, then transform it.
+
+        Fits transformer to `X` and `y` with optional parameters `fit_params`
+        and returns a transformed version of `X`.
+
+        Parameters
+        ----------
+        X : Timeseries
+            Input samples.
+
+        fixed_names : bool, default=False
+            If True, names are ignored and the transformer is applied to all items with strict ordering.
+            If False, names are preserved and the transformer is applied to each item independently.
+
+        **fit_params : dict
+            Additional fit parameters.
+
+        Returns
+        -------
+        X_new : Timeseries
+            Transformed Timeseries.
+        """
         self.fit(x, fixed_names=fixed_names)
         return self.transform(x)
 

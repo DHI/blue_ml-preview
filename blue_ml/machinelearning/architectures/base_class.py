@@ -9,7 +9,7 @@ import pandas as pd
 import xarray as xr
 
 from blue_ml.io._io import ZipIO
-from blue_ml.timeseries import Timeseries
+from blue_ml.timeseries import Timeseries, TimeseriesData
 
 ONNX_FLOAT_FORMAT = np.float32
 
@@ -94,18 +94,23 @@ class BlueMLModel(ABC, MLUtilsMixin):
                     warnings.warn(
                         "A series was passed with 'use_test = True' so the series will be ignored and the test series will be used instead."
                     )
-                return self._test_ts
+                return_ts = self._test_ts
             else:
                 raise ValueError("'_test_ts' is None")
         else:
-            return ts
+            return_ts = ts
+
+        if isinstance(return_ts, Timeseries):
+            return return_ts.features
+        else:
+            return return_ts
 
     def predict(
         self, ts: Optional[Timeseries] = None, *, use_test: bool = False
     ) -> Timeseries:
-        ts = self._set_ts_for_prediction(ts, use_test)
+        ts_features = self._set_ts_for_prediction(ts, use_test)
         # Casting to float32 to comply with onnx requirements
-        X_ = ts.features.values.astype(ONNX_FLOAT_FORMAT)
+        X_ = ts_features.values.astype(ONNX_FLOAT_FORMAT)
         # TODO: This step should not be necessary. There is a problem
         # when sklearn calls a transform method, that could be overwriting
         # our implementation. Then, sklearn require a specific formatting
@@ -118,19 +123,25 @@ class BlueMLModel(ABC, MLUtilsMixin):
         else:
             pred_values = self.model.predict(X_)
 
-        pred_as_da = self._convert_numpy_to_dataarray(pred_values, ts.time)
+        pred_as_da = self._convert_numpy_to_dataarray(pred_values, ts_features.time)
 
-        # TODO: check if the names of the predictions will always allow for this
         # TODO: Fix and test assigning values of predictions
         if "lead_time" in pred_as_da.coords:
-            for i, name in enumerate(pred_as_da["lead_time"].values):
-                pred_i = pred_as_da.sel(lead_time=name)
-                pred_i.name = ts.targets.names[i]
-                ts[pred_i.name] = pred_i.drop_vars("lead_time").values
+            pred_as_xa = pred_as_da.to_dataset(dim="lead_time")
+            pred_as_xa = pred_as_xa.rename(
+                {
+                    old: new
+                    for old, new in zip(
+                        pred_as_da["lead_time"].values, self._target_names
+                    )
+                }
+            )
+
+            ts = Timeseries(features=ts_features, targets=pred_as_xa)
+
         else:
-            pred_values = pred_values.reshape(-1, ts.n_targets)
-            for i, item in enumerate(ts.targets.names):
-                ts[item] = pred_values[:, i]
+            pred_as_da.name = self._target_names[0]
+            ts = Timeseries(features=ts_features, targets=pred_as_da)
 
         return ts
 

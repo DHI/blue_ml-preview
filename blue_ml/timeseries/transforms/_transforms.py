@@ -461,9 +461,9 @@ class FFTHarmonics(LimitedVariableTransformer):
         t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
 
         item_names = self._get_items_to_transform(x_out)
-        assert all([isinstance(item, str) for item in item_names]), (
-            "For this transformer, items should be strings"
-        )
+        assert all(
+            [isinstance(item, str) for item in item_names]
+        ), "For this transformer, items should be strings"
 
         attributes = {}
         new_data = []

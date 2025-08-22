@@ -6,8 +6,7 @@ from xarray import Dataset
 
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
-from blue_ml.timeseries import Timeseries, TimeseriesData
-from blue_ml.timeseries.timeseries_item import ItemClass
+from blue_ml.timeseries import Timeseries
 
 
 class BlueKerasSequential(BlueMLModel):

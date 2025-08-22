@@ -9,7 +9,7 @@ import pandas as pd
 import xarray as xr
 
 from blue_ml.io._io import ZipIO
-from blue_ml.timeseries import Timeseries, TimeseriesData
+from blue_ml.timeseries import Timeseries
 
 ONNX_FLOAT_FORMAT = np.float32
 

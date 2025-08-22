@@ -86,7 +86,7 @@ class BlueKerasSequential(BlueMLModel):
         )
 
         ## Construct "TimeseriesData" in xarray format
-        ts_pred = Dataset(
+        ds_pred = Dataset(
             data_vars={x: ("time", v) for x, v in zip(self._target_names, nd_pred.T)},
             coords={
                 "time": ds_feat.time,
@@ -95,7 +95,7 @@ class BlueKerasSequential(BlueMLModel):
 
         ts_out = Timeseries(
             features=ds_feat,
-            targets=ts_pred,
+            targets=ds_pred,
         )
         return ts_out
 
@@ -187,14 +187,14 @@ class BlueKerasFunctional(BlueMLModel):
 
         # To Timeseries
         ## Construct "TimeseriesData" in xarray format
-        ts_pred = Dataset(
+        ds_pred = Dataset(
             data_vars={x: ("time", v) for x, v in zip(self._target_names, nd_pred.T)},
             coords={
                 "time": ts_feat.time,
             },
         )
 
-        ts_out = Timeseries(features=ts_feat, targets=ts_pred)
+        ts_out = Timeseries(features=ts_feat, targets=ds_pred)
         return ts_out
 
     def plot_model(self):

@@ -161,10 +161,10 @@ class TimeseriesItem(
 
     @property
     def attrs(self) -> dict[str, dict]:
-        return self._attrs
+        return self._ds.attrs
 
     def update_attrs(self, new_attrs: dict):
-        self._attrs.update(new_attrs)
+        self._ds.attrs.update(new_attrs)
 
     def to_series(self) -> pd.Series:
         return self.as_xarray().to_series()

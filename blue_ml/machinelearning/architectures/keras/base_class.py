@@ -2,6 +2,7 @@ import numpy as np
 import tensorflow as tf
 
 from typing import Optional
+from xarray import Dataset
 
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
@@ -84,13 +85,12 @@ class BlueKerasSequential(BlueMLModel):
             time=slice(self.window.total_window_size - 1, None)
         )
 
-        ## Construct TimeseriesData[TARGETS]
-        ts_pred = TimeseriesData(
-            data=nd_pred,
-            item_class=ItemClass.TARGET,
-            names=self._target_names,
-            # TODO: This may not work if there is a shift
-            time=ds_feat.time,
+        ## Construct "TimeseriesData" in xarray format
+        ts_pred = Dataset(
+            data_vars={x: ("time", v) for x, v in zip(self._target_names, nd_pred.T)},
+            coords={
+                "time": ds_feat.time,
+            },
         )
 
         ts_out = Timeseries(
@@ -186,12 +186,12 @@ class BlueKerasFunctional(BlueMLModel):
         )  # shape(sequence length, n_targets)
 
         # To Timeseries
-        ## Construct TimeseriesData[TARGETS]
-        ts_pred = TimeseriesData(
-            data=nd_pred,
-            item_class=ItemClass.TARGET,
-            names=self._target_names,
-            time=ts_feat.time,
+        ## Construct "TimeseriesData" in xarray format
+        ts_pred = Dataset(
+            data_vars={x: ("time", v) for x, v in zip(self._target_names, nd_pred.T)},
+            coords={
+                "time": ts_feat.time,
+            },
         )
 
         ts_out = Timeseries(features=ts_feat, targets=ts_pred)

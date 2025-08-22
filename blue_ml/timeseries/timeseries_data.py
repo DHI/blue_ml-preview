@@ -61,9 +61,11 @@ class TimeseriesData(
         self,
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
         item_class: ItemClass,
+        names: Optional[List[str]] = None,
+        time: Optional[pd.DatetimeIndex] = None,
     ):
         self._item_class = item_class
-        ds = self._type_to_ds(data)
+        ds = self._type_to_ds(data, names=names, time=time)
         self.items = ItemList(ds)
 
     def contains_item(self, name: str) -> bool:

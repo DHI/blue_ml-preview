@@ -252,13 +252,15 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
 
                 items_ordered_2d[idx].append(name_lagged)
 
-            if self.replace:
-                x_out = x_out.drop(item)
-
         if len(new_features) > 0:
             x_out.add_features(xr.Dataset(new_features))
         if len(new_targets) > 0:
             x_out.add_targets(xr.Dataset(new_targets))
+
+        # Can only drop after addition of new items; otherwise empty targets
+        if self.replace:
+            for item in items:
+                x_out = x_out.drop(item)
 
         if self.grouped_order:
             x_out = x_out[np.hstack(items_ordered_2d)]
@@ -286,7 +288,7 @@ class DeLagTargets(LimitedVariableTransformer):
 
     def transform(self, x: Timeseries, **params):
         df_out = self._get_forecast_ts(x.targets.copy())
-        return Timeseries(targets=df_out)
+        return Timeseries(features=x.features, targets=df_out)
 
     def fit_transform(self, x: Timeseries, y=None, fixed_names=False, **params):
         raise NotImplementedError("DeLagTargets does not support fit_transform")

@@ -102,7 +102,10 @@ class SerializeObject(_EncodeDecode):
                 obj_dict = obj_value = None
 
             cls = getattr(sys.modules[module], name)
-            obj = cls.__new__(cls, obj_value)
+            if obj_value is not None:
+                obj = cls.__new__(cls, obj_value)
+            else:
+                obj = cls.__new__(cls)
             obj.__dict__.update(**obj_dict)
             return obj
         else:

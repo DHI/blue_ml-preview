@@ -27,7 +27,7 @@ class _BaseFunctionsMixin:
         # Arthimetic
         ts = self.copy()
         values = op(self.values, other)
-        ts.values = values
+        ts._ds.values = values
         return ts
 
     def __other_value__(self, other):
@@ -237,11 +237,6 @@ class _DataPropertiesMixin:
         return len(self.time)
 
     @property
-    def names(self) -> List[str]:
-        ds = self.as_xarray()
-        return ds.to_dataframe().columns.tolist()
-
-    @property
     def values(self) -> np.ndarray:
         ds = self.as_xarray()
         if isinstance(ds, xr.DataArray):
@@ -264,9 +259,6 @@ class _DataPropertiesMixin:
 
     def __len__(self):
         return len(self.values)
-
-    def as_xarray(self) -> xr.Dataset | xr.DataArray:
-        return self._ds
 
     def to_dataframe(self) -> pd.DataFrame:
         ds = self.as_xarray()

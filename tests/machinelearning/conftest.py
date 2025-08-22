@@ -8,55 +8,52 @@ from blue_ml.machinelearning.architectures.regression import (
 
 
 @fixture
-def ts_for_training(long_timeseries):
-    return long_timeseries.split(0.8)[0]
+def tstep_width():
+    return 3
 
 
 @fixture
-def ts_for_testing(long_timeseries):
-    return long_timeseries.split(0.8)[1]
+def units_by_layer():
+    return [12, 24]
 
 
 @fixture
-def ts32bit_for_training(long_timeseries_32bit):
-    return long_timeseries_32bit.split(0.8)[0]
-
-
-@fixture
-def ts32bit_for_testing(long_timeseries_32bit):
-    return long_timeseries_32bit.split(0.8)[1]
-
-
-@fixture
-def fit_lstm_model(ts_for_training):
-    lstm_model = BlueLSTM(timesteps_width=3, units_per_layer=[12, 24])
-    lstm_model.fit(ts_for_training)
+def fit_lstm_model(long_timeseries, tstep_width, units_by_layer):
+    lstm_model = BlueLSTM(timesteps_width=tstep_width, units_per_layer=units_by_layer)
+    lstm_model.fit(long_timeseries)
     return lstm_model
 
 
 @fixture
-def fit_dense_nn_model(ts_for_training):
-    dense_nn_model = BlueDense.start_multi().add_multi(12).add_multi(24)
-    dense_nn_model.fit(ts_for_training)
+def initialized_dense_nn(units_by_layer):
+    return BlueDense(units_per_layer=units_by_layer)
+
+
+@fixture
+def fit_dense_nn_model(long_timeseries, units_by_layer):
+    # TODO: fix and test initialization with chain: it overwrite _train_pct and others
+    # dense_nn_model = BlueDense.start_multi().add_multi(12).add_multi(24)
+    dense_nn_model = BlueDense(units_per_layer=units_by_layer)
+    dense_nn_model.fit(long_timeseries)
     return dense_nn_model
 
 
 @fixture
-def fit_ridge_model(ts32bit_for_training):
+def fit_ridge_model(long_timeseries_32bit):
     ridge_model = BlueRidge()
-    ridge_model.fit(ts32bit_for_training)
+    ridge_model.fit(long_timeseries_32bit)
     return ridge_model
 
 
 @fixture
-def fit_linear_model(ts32bit_for_training):
+def fit_linear_model(long_timeseries_32bit):
     linear_model = BlueLinearModel()
-    linear_model.fit(ts32bit_for_training)
+    linear_model.fit(long_timeseries_32bit)
     return linear_model
 
 
 @fixture
-def fit_gboost_model(ts32bit_for_training):
+def fit_gboost_model(long_timeseries_32bit):
     gboost_model = BlueGBoost()
-    gboost_model.fit(ts32bit_for_training)
+    gboost_model.fit(long_timeseries_32bit)
     return gboost_model

@@ -18,6 +18,7 @@ from blue_ml.timeseries.transforms._base_class import (
     LimitedVariableTransformer,
     _SampleTransformer,
 )
+from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
 
 
 class AppliedFunction(GenericVariableTransformer):
@@ -47,15 +48,8 @@ class AppliedFunction(GenericVariableTransformer):
     def transform(self, x: Timeseries, **params):
         x_out = x.copy()
         items = self._get_items_to_transform(x)
-        new_values = {item: self.func(x_out[item].values) for item in items}
-
-        df = pd.DataFrame(new_values, index=x.time)
-        new_feature_names = [x for x in x.features.names if x in df.columns]
-        if len(new_feature_names) > 0:
-            x_out.add_features(df[new_feature_names], overwrite=True)
-        new_target_names = [x for x in x.targets.names if x in df.columns]
-        if len(new_target_names) > 0:
-            x_out.add_targets(df[new_target_names], overwrite=True)
+        for item in items:
+            x_out[item] = self.func(x_out[item].values)
 
         # Set/Update attrs
         final_attrs = x.attrs.copy() if x.attrs is not None else {}
@@ -76,6 +70,8 @@ class IncludeTemporalDifference(GenericVariableTransformer):
         Order of differencing, by default 1
     """
 
+    preffix = "d"
+
     def __init__(self, order: int = 1, **kwargs):
         self._load_items_and_attr_equals(kwargs)
         self.order = order
@@ -83,16 +79,15 @@ class IncludeTemporalDifference(GenericVariableTransformer):
     def transform(self, x: Timeseries, **params) -> Timeseries:
         x_out = x.copy()
 
-        item_names = self._get_items_to_transform(x)
-        for name in item_names:
-            new_values = x_out[name].to_dataframe().diff(self.order)
-            new_name = ItemAlias.from_variable_name(name).update_name(preffix="d")
-            new_values.columns = [new_name]
-            x_out.add_features(new_values, names=new_name, attrs=x_out[name].attrs)
+        items = self._get_items_to_transform(x)
+        for item in items:
+            x_out[item] = x_out[item].to_series().diff(self.order).values
+            new_name = ItemAlias.from_variable_name(item).update_name(
+                preffix=self.preffix
+            )
+            x_out.rename({item: new_name}, inplace=True)
 
-        new_features = x_out.features.to_dataframe().iloc[self.order :, :]
-        new_targets = x_out.targets.to_dataframe().iloc[self.order :, :]
-        return Timeseries(features=new_features, targets=new_targets, attrs=x_out.attrs)
+        return x_out.sel(time=x_out.time[self.order :])
 
 
 class CrossCorrelatedFeatures(GenericVariableTransformer):
@@ -257,13 +252,15 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
 
                 items_ordered_2d[idx].append(name_lagged)
 
-            if self.replace:
-                x_out = x_out.drop(item)
-
         if len(new_features) > 0:
             x_out.add_features(xr.Dataset(new_features))
         if len(new_targets) > 0:
             x_out.add_targets(xr.Dataset(new_targets))
+
+        # Can only drop after addition of new items; otherwise empty targets
+        if self.replace:
+            for item in items:
+                x_out = x_out.drop(item)
 
         if self.grouped_order:
             x_out = x_out[np.hstack(items_ordered_2d)]
@@ -291,7 +288,7 @@ class DeLagTargets(LimitedVariableTransformer):
 
     def transform(self, x: Timeseries, **params):
         df_out = self._get_forecast_ts(x.targets.copy())
-        return Timeseries(targets=df_out)
+        return Timeseries(features=x.features, targets=df_out)
 
     def fit_transform(self, x: Timeseries, y=None, fixed_names=False, **params):
         raise NotImplementedError("DeLagTargets does not support fit_transform")
@@ -300,22 +297,17 @@ class DeLagTargets(LimitedVariableTransformer):
         """Convert the forecasted targets to a dataframe with the time axis extended"""
 
         # Prelim
-        n_targets = ts_pred_T.n_targets
+        n_targets = ts_pred_T.n_items
         split_item = self.target_base_name + self.suffix
 
         if not np.any(
-            [
-                self.target_base_name in target_name
-                for target_name in ts_pred_T.targets.names
-            ]
+            [self.target_base_name in target_name for target_name in ts_pred_T.names]
         ):
             raise ValueError(
                 f"Target base name '{self.target_base_name}' not found in targets names"
             )
 
-        timesteps_forecast = [
-            int(n.split(split_item)[1]) for n in ts_pred_T.targets.names
-        ]
+        timesteps_forecast = [int(n.split(split_item)[1]) for n in ts_pred_T.names]
 
         # Prep time axis
         ## Checks:and we need to have a step of 1
@@ -334,7 +326,7 @@ class DeLagTargets(LimitedVariableTransformer):
             raise ValueError("The time axis is not correct")
 
         # Apply forecast offsets
-        nd_targets_original = ts_pred_T.targets.values
+        nd_targets_original = ts_pred_T.values
 
         ds_series_lst = []
         for i in range(n_targets):
@@ -381,20 +373,11 @@ class ReplaceZerosWithValue(GenericVariableTransformer):
         x_out[x_out == 0] = self._new_value
         return x_out
 
-    def transform(self, x: Timeseries, **params):
+    def transform(self, x: Timeseries, **params) -> Timeseries:
         x_out = x.copy()
         items = self._get_items_to_transform(x)
-        new_values = {
-            item: self.replace_zero_with_value(x_out[item].values) for item in items
-        }
-
-        df = pd.DataFrame(new_values, index=x.time)
-        new_feature_names = [x for x in x.features.names if x in df.columns]
-        if len(new_feature_names) > 0:
-            x_out.add_features(df[new_feature_names], overwrite=True)
-        new_target_names = [x for x in x.targets.names if x in df.columns]
-        if len(new_target_names) > 0:
-            x_out.add_targets(df[new_target_names], overwrite=True)
+        for item in items:
+            x_out[item] = self.replace_zero_with_value(x_out[item].values)
 
         # Set/Update attrs
         if x.attrs is not None:
@@ -552,7 +535,7 @@ class DecomposeDirections(LimitedVariableTransformer):
             new_item_name_y = item_alias.update_name(suffix=self.suffix_y)
 
             values = x_out[name].values
-            item_attrs = x_out[name].attrs
+            item_attrs = x_out[name].attrs.copy()
             item_attrs["units"] = None
             item_attrs["eumUnit"] = None
             transformed_data = pd.DataFrame(
@@ -922,43 +905,24 @@ class _SkScalerWrapper(GenericVariableTransformer):
 
     def _replace_ts_values(self, x: Timeseries, inverse: bool = False):
         if not self._fixed_names:
-            new_features, new_targets = {}, {}
-            for name_i, method_i in self.item_method.items():
-                # Skip if not in x, keep flexible for the user
-                if name_i not in x.names:
-                    continue
+            for item, method_i in self.item_method.items():
                 if inverse:
-                    new_values = method_i.inverse_transform(
-                        x[name_i].values.reshape(-1, 1)
-                    )
+                    f = lambda arr: method_i.inverse_transform(  # noqa: E731
+                        arr.reshape(-1, 1)
+                    ).ravel()
                 else:
-                    new_values = method_i.transform(x[name_i].values.reshape(-1, 1))
-                item_attrs = x[name_i].attrs
-
-                new_data_array = (["time"], new_values.reshape(-1), item_attrs)
-                if x.contains_item(name_i, ItemClass.FEATURE):
-                    new_features[name_i] = new_data_array
-                elif x.contains_item(name_i, ItemClass.TARGET):
-                    new_targets[name_i] = new_data_array
-
-            if len(new_features) > 0:
-                new_dataset = xr.Dataset(new_features, coords={"time": x.time})
-                x.add_features(new_dataset, overwrite=True)
-            if len(new_targets) > 0:
-                new_dataset = xr.Dataset(new_targets, coords={"time": x.time})
-                x.add_targets(new_dataset, overwrite=True)
-
-            return x
-
+                    f = lambda arr: method_i.transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
+                x[item] = f(x[item].values)
         else:
             if inverse:
-                new_values = self.item_method.inverse_transform(x.values)
+                f = lambda arr: self.item_method.inverse_transform(arr)  # noqa: E731
             else:
-                new_values = self.item_method.transform(x.values)
+                f = lambda arr: self.item_method.transform(arr)  # noqa: E731
+            x_T = f(x.values)
+            for i, name in enumerate(x.names):
+                x[name] = x_T[:, i]
 
-            x_out = x.copy()
-            x_out.values = new_values
-            return x_out
+        return x
 
     def get_params(self, deep=True):
         """
@@ -984,16 +948,72 @@ class _SkScalerWrapper(GenericVariableTransformer):
                     out[key] = self.method_args[key]
             return out
 
-    def fit(self, x: Timeseries, y=None, fixed_names=False, **params):
+    def fit(self, x: Timeseries, fixed_names=False, **params):
+        """
+        Fit the transformer to the data.
+
+        Parameters
+        ----------
+        x : Timeseries
+            Input samples.
+        y : None, optional
+            Ignored, exists for compatibility with scikit-learn API.
+        fixed_names : bool, default=False
+            If True, names are ignored and the transformer is applied to all items with strict ordering.
+            If False, names are preserved and the transformer is applied to each item independently.
+        **params : dict
+            Additional fit parameters.
+        """
+
         self._fixed_names = fixed_names
         items = self._get_items_to_transform(x)
         self._set_item_method(x, items)
 
     def transform(self, x: Timeseries, **params):
+        """
+        Transform the input data.
+
+        Parameters
+        ----------
+        x : Timeseries
+            Input samples.
+
+        **params : dict
+            Additional transform parameters.
+
+        Returns
+        -------
+        x_out : Timeseries
+            Transformed samples.
+        """
+
         x_out = self._replace_ts_values(x.copy())
         return x_out
 
-    def fit_transform(self, x: Timeseries, y=None, fixed_names=False, **params):
+    def fit_transform(self, x: Timeseries, fixed_names=False, **params):
+        """
+        Fit to data, then transform it.
+
+        Fits transformer to `X` and `y` with optional parameters `fit_params`
+        and returns a transformed version of `X`.
+
+        Parameters
+        ----------
+        X : Timeseries
+            Input samples.
+
+        fixed_names : bool, default=False
+            If True, names are ignored and the transformer is applied to all items with strict ordering.
+            If False, names are preserved and the transformer is applied to each item independently.
+
+        **fit_params : dict
+            Additional fit parameters.
+
+        Returns
+        -------
+        X_new : Timeseries
+            Transformed Timeseries.
+        """
         self.fit(x, fixed_names=fixed_names)
         return self.transform(x)
 
@@ -1230,29 +1250,24 @@ class CastTransformer(GenericVariableTransformer):
         output are cast into that type
     """
 
-    def __init__(self, *, dtype=np.float32):
+    def __init__(self, *, dtype=ONNX_FLOAT_FORMAT):
         self.dtype = dtype
 
-    def _cast(self, a, name):
+    def _cast(self, ts: Timeseries, name: str):
         try:
-            a2 = a._ds.astype(np.float32)
+            a2 = ts.as_xarray().astype(ONNX_FLOAT_FORMAT)
         except ValueError as e:
             raise ValueError(
-                "Unable to cast {} from {} into {}.".format(name, a.dtype, self.dtype)
+                "Unable to cast {} from {} into {}.".format(name, ts.dtype, self.dtype)
             ) from e
         return a2
 
-    def transform(self, X, y=None):
+    def transform(self, ts: Timeseries, y=None):
         """
         Casts array X.
         """
-        X_out = self._cast(X, "X")
-        ts_out = Timeseries()
-        if not X.features.is_empty:
-            ts_out.add_features(X_out[X.features.names])
-        if not X.targets.is_empty:
-            ts_out.add_targets(X_out[X.targets.names])
-        return ts_out
+        X_out = self._cast(ts, "X")
+        return Timeseries(X_out, features=ts.features.names, targets=ts.targets.names)
 
 
 class DropEmptyAttrs(GenericVariableTransformer):
@@ -1270,26 +1285,28 @@ class DropEmptyAttrs(GenericVariableTransformer):
     def __init__(self, *, replacevalue=None):
         self.replacevalue = replacevalue
 
+    # TODO: remove _ds calls
     def transform(self, X, y=None):
         """
         Casts array X.
         """
+
+        raise NotImplementedError("Need to remove '_ds' calls from this transformation")
         ts_out = X.copy()
         for data_var in ts_out._ds.data_vars:
             attrs = ts_out._ds[data_var].attrs
 
-            for k in attrs.keys():
+            for k in list(attrs.keys()):
                 if attrs[k] is None:
                     if self.replacevalue:
                         ts_out._ds[data_var].attrs[k] = self.replacevalue
                     else:
                         del attrs[k]
-        for k in ts_out._ds.attrs.keys():
+        for k in list(ts_out._ds.attrs.keys()):
             if ts_out._ds.attrs[k] is None:
                 if self.replacevalue:
                     ts_out._ds.attrs[k] = self.replacevalue
                 else:
                     del ts_out._ds.attrs[k]
 
-        ts_out._reset_targets_features()
         return ts_out

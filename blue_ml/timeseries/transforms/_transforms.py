@@ -907,9 +907,9 @@ class _SkScalerWrapper(GenericVariableTransformer):
         if not self._fixed_names:
             for item, method_i in self.item_method.items():
                 if inverse:
-                    f = lambda arr: method_i.inverse_transform(
+                    f = lambda arr: method_i.inverse_transform(  # noqa: E731
                         arr.reshape(-1, 1)
-                    ).ravel()  # noqa: E731
+                    ).ravel()
                 else:
                     f = lambda arr: method_i.transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
                 x[item] = f(x[item].values)
@@ -917,7 +917,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
             if inverse:
                 f = lambda arr: self.item_method.inverse_transform(arr)  # noqa: E731
             else:
-                f = lambda arr: self.item_method.transform(arr)
+                f = lambda arr: self.item_method.transform(arr)  # noqa: E731
             x_T = f(x.values)
             for i, name in enumerate(x.names):
                 x[name] = x_T[:, i]

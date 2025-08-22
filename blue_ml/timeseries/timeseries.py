@@ -1030,8 +1030,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     def drop(self, vars: Union[str, List[str]], inplace: bool = False) -> Timeseries:
         if isinstance(vars, str):
             vars = [vars]
-        features_to_keep = list(set(self.features.names).difference(set(vars)))
-        targets_to_keep = list(set(self.targets.names).difference(set(vars)))
+        features_to_keep = [f for f in self.features.names if f not in vars]
+        targets_to_keep = [t for t in self.targets.names if t not in vars]
 
         if len(features_to_keep) == 0:
             raise ValueError(

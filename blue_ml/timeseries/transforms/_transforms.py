@@ -295,22 +295,17 @@ class DeLagTargets(LimitedVariableTransformer):
         """Convert the forecasted targets to a dataframe with the time axis extended"""
 
         # Prelim
-        n_targets = ts_pred_T.n_targets
+        n_targets = ts_pred_T.n_items
         split_item = self.target_base_name + self.suffix
 
         if not np.any(
-            [
-                self.target_base_name in target_name
-                for target_name in ts_pred_T.targets.names
-            ]
+            [self.target_base_name in target_name for target_name in ts_pred_T.names]
         ):
             raise ValueError(
                 f"Target base name '{self.target_base_name}' not found in targets names"
             )
 
-        timesteps_forecast = [
-            int(n.split(split_item)[1]) for n in ts_pred_T.targets.names
-        ]
+        timesteps_forecast = [int(n.split(split_item)[1]) for n in ts_pred_T.names]
 
         # Prep time axis
         ## Checks:and we need to have a step of 1
@@ -329,7 +324,7 @@ class DeLagTargets(LimitedVariableTransformer):
             raise ValueError("The time axis is not correct")
 
         # Apply forecast offsets
-        nd_targets_original = ts_pred_T.targets.values
+        nd_targets_original = ts_pred_T.values
 
         ds_series_lst = []
         for i in range(n_targets):

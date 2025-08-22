@@ -103,6 +103,22 @@ class TimeseriesData(
             new_ds = self.items.to_dataset(subset=key)
             return type(self)(new_ds, self.item_class)
 
+    def __setitem__(self, item: str, other: Union[float, Iterable, TimeseriesItem]):
+        if isinstance(other, TimeseriesItem):
+            self[item]._ds.values = other.values
+            # TODO: add attrs
+        elif isinstance(other, float | int):
+            self[item]._ds.values = np.repeat(other, self.n_time)
+        elif isinstance(other, Iterable):
+            if len(other) == self.n_time:
+                self[item]._ds.values = other
+            else:
+                raise ValueError(f"Lengths ({self.n_time}, {len(other)})do not match")
+        else:
+            raise ValueError(
+                "Values can only be set passing another 'TimeseriesItem' or an array"
+            )
+
     def __iter__(self):
         self._pointer = 0
         return self

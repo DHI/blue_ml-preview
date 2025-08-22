@@ -915,7 +915,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
                     ).ravel()  # noqa: E731
                 else:
                     f = lambda arr: method_i.transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
-                x[item]._ds.values = f(x[item].values)
+                x[item] = f(x[item].values)
         else:
             if inverse:
                 f = lambda arr: self.item_method.inverse_transform(arr)  # noqa: E731
@@ -923,7 +923,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
                 f = lambda arr: self.item_method.transform(arr)
             x_T = f(x.values)
             for i, name in enumerate(x.names):
-                x[name]._ds.values = x_T[:, i]
+                x[name] = x_T[:, i]
 
         return x
 

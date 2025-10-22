@@ -10,7 +10,6 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
 else:
@@ -32,8 +31,8 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 from blue_ml.config import CONFIG
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
-    _TSDataFormatMapperMixin,
     _DataPropertiesMixin,
+    _TSDataFormatMapperMixin,
 )
 
 

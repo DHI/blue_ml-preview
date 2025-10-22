@@ -10,8 +10,8 @@ import xarray as xr
 from darts import TimeSeries as DartsTimeSeries
 from sklearn.decomposition import PCA
 
-from blue_ml.dataprocessing.variables import variable_dictionary
 from blue_ml._utils import warn
+from blue_ml.dataprocessing.variables import variable_dictionary
 
 
 def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):

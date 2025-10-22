@@ -37,13 +37,13 @@ from xarray.core.formatting_html import (
     dim_section,
 )
 
+from blue_ml._utils import warn
 from blue_ml.dataprocessing.utils import match_attrs_wildcard
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
-    _TSDataFormatMapperMixin,
     _DataPropertiesMixin,
+    _TSDataFormatMapperMixin,
 )
-from blue_ml._utils import warn
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset

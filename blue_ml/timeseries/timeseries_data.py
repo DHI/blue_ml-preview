@@ -14,8 +14,8 @@ import xarray as xr
 
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
-    _TSDataFormatMapperMixin,
     _DataPropertiesMixin,
+    _TSDataFormatMapperMixin,
 )
 from blue_ml.timeseries.timeseries_item import ItemClass, TimeseriesItem
 

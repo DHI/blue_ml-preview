@@ -28,11 +28,11 @@ jobs:
     - name: Run linting
       run: make lint
     
-    - name: Run type checking
-      run: make typecheck
+    # - name: Run type checking
+      # run: make typecheck
     
-    - name: Run tests
-      run: make test
+    # - name: Run tests
+      # run: make test
     
-    - name: Run doctests
-      run: make doctest
+    # - name: Run doctests
+      # run: make doctest

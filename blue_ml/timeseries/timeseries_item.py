@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import sys
 from enum import Enum
-from typing import Iterable, Optional, Tuple, Union
+from typing import Optional, Tuple, Union
 
 import mikeio
 import numpy as np
@@ -108,14 +108,14 @@ class TimeseriesItem(
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
         name: str,
     ):
-        ds = self._type_to_ds(data)
-        self._ds = ds[name]
         self._alias = ItemAlias.from_variable_name(name)
 
-        self._ds.attrs = ds.attrs[name] if name in ds.attrs else {}
+        ds = self._type_to_ds(data)
+        self._ds = ds[name]
+        self._attrs = ds.attrs[name] if name in ds.attrs else {}
 
     def _repr_html_(self) -> str:
-        arr = self._ds
+        arr = self.as_xarray()
         dims = OrderedDict((k, v) for k, v in zip(arr.dims, arr.shape))
         if hasattr(arr, "xindexes"):
             indexed_dims = arr.xindexes.dims
@@ -145,7 +145,7 @@ class TimeseriesItem(
         return _obj_repr(arr, header_components, sections)
 
     def __repr__(self) -> str:
-        return self._ds.__repr__()
+        return self.as_xarray().__repr__()
 
     @property
     def name(self) -> str:
@@ -160,34 +160,17 @@ class TimeseriesItem(
         return self._alias.source
 
     @property
-    def values(self) -> np.ndarray:
-        # Necessary to define setter
-        return super().values
-
-    @values.setter
-    def values(self, other: Union[float, Iterable, TimeseriesItem]):
-        if isinstance(other, TimeseriesItem):
-            self._ds.values = other.values
-        elif isinstance(other, float):
-            self._ds.values = np.repeat(other, len(self._ds.values))
-        elif isinstance(other, Iterable):
-            if len(other) == len(self._ds.values):
-                self._ds.values = other
-            else:
-                raise ValueError(
-                    f"Lengths ({len(self._ds.values)}, {len(other)})do not match"
-                )
-        else:
-            raise ValueError(
-                "Values can only be set passing another 'TimeseriesItem' or an array"
-            )
-
-    @property
     def attrs(self) -> dict[str, dict]:
-        return self.as_xarray().attrs
+        return self._ds.attrs
+
+    def update_attrs(self, new_attrs: dict):
+        self._ds.attrs.update(new_attrs)
 
     def to_series(self) -> pd.Series:
         return self.as_xarray().to_series()
+
+    def as_xarray(self) -> xr.DataArray:
+        return self._ds
 
     def __eq__(self, other) -> bool:
         if not isinstance(other, TimeseriesItem):

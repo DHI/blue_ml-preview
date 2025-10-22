@@ -4,20 +4,50 @@ import os
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
-from collections.abc import Iterable
-from typing import Dict, List, Union
-
+import warnings
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
+
+from collections.abc import Iterable
+from typing import Dict, List, Union, Optional, Self
+from darts.timeseries import TimeSeries as DartsTimeSeries
+
 
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _TSDataFormatMapperMixin,
     _DataPropertiesMixin,
 )
-from blue_ml.timeseries.timeseries_item import ItemClass, TimeseriesItem
+from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemAlias, ItemClass
+
+
+class ItemList:
+    """Helper class to store multiple items and access them"""
+
+    def __init__(self, data: xr.Dataset):
+        self._items = {
+            name: TimeseriesItem(data[name], name) for name in data.data_vars
+        }
+
+    def add(self, data: xr.Dataset):
+        new_items = {name: TimeseriesItem(data[name], name) for name in data.data_vars}
+        self._items.update(new_items)
+
+    def to_dataset(self, subset: Optional[Iterable] = None) -> xr.Dataset:
+        if subset is None:
+            subset = list(self._items.keys())
+        items_as_ds = {
+            key: value._ds for key, value in self._items.items() if key in subset
+        }
+        return xr.Dataset(items_as_ds)
+
+    def __getitem__(self, key: str) -> TimeseriesItem:
+        return self._items[key]
+
+    def __repr__(self):
+        return f"ItemList({[name for name in self._items.keys()]})"
 
 
 class TimeseriesData(
@@ -27,24 +57,14 @@ class TimeseriesData(
 
     _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
 
-    # TODO: Implement __init__ for empty dataset
     def __init__(
         self,
         data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
         item_class: ItemClass,
     ):
         self._item_class = item_class
-
-        self._ds = self._type_to_ds(data)
-
-    # TODO: Implement __init__ for empty dataset
-    @staticmethod
-    def _init_empty(item_class: ItemClass) -> TimeseriesData:
-        """Initialize an empty dataset"""
-        cls = TimeseriesData.__new__(TimeseriesData)
-        cls._item_class = item_class
-        cls._ds = TimeseriesData._empty_ds
-        return cls
+        ds = self._type_to_ds(data)
+        self.items = ItemList(ds)
 
     def contains_item(self, name: str) -> bool:
         return name in self.names
@@ -60,27 +80,44 @@ class TimeseriesData(
         ],
     ):
         data = self._type_to_ds(data)
-        self._ds = xr.merge([self._ds, data], join="outer")
+        self.items.add(data)
 
     def __repr__(self):
-        return self._ds.__repr__().replace(
-            "xarray.Dataset", f"TimeseriesData.{self.item_class.name}View"
+        return (
+            self.as_xarray()
+            .__repr__()
+            .replace("xarray.Dataset", f"TimeseriesData.{self.item_class.name}View")
         )
 
     def _repr_html_(self):
-        return self._ds._repr_html_().replace(
-            "xarray.Dataset", f"TimeseriesData.{self.item_class.name}View"
+        return (
+            self.as_xarray()
+            ._repr_html_()
+            .replace("xarray.Dataset", f"TimeseriesData.{self.item_class.name}View")
         )
 
-    def __getitem__(
-        self, key: Union[str, Iterable]
-    ) -> Union[TimeseriesData, TimeseriesItem]:
+    def __getitem__(self, key: Union[str, Iterable]) -> Union[TimeseriesItem, Self]:
         if isinstance(key, str):
-            return TimeseriesItem(self._ds, key)
+            return self.items[key]
         elif isinstance(key, Iterable):
-            tsd = self.copy()
-            tsd._ds = self._ds[key]
-            return tsd
+            new_ds = self.items.to_dataset(subset=key)
+            return type(self)(new_ds, self.item_class)
+
+    def __setitem__(self, item: str, other: Union[float, Iterable, TimeseriesItem]):
+        if isinstance(other, TimeseriesItem):
+            self[item]._ds.values = other.values
+            # TODO: add attrs
+        elif isinstance(other, float | int):
+            self[item]._ds.values = np.repeat(other, self.n_time)
+        elif isinstance(other, Iterable):
+            if len(other) == self.n_time:
+                self[item]._ds.values = other
+            else:
+                raise ValueError(f"Lengths ({self.n_time}, {len(other)})do not match")
+        else:
+            raise ValueError(
+                "Values can only be set passing another 'TimeseriesItem' or an array"
+            )
 
     def __iter__(self):
         self._pointer = 0
@@ -92,32 +129,32 @@ class TimeseriesData(
             return self.to_dataframe().iloc[:, self._pointer - 1]
         raise StopIteration
 
-    def to_dataframe(self) -> pd.DataFrame:
-        return self._ds.to_dataframe()
-
     def to_dataset(self) -> xr.Dataset:
-        return self._ds
+        return self.as_xarray()
 
     def drop(self, names: Union[List[str], str]):
-        ts_data = self.copy()
-        ts_data._ds = ts_data._ds.drop_vars(names)
-        return ts_data
+        ds_after_drop = self.as_xarray().drop_vars(names)
+        return type(self)(ds_after_drop, self.item_class)
 
-    def rename(self, renamer_dict: Dict[str, str]) -> TimeseriesData:
-        ts_data = self.copy()
-        ts_data._ds = ts_data._ds.rename_vars(
-            {name: renamer_dict.get(name, name) for name in ts_data._ds.data_vars}
+    def rename(self, renamer_dict: Dict[str, str]) -> Self:
+        # TODO: update attribute names
+
+        renamed_ds = self.as_xarray().rename_vars(
+            {name: renamer_dict.get(name, name) for name in self.names}
         )
-        return ts_data
+        return type(self)(renamed_ds, self.item_class)
+
+    @property
+    def names(self) -> List[str]:
+        return list(self.items._items.keys())
 
     @property
     def item_class(self) -> ItemClass:
         return self._item_class
 
     def update_item_attrs(self, new_attrs: dict):
-        self._ds.attrs.update(new_attrs)
         for name, item_attrs in new_attrs.items():
-            self._ds[name].attrs.update(item_attrs)
+            self[name].update_attrs(item_attrs)
 
     @property
     def attrs(self) -> dict[str, dict]:
@@ -125,80 +162,103 @@ class TimeseriesData(
             name: self[name].attrs for name in self.names if len(self[name].attrs) > 0
         }
 
-    @attrs.setter
-    def attrs(self, attrs: dict):
-        if isinstance(attrs, dict):
-            for item_name_i, attrs_i in attrs.items():
-                self._ds[item_name_i].attrs.update(attrs_i)
-        else:
-            raise ValueError("attrs must be a dictionary")
+    def as_xarray(self) -> xr.Dataset:
+        return self.items.to_dataset()
 
-    @property
-    def time(self) -> pd.DatetimeIndex:
-        return self.to_dataframe().index
+    def copy_item_attributes(
+        self,
+        from_item: ItemAlias,
+        to_item: ItemAlias,
+        unchanged: Optional[Union[str, List[str]]] = ["name"],
+    ):
+        """Copy the attributes from an item in the timeseries to a different item.
 
-    @property
-    def shape(self) -> pd.DatetimeIndex:
-        return self._ds.to_dataframe().shape
+        Parameters
+        ----------
+        from_item : ItemAlias
+            Item to copy the attributes from
+        to_item : ItemAlias
+            Target item to copy the attributes to
+        unchanged : Optional[Union[str, List[str]]], optional
+            attributes that should not be changed in the target item, by default ["name"]
+        """
 
-    @property
-    def names(self) -> List[str]:
-        return list(self._ds.data_vars)
+        if "__len__" not in dir(unchanged):
+            unchanged = [unchanged]
 
-    @property
-    def features(self) -> TimeseriesData:
-        if self.item_class == ItemClass.TARGET:
-            return self._init_empty(ItemClass.FEATURE)
-        else:
-            return self
+        original_attributes = self[to_item.name].attrs
+        new_attributes = self[from_item.name].attrs
+        for attr in unchanged:
+            new_attributes[attr] = original_attributes[attr]
 
-    @property
-    def targets(self) -> TimeseriesData:
-        if self.item_class == ItemClass.FEATURE:
-            return self._init_empty(ItemClass.TARGET)
-        else:
-            return self
+        self.update_item_attrs({to_item.name: new_attributes})
 
-    @property
-    def n_features(self) -> int:
-        if self.item_class == ItemClass.TARGET:
-            return 0
-        else:
-            return len(self.names)
+    def intersect_names(self, names: str | List[str]) -> List[str]:
+        """Returns the subset of names that is present in TimeseriesData object
 
-    @property
-    def n_targets(self) -> int:
-        if self.item_class == ItemClass.FEATURE:
-            return 0
-        else:
-            return len(self.names)
+        Parameters
+        ----------
+        names : str | List[str]
+            Names that might be in object
 
-    @property
-    def values(self) -> List[str]:
-        return self._ds.to_dataframe().values
+        Returns
+        -------
+        List[str]
+            Subset of names
+        """
+        if isinstance(names, str):
+            names = [names]
+        return list(set(self.names).intersection(set(names)))
 
-    @values.setter
-    def values(self, values: np.ndarray) -> None:
-        for i, data_var in enumerate(self.names):
-            self._ds[data_var].values = values[:, i]
+    def get_item_alias(self, item_name: str) -> ItemAlias:
+        return ItemAlias.from_variable_name(name=item_name)
 
-    def __eq__(self, other: TimeseriesData) -> bool:
-        if not isinstance(other, TimeseriesData):
-            return False
-        have_same_variables = (
-            len(set(self.names).symmetric_difference(set(other.names))) == 0
-        )
-        if not have_same_variables:
-            return False
-        values_are_equal = all(
-            [np.allclose(self[name].values, other[name].values) for name in self.names]
-        )
-        time_is_equal = all(self.time == other.time)
-        attrs_are_equal = self.attrs == other.attrs
+    def to_darts(self) -> DartsTimeSeries:
+        def _ds_to_darts(ds: xr.Dataset):
+            def find_freq(time: np.ndarray) -> str:
+                inferred_freq = pd.infer_freq(
+                    time.values
+                )  # returns None if no clear frequency
+                if inferred_freq is None:
+                    n_obs = len(time)
+                    step_sizes_in_seconds = (
+                        time.to_series().diff().dropna().apply(lambda x: x.seconds)
+                    )
+                    timestep_counts = step_sizes_in_seconds.value_counts()
+                    most_frequent_step_size = timestep_counts.idxmax()
+                    n_obs_1 = timestep_counts[most_frequent_step_size]
+                    timestep_counts.pop(most_frequent_step_size)
 
-        return (
-            have_same_variables
-            and values_are_equal
-            and time_is_equal
-            and attrs_are_equal
-        )
+                    inferred_freq = f"{most_frequent_step_size // 3600}h"
+                    # We want to check whether the most frequent step size and its double take more
+                    # than 99% of the observations. The reason of including the double is that the interpolation
+                    # will be most reliable. In case they do not take the 99%, we will raise a warning.
+                    next_step_size = 2 * most_frequent_step_size
+                    if next_step_size in timestep_counts.index:
+                        n_obs_2 = timestep_counts[next_step_size]
+                    else:
+                        n_obs_2 = 0
+                    if (n_obs_1 + n_obs_2) / n_obs < 0.99:
+                        fraction = 1 - round((n_obs_1 + n_obs_2) / n_obs, 1)
+                        warnings.warn(
+                            f"Time step is non-equidistant. {fraction}% of samples are separated by gaps "
+                            f"wider than ({most_frequent_step_size}) or ({next_step_size})",
+                            UserWarning,
+                        )
+
+                return inferred_freq
+
+            xa_ = ds.to_dataarray("component")
+            xa_ = xa_.expand_dims({"sample": 1}).transpose(
+                "time", "component", "sample"
+            )  # Correct order
+            inferred_freq = find_freq(
+                xa_["time"]
+            )  # If no frequency is found, an error is raised by darts
+
+            return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
+
+        return _ds_to_darts(self.as_xarray())
+
+    def gaps(self, mode="all") -> pd.DataFrame:
+        return self.to_darts().gaps(mode=mode)

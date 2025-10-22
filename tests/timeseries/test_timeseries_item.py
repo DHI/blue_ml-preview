@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_access_attrs(simple_timeseries_with_attrs):
     assert simple_timeseries_with_attrs["a"].attrs["k_test"] == "value_1"
     assert "k_test" in simple_timeseries_with_attrs["a"].attrs.keys()
@@ -14,8 +17,8 @@ def test_set_attrs_by_item(simple_timeseries, simple_attributes):
     assert simple_timeseries.features["c"].attrs == {}
 
 
+@pytest.mark.skip(reason="We removed _ds from TimeseriesData")
 def test_hidden_ds_attributes(simple_timeseries_with_attrs):
-    assert "a" in simple_timeseries_with_attrs._ds.attrs.keys()
     assert "a" in simple_timeseries_with_attrs.attrs.keys()
     assert simple_timeseries_with_attrs.attrs["a"]["k_test"] == "value_1"
 

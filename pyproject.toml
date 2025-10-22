@@ -43,6 +43,7 @@ classifiers = [
 [project.optional-dependencies]
 dev = ["pytest", "black"]
 
+[dependency-groups]
 test = [
     "pytest",
     "pytest-cov",

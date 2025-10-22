@@ -12,23 +12,23 @@ build: typecheck test
 	python -m build
 
 gitruff:
-	ruff format $(LIB) --check
+	uv run ruff format $(LIB) --check
 
 lint:
-	ruff check $(LIB)
+	uv run ruff check $(LIB)
 
 format:
-	ruff check $(LIB) --select I --fix # Sort imports
-	ruff format $(LIB)
+	uv run ruff check $(LIB) --select I --fix # Sort imports
+	uv run ruff format $(LIB)
 
 test:
-	pytest --disable-warnings
+	uv run pytest --disable-warnings
 
 typecheck:
-	mypy $(LIB)/ --config-file pyproject.toml
+	uv run mypy $(LIB)/ --config-file pyproject.toml
 
 doctest:
-	pytest --doctest-modules $(LIB)
+	uv run pytest --doctest-modules $(LIB)
 
 
 # To generate an HTML coverage report, use:    
@@ -36,7 +36,7 @@ doctest:
 # To generate a terminal coverage report, use: 
 #     make coverage REPORT=term
 coverage:
-	@pytest --cov-report $${REPORT:-html} --cov=$(LIB) tests/
+	@uv run pytest --cov-report $${REPORT:-html} --cov=$(LIB) tests/
 
 clean:
 	python -c "import shutil; shutil.rmtree('dist', ignore_errors=True)"

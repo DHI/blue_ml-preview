@@ -1,5 +1,9 @@
 LIB = blue_ml
 
+dev-install:
+	pip install mypy
+	pip install -e ".[dev,test,notebooks]"
+
 check: lint typecheck test doctest
 
 build: typecheck test

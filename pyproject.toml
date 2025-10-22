@@ -52,6 +52,9 @@ test = [
     "darts",
     "optuna",
     "ruff==0.8.*",
+    "pandas-stubs",
+    "types-seaborn",
+    "scipy-stubs",
 ]
 
 notebooks = ["jupyter"]

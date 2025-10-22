@@ -4,6 +4,9 @@ dev-install:
 	pip install mypy
 	pip install -e ".[dev,test,notebooks]"
 
+test-install:
+	pip install -e ".[test]"
+
 check: lint typecheck test doctest
 
 build: typecheck test

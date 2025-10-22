@@ -1,11 +1,10 @@
 LIB = blue_ml
 
 dev-install:
-	pip install mypy
-	pip install -e ".[dev,test,notebooks]"
+	uv sync
 
 test-install:
-	pip install -e ".[test]"
+	uv sync --group test --no-dev
 
 check: lint typecheck test doctest
 

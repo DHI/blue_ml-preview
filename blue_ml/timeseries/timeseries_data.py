@@ -5,22 +5,21 @@ import os
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import warnings
+from collections.abc import Iterable
+from typing import Dict, List, Optional, Self, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from collections.abc import Iterable
-from typing import Dict, List, Union, Optional, Self
 from darts.timeseries import TimeSeries as DartsTimeSeries
-
 
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _DataPropertiesMixin,
     _TSDataFormatMapperMixin,
 )
-from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemAlias, ItemClass
+from blue_ml.timeseries.timeseries_item import ItemAlias, ItemClass, TimeseriesItem
 
 
 class ItemList:

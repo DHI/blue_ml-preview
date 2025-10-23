@@ -6,25 +6,23 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
 from html import escape
+from typing import (
+    Any,
+    Dict,
+    Iterable,
+    List,
+    Literal,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+    overload,
+)
 
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from typing import (
-    Any,
-    Dict,
-    List,
-    Literal,
-    Optional,
-    Tuple,
-    Union,
-    Sequence,
-    Iterable,
-    overload,
-)
-
 from darts.timeseries import TimeSeries as DartsTimeSeries
 from darts.utils.missing_values import fill_missing_values
 from xarray.core.formatting import (
@@ -50,17 +48,7 @@ from xarray.core.formatting_html import (
     dim_section,
 )
 
-from blue_ml.timeseries._report import TimeseriesReport
-from blue_ml.timeseries.plotting._plot import _Plotter
-from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
-from blue_ml._utils import warn
 from blue_ml.dataprocessing.utils import match_attrs_wildcard
-from blue_ml.timeseries.timeseries_data import TimeseriesData
-from blue_ml.timeseries.timeseries_item import (
-    ItemAlias,
-    TimeseriesItem,
-    ItemClass,
-)
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _DataPropertiesMixin,
@@ -70,7 +58,11 @@ from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
 from blue_ml.timeseries.timeseries_data import TimeseriesData
-from blue_ml.timeseries.timeseries_item import ItemAlias, ItemClass, TimeseriesItem
+from blue_ml.timeseries.timeseries_item import (
+    ItemAlias,
+    ItemClass,
+    TimeseriesItem,
+)
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self

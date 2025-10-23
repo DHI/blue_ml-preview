@@ -11,6 +11,7 @@ from scipy.signal import find_peaks
 
 from blue_ml._utils import warn
 from blue_ml.analysis.utils import crosscorrelation
+from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
 from blue_ml.timeseries.timeseries import ItemClass, Timeseries
 from blue_ml.timeseries.timeseries_item import ItemAlias
 from blue_ml.timeseries.transforms._base_class import (
@@ -18,7 +19,6 @@ from blue_ml.timeseries.transforms._base_class import (
     LimitedVariableTransformer,
     _SampleTransformer,
 )
-from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
 
 
 class AppliedFunction(GenericVariableTransformer):

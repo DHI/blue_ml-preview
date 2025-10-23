@@ -14,9 +14,9 @@ class NumericalModelResults(BlueMLModel):
         variable: Optional[str] = None,
     ):
         if item is None:
-            assert variable and reference_model, (
-                "If no item is passed, both reference_model and variable are required."
-            )
+            assert (
+                variable and reference_model
+            ), "If no item is passed, both reference_model and variable are required."
             self._reference_item = ItemAlias(variable, reference_model).name
         else:
             self._reference_item = item

@@ -1,7 +1,7 @@
+from typing import Optional
+
 import numpy as np
 import tensorflow as tf
-
-from typing import Optional
 from xarray import Dataset
 
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel

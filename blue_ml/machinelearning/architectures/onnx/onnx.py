@@ -7,8 +7,8 @@ from sklearn.base import BaseEstimator
 from sklearn.utils.validation import _is_fitted
 
 from blue_ml.machinelearning.architectures.base_class import (
-    BlueMLModel,
     ONNX_FLOAT_FORMAT,
+    BlueMLModel,
 )
 from blue_ml.timeseries import Timeseries
 

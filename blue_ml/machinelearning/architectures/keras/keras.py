@@ -1,9 +1,8 @@
-from typing import Dict, List, Tuple, Self
+from enum import Enum
+from typing import Dict, List, Self, Tuple
 
 from tensorflow.keras import Input, Model, Sequential  # type: ignore
 from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
-
-from enum import Enum
 
 from blue_ml.machinelearning.architectures.keras.base_class import (
     BlueKerasFunctional,

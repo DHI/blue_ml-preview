@@ -31,13 +31,13 @@ def fit_smooth_curve(
 
 
 def crosscorrelation(
-    x: Union[np.array, pd.Series], y: Union[np.array, pd.Series], nlags: int = 30
+    x: Union[np.ndarray, pd.Series], y: Union[np.ndarray, pd.Series], nlags: int = 30
 ):
     if isinstance(x, pd.Series):
-        x = x.values
+        x = np.asarray(x.values)
 
     if isinstance(y, pd.Series):
-        y = y.values
+        y = np.asarray(y.values)
 
     ccf_left = ccf(y, x, nlags=nlags)[::-1][:-1]
     ccf_right = ccf(x, y, nlags=nlags)

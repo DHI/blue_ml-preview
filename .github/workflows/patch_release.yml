@@ -1,4 +1,4 @@
-name: Auto Release
+name: Patch Release
 
 on:
   push:
@@ -47,7 +47,7 @@ jobs:
         echo "current_version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
         echo "Current version: $CURRENT_VERSION"
     
-    - name: Bump minor version
+    - name: Bump patch version
       id: bump_version
       run: |
         # Install bump2version using uv
@@ -68,8 +68,8 @@ jobs:
         EOF
         fi
         
-        # Bump minor version
-        uv run bump2version minor
+        # Bump patch version
+        uv run bump2version patch
         
         # Get the new version
         NEW_VERSION=$(grep '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/')

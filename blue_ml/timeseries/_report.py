@@ -49,8 +49,13 @@ class _PrettyReport:
         "h5": {"margin-top": "10px", "margin-bottom": "6px"},
     }
 
-    def __init__(self, name: str) -> _PrettyReport:
+    def __init__(self, name: str) -> None:
         self.name = name
+        return None
+
+    def __call__(self) -> dict:
+        """Base implementation that should be overridden in subclasses"""
+        return {}
 
     def _init_css_(self) -> List[str]:
         """Setup styling for html output
@@ -145,7 +150,7 @@ class _PrettyReport:
         if css:
             return f"<{css_style}>{value}</{css_style}>"
         else:
-            return str
+            return "Formatted String - idk what was supposed to be returned here lol, it just says that and was plain str type before, sorry /jannik"
 
     @staticmethod
     def print_key_value(
@@ -393,13 +398,13 @@ class TimeseriesMissingValuesReport(_PrettyReport):
 
         return report_missing
 
-    def isna(self) -> pd.DataFrame:
+    def isna(self) -> dict:
         """Check for missing values
 
         Returns
         -------
-        Timeseries
-            Timeseries with boolean values for missing values
+        dict
+            Dictionary with boolean DataFrames for missing values
         """
         dct_na = {}
         for item_class in ["features", "targets"]:
@@ -407,7 +412,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
             dct_na[item_class] = df_na
         return dct_na
 
-    def count_na(self, axis=0) -> pd.Series:
+    def count_na(self, axis=0) -> dict:
         """Count missing values for each item
 
         Parameters
@@ -418,7 +423,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
 
         Returns
         -------
-        pd.Series
+        dict
             Count of missing values
         """
         dct_count = {}
@@ -508,7 +513,7 @@ class TimeseriesTimeReport(_PrettyReport):
         bool
             True if time steps are sorted
         """
-        return ~np.any(np.diff(self.ts.time) < pd.Timedelta(0))
+        return bool(~np.any(np.diff(self.ts.time) < pd.Timedelta(0)))
 
     @property
     def timestep(self) -> Union[pd.Timedelta, None]:

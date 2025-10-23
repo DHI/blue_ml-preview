@@ -25,8 +25,8 @@ from typing import (
     overload,
 )
 
-from darts.timeseries import TimeSeries as DartsTimeSeries
-from darts.utils.missing_values import fill_missing_values
+from darts.timeseries import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
+from darts.utils.missing_values import fill_missing_values  # type: ignore[import-untyped]
 from xarray.core.formatting import (
     OPTIONS,
     _calculate_col_width,

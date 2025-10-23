@@ -2,7 +2,7 @@ from typing import Callable, Dict, List, Literal, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
-import sklearn.preprocessing as sk_scalers
+import sklearn.preprocessing as sk_scalers  # type: ignore[import-untyped]
 import xarray as xr
 from pandas import Timedelta
 from pandas.tseries.offsets import DateOffset

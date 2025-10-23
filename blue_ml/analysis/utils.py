@@ -2,9 +2,9 @@ from typing import Tuple, Union
 
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
-from sklearn.metrics import mean_squared_error
-from statsmodels.tsa.stattools import ccf
+import statsmodels.api as sm  # type: ignore[import-untyped]
+from sklearn.metrics import mean_squared_error  # type: ignore[import-untyped]
+from statsmodels.tsa.stattools import ccf  # type: ignore[import-untyped]
 
 from blue_ml.timeseries import Timeseries
 

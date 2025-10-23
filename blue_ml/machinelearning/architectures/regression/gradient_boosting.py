@@ -3,11 +3,11 @@ from typing import List, Tuple, Union
 
 import numpy as np
 import optuna
-from darts import TimeSeries as DartsTimeSeries
-from darts.utils.model_selection import train_test_split
-from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingRegressor
-from sklearn.feature_selection import RFECV
-from sklearn.multioutput import MultiOutputRegressor
+from darts import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
+from darts.utils.model_selection import train_test_split  # type: ignore[import-untyped]
+from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingRegressor  # type: ignore[import-untyped]
+from sklearn.feature_selection import RFECV  # type: ignore[import-untyped]
+from sklearn.multioutput import MultiOutputRegressor  # type: ignore[import-untyped]
 
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,

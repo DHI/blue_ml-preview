@@ -1,7 +1,7 @@
 import numpy as np
 import optuna
-from sklearn.feature_selection import RFECV
-from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.feature_selection import RFECV  # type: ignore[import-untyped]
+from sklearn.linear_model import LinearRegression, Ridge  # type: ignore[import-untyped]
 
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,

@@ -1,5 +1,5 @@
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.feature_selection import RFECV
+from sklearn.ensemble import RandomForestRegressor  # type: ignore[import-untyped]
+from sklearn.feature_selection import RFECV  # type: ignore[import-untyped]
 
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,

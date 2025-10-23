@@ -7,8 +7,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import xarray as xr
-from darts import TimeSeries as DartsTimeSeries
-from sklearn.decomposition import PCA
+from darts import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
+from sklearn.decomposition import PCA  # type: ignore[import-untyped]
 
 from blue_ml.dataprocessing.variables import variable_dictionary
 from blue_ml._utils import warn

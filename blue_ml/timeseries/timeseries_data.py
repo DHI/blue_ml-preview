@@ -12,7 +12,7 @@ import xarray as xr
 
 from collections.abc import Iterable
 from typing import Dict, List, Union, Optional, Self
-from darts.timeseries import TimeSeries as DartsTimeSeries
+from darts.timeseries import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
 
 
 from blue_ml.timeseries._mixins import (

@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Union
 
 import pandas as pd
-from sklearn.base import (
+from sklearn.base import (  # type: ignore[import-untyped]
     BaseEstimator,
     OneToOneFeatureMixin,
     TransformerMixin,

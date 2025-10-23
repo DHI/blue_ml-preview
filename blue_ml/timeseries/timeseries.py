@@ -661,7 +661,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 ds_clean = ds.copy()
                 # Build encoding dict with empty dicts for all variables to prevent
                 # xarray from adding incompatible encoding (like endian='big')
-                encoding_dict = {var: {} for var in ds_clean.variables}
+                encoding_dict: Dict[str, Dict[str, Any]] = {str(var): {} for var in ds_clean.variables}
                 ds_clean.to_netcdf(
                     filename, engine="scipy", format="NETCDF3_64BIT", encoding=encoding_dict
                 )

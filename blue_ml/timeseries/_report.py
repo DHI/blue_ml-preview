@@ -11,7 +11,7 @@ _PrettyReport (css styling and ascii printing)
     |
     +--TimeseriesReport (collection of time, missing_values and warnings sub reports)
     |
-    \___
+    
         |
         +-- TimeseriesWarningsReport (sub report for warnings, based on MissingV and Time report)
              |

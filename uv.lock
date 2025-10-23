@@ -308,7 +308,7 @@ wheels = [
 
 [[package]]
 name = "blue-ml"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "." }
 dependencies = [
     { name = "darts" },
@@ -340,7 +340,6 @@ notebooks = [
     { name = "jupyter" },
 ]
 test = [
-    { name = "bump2version" },
     { name = "darts" },
     { name = "mypy" },
     { name = "netcdf4" },
@@ -382,7 +381,6 @@ dev = [
 ]
 notebooks = [{ name = "jupyter" }]
 test = [
-    { name = "bump2version" },
     { name = "darts" },
     { name = "mypy" },
     { name = "netcdf4" },

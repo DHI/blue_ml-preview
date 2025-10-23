@@ -115,7 +115,7 @@ class TimeseriesData(
             # Convert to list to ensure it has __len__
             from typing import cast, Sized
             if not hasattr(other, '__len__'):
-                other_sized = list(other)
+                other_sized: Sized = list(other)
             else:
                 other_sized = cast(Sized, other)
             if len(other_sized) == self.n_time:

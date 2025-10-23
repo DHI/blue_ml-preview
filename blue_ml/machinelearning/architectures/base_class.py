@@ -19,8 +19,8 @@ class MLUtilsMixin:
     def _initialize_train_test_slices(self, train_pct: float = 0.75):
         if 0 < train_pct <= 1:
             self._train_pct = train_pct
-            self._train_ts = None
-            self._test_ts = None
+            self._train_ts: Optional[Timeseries] = None
+            self._test_ts: Optional[Timeseries] = None
         else:
             raise ValueError("'train_pct' should be a float (0, 1]")
 
@@ -157,9 +157,9 @@ class BlueMLModel(ABC, MLUtilsMixin):
         output_shape = x.shape
         is_multioutput = len(output_shape) > 1
         if is_multioutput:
-            dims = (dim0, dim1)
+            dims: Union[str, tuple[str, str]] = (dim0, dim1)
             n_output = output_shape[1]
-            coords[dim1] = list(range(n_output))
+            coords[dim1] = pd.Index(range(n_output))
         else:
             dims = dim0
         return xr.DataArray(x, dims=dims, coords=coords)

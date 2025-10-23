@@ -119,7 +119,7 @@ class BlueKerasFunctional(BlueMLModel):
     def fit(
         self,
         ts: Timeseries,
-        ts_val: Timeseries = None,
+        ts_val: Optional[Timeseries] = None,
         batch_size=32,
         epochs=20,
         callbacks=None,

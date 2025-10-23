@@ -389,7 +389,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
                 report_missing[ft] = items_missing
 
         if len(report_missing) == 0:
-            report_missing["no_missing_values"] = "No missing values"
+            report_missing["no_missing_values"] = {"status": "No missing values"}
 
         return report_missing
 

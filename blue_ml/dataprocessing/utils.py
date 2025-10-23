@@ -240,7 +240,7 @@ def filter_important_variables_by_pca(
 
     # Next, I filter the components that have a loading lower than 0.05 (absolute)
     # in their principal component
-    components.index = [f"PC{i}" for i in range(1, components.shape[0] + 1)]
+    components.index = pd.Index([f"PC{i}" for i in range(1, components.shape[0] + 1)])
     components.index.name = "pc"
     components.columns.name = "variable"
 

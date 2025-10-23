@@ -248,15 +248,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             # Currently, TimeseriesData objects cannot be initialized passing another
             # TimeseriesData object, so we transform to df
 
-            attrs_by_item = {}
+            attrs_by_item: Dict = {}
             if not isinstance(tsdata, pd.DataFrame):
                 try:
                     attrs_by_item = {var: tsdata[var].attrs for var in tsdata.data_vars}
                 except AttributeError:
                     pass
                 try:
-                    attrs_by_item = tsdata.attrs
-                except AttributeError:
+                    # Cast to Dict to satisfy type checker
+                    attrs_by_item = dict(getattr(tsdata, 'attrs', {}))
+                except (AttributeError, TypeError):
                     pass
                 if isinstance(tsdata, pd.Series):
                     tsdata = tsdata.to_frame()
@@ -709,13 +710,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         feature_names, non_feature_names = classify_item_names(ItemClass.FEATURE)
 
         if force_unspecified is not None:
-            force_unspecified = _parse_item_class(force_unspecified)
+            parsed_force_unspecified = _parse_item_class(force_unspecified)
             unspecified_names = list(
                 set(non_target_names).symmetric_difference(non_feature_names)
             )
-            if force_unspecified == ItemClass.FEATURE:
+            if parsed_force_unspecified == ItemClass.FEATURE:
                 feature_names += unspecified_names
-            elif force_unspecified == ItemClass.TARGET:
+            elif parsed_force_unspecified == ItemClass.TARGET:
                 target_names += unspecified_names
             else:
                 raise ValueError("Unsupported item class")
@@ -1090,8 +1091,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             )
 
         else:
-            self.features = self.features[features_to_keep]
-            self.targets = self.targets[targets_to_keep]
+            features_result = self.features[features_to_keep]
+            targets_result = self.targets[targets_to_keep]
+            
+            # Ensure we have TimeseriesData objects
+            from blue_ml.timeseries.timeseries_data import TimeseriesData
+            assert isinstance(features_result, TimeseriesData), "Expected TimeseriesData for features"
+            assert isinstance(targets_result, TimeseriesData), "Expected TimeseriesData for targets"
+            
+            self.features = features_result
+            self.targets = targets_result
 
     def sel(
         self,
@@ -1188,7 +1197,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             # Convert to list to ensure it has __len__
             from typing import cast, Sized
             if not hasattr(other, '__len__'):
-                other_sized = list(other)
+                other_sized: Sized = list(other)
             else:
                 other_sized = cast(Sized, other)
             if len(other_sized) == self.n_time:

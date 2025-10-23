@@ -249,7 +249,9 @@ class _Plotter:
         color_aux = "lightgrey"
 
         ini_time, end_time = self.ts.time.min(), self.ts.time.max()
-        gaps = self.ts.gaps()
+        features_gaps, targets_gaps = self.ts.gaps()
+        # Combine gaps from both features and targets
+        gaps = pd.concat([features_gaps, targets_gaps], ignore_index=True)
         gaps = gaps[gaps["gap_size"] >= min_gap_size].copy()
 
         if backend == "plotly":

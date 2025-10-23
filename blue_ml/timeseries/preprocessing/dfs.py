@@ -11,13 +11,13 @@ class Dfs0Dataset:
     ):
         self.filename = filename
         self._filepath = filedir + filename
-        if varname_generator is not None:
+        if filename is None:
             self.alias = varname_generator(filename)
         else:
             self.alias = filename
 
-        self.data: mikeio.Dataset = None
-        self.coords: Tuple[float, float] = None
+        self.data: Optional[mikeio.Dataset] = None
+        self.coords: Optional[Tuple[float, float]] = None
 
     def read(self):
         self.data = mikeio.read(self._filepath)

@@ -81,7 +81,7 @@ class _VariableTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, Transformer
 
     def _check_features_format_(self, x: Union[pd.DataFrame, Timeseries]):
         if isinstance(x, pd.DataFrame):
-            self.feature_names_in_ = x.columns
+            self.feature_names_in_ = x.columns.tolist()
         elif isinstance(x, Timeseries) | isinstance(x, TimeseriesData):
             self.feature_names_in_ = x.names
         else:

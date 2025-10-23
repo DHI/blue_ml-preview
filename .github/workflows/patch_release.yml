@@ -1,13 +1,11 @@
 name: Patch Release
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Code Integration"]
+    types:
+      - completed
     branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - '.gitignore'
-      - 'LICENSE'
 
 permissions:
   contents: write
@@ -16,6 +14,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     
     steps:
     - name: Checkout code

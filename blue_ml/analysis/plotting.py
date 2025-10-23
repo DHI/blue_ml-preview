@@ -21,7 +21,7 @@ def plot_smooth_curve(
     models_to_compare = [col for col in results.columns if col != ref_item_label]
     rescolumns = []
     for m in models_to_compare:
-        results[rescolname(m)] = results[ref_item_label].values - results[m].values
+        results[rescolname(m)] = np.array(results[ref_item_label]) - np.array(results[m])
         rescolumns.append(rescolname(m))
 
     melted_results = results[[ref_item_label] + rescolumns].melt(
@@ -50,7 +50,7 @@ def plot_smooth_curve(
         
         h_opt = minimize_scalar(
             objective_function,
-            bounds=(0.2, 0.9),
+            bounds=(0.2, 0.9),  # type: ignore
         )
         if print_h:
             print(m, round(h_opt.x, 3))

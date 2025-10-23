@@ -137,7 +137,7 @@ def _functional_model(
 
     def intermediate_step(
         previous_edges, edge, n_targets, layer_args, step_no
-    ) -> List[Layer]:
+    ) -> List[Any]:
         """
         Intermediate layers - there are four paths ([previous step] to [current step])
         - one (1) to many (N) --<==
@@ -167,7 +167,7 @@ def _functional_model(
 
         return next_edges
 
-    def final_step(edge, n_targets) -> List[Layer]:
+    def final_step(edge, n_targets) -> List[Any]:
         """
         Final step; will always have N outputs of shape (None, 1)
         """

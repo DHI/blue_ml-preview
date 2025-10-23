@@ -597,7 +597,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         Timeseries
             Timeseries object
         """
-        ds = xr.open_dataset(filename, **xr_kwargs)
+        try:
+            ds = xr.open_dataset(filename, **xr_kwargs)
+        except RuntimeError as e:
+            # Handle NETCDF3 files that may have been written with scipy backend
+            # The netCDF4 backend may complain about endian encoding in NETCDF3 files
+            if "only endian='native' allowed for NETCDF3 files" in str(e):
+                ds = xr.open_dataset(filename, engine="scipy", **xr_kwargs)
+            else:
+                raise
 
         # Validate force_unspecified parameter
         if force_unspecified is not None and force_unspecified not in [
@@ -657,14 +665,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         except RuntimeError as e:
             if "NetCDF: HDF error" in str(e):
                 # Fall back to scipy engine when netCDF4/HDF5 compatibility issues occur
-                # Clear encoding to avoid compatibility issues with scipy/NETCDF3
-                ds_clean = ds.copy()
-                # Build encoding dict with empty dicts for all variables to prevent
-                # xarray from adding incompatible encoding (like endian='big')
-                encoding_dict: Dict[str, Dict[str, Any]] = {str(var): {} for var in ds_clean.variables}
-                ds_clean.to_netcdf(
-                    filename, engine="scipy", format="NETCDF3_64BIT", encoding=encoding_dict
-                )
+                # The scipy backend doesn't accept encoding parameters except _FillValue
+                # So we clear all encoding from variables to let scipy handle it
+                ds_clean = ds.copy(deep=True)
+                for var in ds_clean.variables:
+                    ds_clean[var].encoding.clear()
+                ds_clean.to_netcdf(filename, engine="scipy", format="NETCDF3_64BIT")
             else:
                 raise
 

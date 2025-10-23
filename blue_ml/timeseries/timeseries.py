@@ -549,8 +549,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         if filename.split(".")[-1] != "nc":
             filename = filename + ".nc"
 
-        # Write
-        ds.to_netcdf(filename)
+        # Write - try netCDF4 engine first, fall back to scipy if it fails
+        try:
+            ds.to_netcdf(filename, engine="netcdf4")
+        except RuntimeError as e:
+            if "NetCDF: HDF error" in str(e):
+                # Fall back to scipy engine when netCDF4/HDF5 compatibility issues occur
+                ds.to_netcdf(filename, engine="scipy")
+            else:
+                raise
 
     def resample(
         self,

@@ -104,13 +104,13 @@ class BlueKerasSequential(BlueMLModel):
 
 
 class BlueKerasFunctional(BlueMLModel):
-    def __init__(self):
+    def __init__(self) -> None:
         self._initialize_train_test_slices()
         self.tree: list[str] = ["1"]  # Default configuration
         self.output_names: list[str] = []
         print(1)
 
-    def compile(self, func_model):
+    def compile(self, func_model) -> None:
         self.model = func_model
         self.n_outputs = len(self.model.outputs)
 

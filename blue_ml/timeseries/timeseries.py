@@ -23,11 +23,11 @@ import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-from darts.timeseries import (
-    TimeSeries as DartsTimeSeries,  # type: ignore[import-untyped]
+from darts.timeseries import (  # type: ignore[import-untyped]
+    TimeSeries as DartsTimeSeries,
 )
-from darts.utils.missing_values import (
-    fill_missing_values,  # type: ignore[import-untyped]
+from darts.utils.missing_values import (  # type: ignore[import-untyped]
+    fill_missing_values,
 )
 from xarray.core.formatting import (
     _calculate_col_width,

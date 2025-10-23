@@ -1,7 +1,7 @@
 import xarray as xr
 from darts import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
-from darts.utils.missing_values import (
-    fill_missing_values,  # type: ignore[import-untyped]
+from darts.utils.missing_values import (  # type: ignore[import-untyped]
+    fill_missing_values,
 )
 
 from blue_ml.timeseries import Timeseries, TimeseriesData

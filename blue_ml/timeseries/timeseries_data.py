@@ -12,8 +12,8 @@ import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-from darts.timeseries import (
-    TimeSeries as DartsTimeSeries,  # type: ignore[import-untyped]
+from darts.timeseries import (  # type: ignore[import-untyped]
+    TimeSeries as DartsTimeSeries,
 )
 
 from blue_ml.timeseries._mixins import (

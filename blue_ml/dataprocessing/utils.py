@@ -160,9 +160,9 @@ def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
         .dropna()
     )
     melted_data["magnitude"] = melted_data["variable"].apply(
-        lambda x: variable_dictionary[x]["magnitude"].name
-        if variable_dictionary[x]["magnitude"] is not None
-        else "Unknown"  # type: ignore[index,union-attr]
+        lambda x: (
+            mag.name if (mag := variable_dictionary[x]["magnitude"]) is not None else "Unknown"
+        )
     )
 
     return melted_data

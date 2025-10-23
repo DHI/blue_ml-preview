@@ -106,11 +106,12 @@ class TimeseriesData(
             return type(self)(new_ds, self.item_class)
 
     def __setitem__(self, item: str, other: Union[float, Iterable, TimeseriesItem]):
+        target_item = self.items[item]
         if isinstance(other, TimeseriesItem):
-            self[item]._ds.values = other.values
+            target_item._ds.values = other.values
             # TODO: add attrs
         elif isinstance(other, float | int):
-            self[item]._ds.values = np.repeat(other, self.n_time)
+            target_item._ds.values = np.repeat(other, self.n_time)
         elif isinstance(other, Iterable):
             # Convert to list to ensure it has __len__
             from typing import cast, Sized
@@ -119,7 +120,7 @@ class TimeseriesData(
             else:
                 other_sized = cast(Sized, other)
             if len(other_sized) == self.n_time:
-                self[item]._ds.values = other_sized
+                target_item._ds.values = other_sized
             else:
                 raise ValueError(f"Lengths ({self.n_time}, {len(other_sized)})do not match")
         else:
@@ -162,7 +163,11 @@ class TimeseriesData(
 
     def update_item_attrs(self, new_attrs: dict):
         for name, item_attrs in new_attrs.items():
-            self[name].update_attrs(item_attrs)
+            item = self[name]
+            if isinstance(item, TimeseriesItem):
+                item.update_attrs(item_attrs)
+            else:
+                raise ValueError(f"Cannot update attributes for item '{name}' - not a TimeseriesItem")
 
     @property
     def attrs(self) -> dict[str, dict]:
@@ -177,7 +182,7 @@ class TimeseriesData(
         self,
         from_item: ItemAlias,
         to_item: ItemAlias,
-        unchanged: Optional[Union[str, List[str]]] = ["name"],
+        unchanged: Optional[Union[str, List[str]]] = None,
     ):
         """Copy the attributes from an item in the timeseries to a different item.
 
@@ -191,13 +196,16 @@ class TimeseriesData(
             attributes that should not be changed in the target item, by default ["name"]
         """
 
-        if "__len__" not in dir(unchanged):
+        if unchanged is None:
+            unchanged = ["name"]
+        elif isinstance(unchanged, str):
             unchanged = [unchanged]
 
         original_attributes = self[to_item.name].attrs
-        new_attributes = self[from_item.name].attrs
+        new_attributes = self[from_item.name].attrs.copy()  # Make a copy to avoid modifying original
         for attr in unchanged:
-            new_attributes[attr] = original_attributes[attr]
+            if attr in original_attributes:
+                new_attributes[attr] = original_attributes[attr]
 
         self.update_item_attrs({to_item.name: new_attributes})
 
@@ -223,21 +231,29 @@ class TimeseriesData(
 
     def to_darts(self) -> DartsTimeSeries:
         def _ds_to_darts(ds: xr.Dataset):
-            def find_freq(time: np.ndarray) -> str:
-                inferred_freq = pd.infer_freq(
-                    time.values
-                )  # returns None if no clear frequency
+            def find_freq(time_coord: Union[xr.DataArray, np.ndarray]) -> str:
+                # Convert to pandas DatetimeIndex for frequency inference
+                if isinstance(time_coord, xr.DataArray):
+                    # It's an xarray DataArray
+                    time_values: np.ndarray = time_coord.values
+                else:
+                    # It's already a numpy array
+                    time_values = time_coord
+                
+                time_index = pd.DatetimeIndex(time_values)
+                inferred_freq = pd.infer_freq(time_index)
+                
                 if inferred_freq is None:
-                    n_obs = len(time)
+                    n_obs = len(time_index)
                     step_sizes_in_seconds = (
-                        time.to_series().diff().dropna().apply(lambda x: x.seconds)
+                        pd.Series(time_index).diff().dropna().apply(lambda x: x.total_seconds())
                     )
                     timestep_counts = step_sizes_in_seconds.value_counts()
                     most_frequent_step_size = timestep_counts.idxmax()
                     n_obs_1 = timestep_counts[most_frequent_step_size]
                     timestep_counts.pop(most_frequent_step_size)
 
-                    inferred_freq = f"{most_frequent_step_size // 3600}h"
+                    inferred_freq = f"{int(most_frequent_step_size) // 3600}h"
                     # We want to check whether the most frequent step size and its double take more
                     # than 99% of the observations. The reason of including the double is that the interpolation
                     # will be most reliable. In case they do not take the 99%, we will raise a warning.
@@ -250,7 +266,7 @@ class TimeseriesData(
                         fraction = 1 - round((n_obs_1 + n_obs_2) / n_obs, 1)
                         warnings.warn(
                             f"Time step is non-equidistant. {fraction}% of samples are separated by gaps "
-                            f"wider than ({most_frequent_step_size}) or ({next_step_size})",
+                            f"wider than ({int(most_frequent_step_size)}) or ({int(next_step_size)})",
                             UserWarning,
                         )
 
@@ -261,12 +277,17 @@ class TimeseriesData(
                 "time", "component", "sample"
             )  # Correct order
             inferred_freq = find_freq(
-                xa_["time"].values
+                xa_["time"]
             )  # If no frequency is found, an error is raised by darts
 
             return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
 
         return _ds_to_darts(self.as_xarray())
 
-    def gaps(self, mode="all") -> pd.DataFrame:
-        return self.to_darts().gaps(mode=mode)
+    def gaps(self, mode: str = "all") -> pd.DataFrame:
+        # Cast mode to the expected literal type  
+        from typing import Literal
+        if mode not in ["all", "any"]:
+            raise ValueError(f"mode must be 'all' or 'any', got {mode}")
+        mode_literal: Literal["all", "any"] = mode  # type: ignore[assignment]
+        return self.to_darts().gaps(mode=mode_literal)

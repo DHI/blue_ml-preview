@@ -142,9 +142,20 @@ class CrossCorrelatedFeatures(GenericVariableTransformer):
         max_lag_idx = ccf_as_series.abs().idxmax()
         if isinstance(max_lag_idx, (int, np.integer)):
             max_lag = -int(max_lag_idx)
+        elif isinstance(max_lag_idx, str):
+            # Attempt to convert string index to int, or raise a descriptive error
+            try:
+                max_lag = -int(max_lag_idx)
+            except ValueError:
+                raise ValueError(
+                    f"Cannot convert string index '{max_lag_idx}' to int for lag calculation. "
+                    "Ensure that the crosscorrelation Series is indexed by integers."
+                )
         else:
-            # Handle case where idxmax returns string index
-            max_lag = -int(max_lag_idx)
+            raise TypeError(
+                f"Unexpected type for idxmax result: {type(max_lag_idx)}. "
+                "Expected int or str."
+            )
         corr_is_temporally_reasonable = max_lag > 0
         if corr_is_significant and corr_is_temporally_reasonable:
             item = ItemAlias.from_variable_name(str(feature.name))

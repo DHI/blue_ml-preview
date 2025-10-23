@@ -145,15 +145,16 @@ class BlueKerasFunctional(BlueMLModel):
 
         self._target_names = train_targets.names
         self._feature_names = train_features.names
-        # TODO: Implement callbacks
-        # if callbacks is None:
-        #     monitor = "loss"
-        #     if series_val is not None:
-        #         monitor = "val_loss"
-        #     early_stopping = tf.keras.callbacks.EarlyStopping(
-        #         monitor=monitor, patience=early_stopping_patience, mode="min"
-        #     )
-        #     callbacks = [early_stopping]
+        
+        if callbacks is None:
+            monitor = "loss"
+            if ts_val is not None:
+                monitor = "val_loss"
+            early_stopping = keras.callbacks.EarlyStopping(
+                monitor=monitor, patience=early_stopping_patience, mode="min"
+            )
+            callbacks = [early_stopping]
+        
         if self.tree[0] == "1":
             x_train = [train_features.values]
         else:
@@ -168,18 +169,32 @@ class BlueKerasFunctional(BlueMLModel):
             list(y_train_dict.values()) if self.n_targets == 1 else y_train_dict
         )
 
+        validation_data = None
         if ts_val is not None:
-            raise NotImplementedError(
-                "Validation data not implemented for multi-output models"
+            val_features = ts_val.features
+            val_targets = ts_val.targets
+            
+            if self.tree[0] == "1":
+                x_val = [val_features.values]
+            else:
+                x_val = [val_features.values] * self.n_targets
+            
+            y_val_dict = {
+                self.output_names[i]: val_targets.values[:, i]
+                for i in range(self.n_outputs)
+            }
+            y_val: Union[dict, list] = (
+                list(y_val_dict.values()) if self.n_targets == 1 else y_val_dict
             )
+            validation_data = (x_val, y_val)
 
         self.model.fit(
             x_train,
             y_train,
             batch_size=batch_size,
             epochs=epochs,
-            # callbacks=callbacks,
-            # validation_data=ts_val,
+            callbacks=callbacks,
+            validation_data=validation_data,
         )
 
     def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False):

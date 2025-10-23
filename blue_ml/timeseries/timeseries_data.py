@@ -5,22 +5,23 @@ import os
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import warnings
+from collections.abc import Iterable
+from typing import Dict, List, Optional, Self, Union
+
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from collections.abc import Iterable
-from typing import Dict, List, Union, Optional, Self
-from darts.timeseries import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
-
+from darts.timeseries import (
+    TimeSeries as DartsTimeSeries,  # type: ignore[import-untyped]
+)
 
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
-    _TSDataFormatMapperMixin,
     _DataPropertiesMixin,
+    _TSDataFormatMapperMixin,
 )
-from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemAlias, ItemClass
+from blue_ml.timeseries.timeseries_item import ItemAlias, ItemClass, TimeseriesItem
 
 
 class ItemList:
@@ -32,7 +33,9 @@ class ItemList:
         }
 
     def add(self, data: xr.Dataset):
-        new_items = {name: TimeseriesItem(data[name], str(name)) for name in data.data_vars}
+        new_items = {
+            name: TimeseriesItem(data[name], str(name)) for name in data.data_vars
+        }
         self._items.update(new_items)
 
     def to_dataset(self, subset: Optional[Iterable] = None) -> xr.Dataset:
@@ -59,7 +62,9 @@ class TimeseriesData(
 
     def __init__(
         self,
-        data: Union[pd.DataFrame, pd.Series, xr.DataArray, xr.Dataset, mikeio.DataArray],
+        data: Union[
+            pd.DataFrame, pd.Series, xr.DataArray, xr.Dataset, mikeio.DataArray
+        ],
         item_class: ItemClass,
     ):
         self._item_class = item_class
@@ -114,15 +119,18 @@ class TimeseriesData(
             target_item._ds.values = np.repeat(other, self.n_time)
         elif isinstance(other, Iterable):
             # Convert to list to ensure it has __len__
-            from typing import cast, Sized
-            if not hasattr(other, '__len__'):
+            from typing import Sized, cast
+
+            if not hasattr(other, "__len__"):
                 other_sized: Sized = list(other)
             else:
                 other_sized = cast(Sized, other)
             if len(other_sized) == self.n_time:
                 target_item._ds.values = other_sized
             else:
-                raise ValueError(f"Lengths ({self.n_time}, {len(other_sized)})do not match")
+                raise ValueError(
+                    f"Lengths ({self.n_time}, {len(other_sized)})do not match"
+                )
         else:
             raise ValueError(
                 "Values can only be set passing another 'TimeseriesItem' or an array"
@@ -167,7 +175,9 @@ class TimeseriesData(
             if isinstance(item, TimeseriesItem):
                 item.update_attrs(item_attrs)
             else:
-                raise ValueError(f"Cannot update attributes for item '{name}' - not a TimeseriesItem")
+                raise ValueError(
+                    f"Cannot update attributes for item '{name}' - not a TimeseriesItem"
+                )
 
     @property
     def attrs(self) -> dict[str, dict]:
@@ -202,7 +212,9 @@ class TimeseriesData(
             unchanged = [unchanged]
 
         original_attributes = self[to_item.name].attrs
-        new_attributes = self[from_item.name].attrs.copy()  # Make a copy to avoid modifying original
+        new_attributes = self[
+            from_item.name
+        ].attrs.copy()  # Make a copy to avoid modifying original
         for attr in unchanged:
             if attr in original_attributes:
                 new_attributes[attr] = original_attributes[attr]
@@ -239,14 +251,17 @@ class TimeseriesData(
                 else:
                     # It's already a numpy array
                     time_values = time_coord
-                
+
                 time_index = pd.DatetimeIndex(time_values)
                 inferred_freq = pd.infer_freq(time_index)
-                
+
                 if inferred_freq is None:
                     n_obs = len(time_index)
                     step_sizes_in_seconds = (
-                        pd.Series(time_index).diff().dropna().apply(lambda x: x.total_seconds())
+                        pd.Series(time_index)
+                        .diff()
+                        .dropna()
+                        .apply(lambda x: x.total_seconds())
                     )
                     timestep_counts = step_sizes_in_seconds.value_counts()
                     most_frequent_step_size = timestep_counts.idxmax()
@@ -285,8 +300,9 @@ class TimeseriesData(
         return _ds_to_darts(self.as_xarray())
 
     def gaps(self, mode: str = "all") -> pd.DataFrame:
-        # Cast mode to the expected literal type  
+        # Cast mode to the expected literal type
         from typing import Literal
+
         if mode not in ["all", "any"]:
             raise ValueError(f"mode must be 'all' or 'any', got {mode}")
         mode_literal: Literal["all", "any"] = mode  # type: ignore[assignment]

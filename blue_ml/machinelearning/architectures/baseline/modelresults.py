@@ -24,12 +24,14 @@ class NumericalModelResults(BlueMLModel):
     def fit(self, ts: Timeseries):
         pass
 
-    def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False) -> Timeseries:
+    def predict(
+        self, ts: Optional[Timeseries] = None, *, use_test: bool = False
+    ) -> Timeseries:
         # Use the provided ts parameter, defaulting to the internal test set if needed
-        series = ts if ts is not None else getattr(self, '_test_ts', None)
+        series = ts if ts is not None else getattr(self, "_test_ts", None)
         if series is None:
             raise ValueError("No timeseries provided for prediction")
-            
+
         if self._reference_item in series.names:
             result_ts = series.copy()
             prediction = result_ts[self._reference_item]

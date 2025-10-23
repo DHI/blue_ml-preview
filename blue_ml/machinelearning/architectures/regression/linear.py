@@ -1,7 +1,7 @@
-import numpy as np
-import optuna
 from typing import Optional
 
+import numpy as np
+import optuna
 from sklearn.feature_selection import RFECV  # type: ignore[import-untyped]
 from sklearn.linear_model import LinearRegression, Ridge  # type: ignore[import-untyped]
 
@@ -15,10 +15,10 @@ class BlueLinearModel(BlueRegressionModel):
     def _initialize_model(self, params: Optional[dict] = None):
         # Extract parameters with defaults
         all_params = params or {}
-        lm_params = all_params.get('lm_params', {})
-        use_rfecv = all_params.get('use_rfecv', False)
-        rfecv_params = all_params.get('rfecv_params', {})
-        
+        lm_params = all_params.get("lm_params", {})
+        use_rfecv = all_params.get("use_rfecv", False)
+        rfecv_params = all_params.get("rfecv_params", {})
+
         self._use_rfecv = use_rfecv
         estimator = LinearRegression(**lm_params)
         if self._use_rfecv:
@@ -31,10 +31,10 @@ class BlueRidge(BlueRegressionModel):
     def _initialize_model(self, params: Optional[dict] = None):
         # Extract parameters with defaults
         all_params = params or {}
-        ridge_params = all_params.get('ridge_params', {})
-        use_rfecv = all_params.get('use_rfecv', False)
-        rfecv_params = all_params.get('rfecv_params', {})
-        
+        ridge_params = all_params.get("ridge_params", {})
+        use_rfecv = all_params.get("use_rfecv", False)
+        rfecv_params = all_params.get("rfecv_params", {})
+
         self._use_rfecv = use_rfecv
         estimator = Ridge(**ridge_params)
         if self._use_rfecv:

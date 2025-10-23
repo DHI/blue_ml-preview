@@ -4,16 +4,17 @@ import os
 import sys
 from collections import OrderedDict
 from enum import Enum
-from typing import Optional, Tuple, Union
+from typing import (
+    Optional,
+    Self,  # we dont support below 3.11, tough luck mypy
+    Tuple,
+    Union,
+)
 
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-
-
-from typing import Self # we dont support below 3.11, tough luck mypy
 from xarray.core.formatting_html import (
     _get_indexes_dict,
     _obj_repr,
@@ -29,8 +30,8 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 from blue_ml.config import CONFIG
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
-    _TSDataFormatMapperMixin,
     _DataPropertiesMixin,
+    _TSDataFormatMapperMixin,
 )
 
 
@@ -77,7 +78,9 @@ class ItemAlias:
             if len(parts) == 2:
                 return (parts[0], parts[1])
             else:
-                raise ValueError(f"Expected exactly 2 parts when splitting '{self.name}' with separator '{CONFIG.variable_source_separator}'")
+                raise ValueError(
+                    f"Expected exactly 2 parts when splitting '{self.name}' with separator '{CONFIG.variable_source_separator}'"
+                )
         else:
             return self.name, ""
 

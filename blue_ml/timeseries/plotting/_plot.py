@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Union
 
-import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
-from matplotlib.figure import Figure
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go  # type: ignore
-import seaborn as sns # type: ignore
+import seaborn as sns  # type: ignore
+from matplotlib.figure import Figure
 
 if TYPE_CHECKING:
     from blue_ml.timeseries import Timeseries
@@ -93,12 +93,14 @@ class _Plotter:
                 if group_by_attr in tsi._attrs:
                     unique_groups.add(tsi._attrs[group_by_attr])
             unique_groups = list(unique_groups)
-            
+
             valid_groups_features = [
-                ts.sel_from_attrs(**{group_by_attr: ug}).n_features != 0 for ug in unique_groups
+                ts.sel_from_attrs(**{group_by_attr: ug}).n_features != 0
+                for ug in unique_groups
             ]
             valid_group_targets = [
-                ts.sel_from_attrs(**{group_by_attr: ug}).n_targets != 0 for ug in unique_groups
+                ts.sel_from_attrs(**{group_by_attr: ug}).n_targets != 0
+                for ug in unique_groups
             ]
             n_features = np.sum(valid_groups_features)
             n_targets = np.sum(valid_group_targets)
@@ -170,12 +172,14 @@ class _Plotter:
                 if group_by_attr in tsi._attrs:
                     unique_groups.add(tsi._attrs[group_by_attr])
             unique_groups = list(unique_groups)
-            
+
             valid_groups_features = [
-                ts.sel_from_attrs(**{group_by_attr: ug}).n_features != 0 for ug in unique_groups
+                ts.sel_from_attrs(**{group_by_attr: ug}).n_features != 0
+                for ug in unique_groups
             ]
             valid_group_targets = [
-                ts.sel_from_attrs(**{group_by_attr: ug}).n_targets != 0 for ug in unique_groups
+                ts.sel_from_attrs(**{group_by_attr: ug}).n_targets != 0
+                for ug in unique_groups
             ]
 
             n_features = np.sum(valid_groups_features)
@@ -218,7 +222,7 @@ class _Plotter:
 
         # Plot time available
         time_in = ts.time
-        
+
         ax.fill_betweenx(
             [-1.5, n_items + 0.5],
             time_in[0],
@@ -315,7 +319,11 @@ class _Plotter:
             ini_year = self.ts.time[is_ini_year]
 
             fig, ax = plt.subplots(1, 1, figsize=(20, 2))
-            ax.axvspan(xmin=mdates.date2num(ini_time), xmax=mdates.date2num(end_time), facecolor=color_background)
+            ax.axvspan(
+                xmin=mdates.date2num(ini_time),
+                xmax=mdates.date2num(end_time),
+                facecolor=color_background,
+            )
             for i, gap in gaps.iterrows():
                 ax.axvspan(
                     xmin=gap["gap_start"], xmax=gap["gap_end"], facecolor=color_gaps
@@ -323,7 +331,11 @@ class _Plotter:
 
             ax.set_xticks(ini_year)
             ax.set_xticklabels(
-                [str(year) for year in ini_year.year], va="center", ha="right", y=0.5, color=color_aux
+                [str(year) for year in ini_year.year],
+                va="center",
+                ha="right",
+                y=0.5,
+                color=color_aux,
             )
             ax.tick_params(left=False, right=False, labelleft=False, rotation=90)
 
@@ -353,9 +365,7 @@ class _Plotter:
 
                 features = self.ts.features.to_dataframe()
                 targets = self.ts.targets.to_dataframe()
-                df = features.merge(targets, left_index=True, right_index=True)[
-                    columns
-                ]
+                df = features.merge(targets, left_index=True, right_index=True)[columns]
                 # Rename columns to use source names
                 column_mapping = {col: self.ts[col].source for col in columns}
                 df = df.rename(columns=column_mapping)

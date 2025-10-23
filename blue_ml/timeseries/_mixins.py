@@ -17,14 +17,14 @@ from blue_ml._utils import warn
 if TYPE_CHECKING:
     # These attributes are expected to exist on classes that use these mixins
     from typing import Protocol
-    
+
     class TimeSeriesProtocol(Protocol):
         _ds: xr.Dataset
         names: List[str]
         values: np.ndarray
         time: pd.DatetimeIndex
         attrs: dict[str, Any]
-        
+
         def as_xarray(self) -> Union[xr.Dataset, xr.DataArray]: ...
         def __getitem__(self, key: str) -> Any: ...
 
@@ -71,9 +71,12 @@ class _BaseFunctionsMixin:
     def __eq__(self, other) -> bool:
         self_protocol = cast("TimeSeriesProtocol", self)
         other_protocol = cast("TimeSeriesProtocol", other)
-        
+
         vars_are_equal = (
-            len(set(self_protocol.names).symmetric_difference(set(other_protocol.names))) == 0
+            len(
+                set(self_protocol.names).symmetric_difference(set(other_protocol.names))
+            )
+            == 0
         )
         try:
             values_are_equal = all(
@@ -144,7 +147,10 @@ class _TSDataFormatMapperMixin:
         return df.to_xarray()
 
     def _nd_to_ds(
-        self, data: np.ndarray, index: Optional[pd.Index], names: Optional[List[str]] = None
+        self,
+        data: np.ndarray,
+        index: Optional[pd.Index],
+        names: Optional[List[str]] = None,
     ):
         """np.ndarray to pd.DataFrame to xr.Dataset"""
         df = pd.DataFrame(data, columns=names, index=index)

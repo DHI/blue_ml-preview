@@ -1,8 +1,7 @@
 import warnings
 from abc import ABC, abstractmethod
-from typing import Optional, Union, Any, Dict, List
-
 from copy import deepcopy
+from typing import Any, Dict, List, Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -61,7 +60,7 @@ class BlueMLModel(ABC, MLUtilsMixin):
     _target_dtypes: Dict[Any, Any]  # Keys can be Hashable, values are numpy dtypes
     _name: str
     _use_rfecv: bool  # Used by some regression models
-    
+
     @abstractmethod
     def __init__(self):
         pass
@@ -119,7 +118,7 @@ class BlueMLModel(ABC, MLUtilsMixin):
         if isinstance(return_ts, Timeseries):
             return return_ts.features
         else:
-            # This shouldn't happen in practice given the logic above, 
+            # This shouldn't happen in practice given the logic above,
             # but we need to handle this case for the type checker
             raise ValueError("Expected Timeseries object")
 

@@ -10,7 +10,10 @@ class _CONFIG:
         "supress_warnings": False,
     }
     # Only these can be set
-    __setters = ["variable_source_separator", "strict_source_separator"]  # Fixed typo here too
+    __setters = [
+        "variable_source_separator",
+        "strict_source_separator",
+    ]  # Fixed typo here too
 
     def __init__(self):
         for key in self.__conf.keys():

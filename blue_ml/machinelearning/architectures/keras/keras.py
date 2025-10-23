@@ -1,9 +1,8 @@
-from typing import Dict, List, Tuple, Self, Optional, cast, Any
+from enum import Enum
+from typing import Any, Dict, List, Optional, Self, Tuple, cast
 
 from tensorflow.keras import Input, Model, Sequential  # type: ignore
 from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
-
-from enum import Enum
 
 from blue_ml.machinelearning.architectures.keras.base_class import (
     BlueKerasFunctional,
@@ -30,7 +29,9 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
         raise ValueError(f"Invalid edge element '{edge}', should be one of ['1', 'N']")
 
 
-def _process_kwargs(units: List[int] | Tuple[int] | int, **kwargs) -> List[Dict[str, Any]]:
+def _process_kwargs(
+    units: List[int] | Tuple[int] | int, **kwargs
+) -> List[Dict[str, Any]]:
     """Converts kwargs to a list of dicts with the same length as `units`
 
     Parameters

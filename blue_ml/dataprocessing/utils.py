@@ -10,19 +10,19 @@ import xarray as xr
 from darts import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
 from sklearn.decomposition import PCA  # type: ignore[import-untyped]
 
-from blue_ml.dataprocessing.variables import variable_dictionary
 from blue_ml._utils import warn
+from blue_ml.dataprocessing.variables import variable_dictionary
 
 
 def create_column_shorthand(variable_name: str) -> str:
     """Create a shortened version of variable names by extracting content from parentheses
     or creating abbreviations from the full name.
-    
+
     Parameters
     ----------
     variable_name : str
         Full variable name
-        
+
     Returns
     -------
     str
@@ -32,12 +32,12 @@ def create_column_shorthand(variable_name: str) -> str:
     parentheses_content = extract_parentheses(variable_name)
     if parentheses_content:
         return parentheses_content[0]
-    
+
     # If no parentheses, create abbreviation from first letters of words
     words = variable_name.split()
     if len(words) > 1:
-        return ''.join(word[0].upper() for word in words if word)
-    
+        return "".join(word[0].upper() for word in words if word)
+
     # If single word, return first 3-4 characters
     return variable_name[:4].upper()
 
@@ -143,15 +143,13 @@ def write_dataset_as_dataframe(
     )
     if short_varname:
         df.columns = pd.MultiIndex.from_tuples(
-            [
-                (col[0], create_column_shorthand(col[1]))
-                for col in df.columns
-            ]
+            [(col[0], create_column_shorthand(col[1])) for col in df.columns]
         )
 
     df.columns.names = ["model", "variable"]
 
     return df.dropna(axis=1, how="all")
+
 
 def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
     melted_data = (
@@ -162,7 +160,9 @@ def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
         .dropna()
     )
     melted_data["magnitude"] = melted_data["variable"].apply(
-        lambda x: variable_dictionary[x]["magnitude"].name if variable_dictionary[x]["magnitude"] is not None else "Unknown"  # type: ignore[index,union-attr]
+        lambda x: variable_dictionary[x]["magnitude"].name
+        if variable_dictionary[x]["magnitude"] is not None
+        else "Unknown"  # type: ignore[index,union-attr]
     )
 
     return melted_data
@@ -345,7 +345,7 @@ def replace_short_sequences(
 def plot_variables_by_model(df: pd.DataFrame):
     if not isinstance(df.columns, pd.MultiIndex):
         raise ValueError("DataFrame must have MultiIndex columns")
-    
+
     models, variables = df.columns.levels
 
     fig, axes = plt.subplots(

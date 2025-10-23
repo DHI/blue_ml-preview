@@ -5,10 +5,13 @@ import numpy as np
 import optuna
 from darts import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
 from darts.utils.model_selection import train_test_split  # type: ignore[import-untyped]
-from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingRegressor # type: ignore[import-untyped]
-from sklearn.feature_selection import RFECV # type: ignore[import-untyped]
-from sklearn.model_selection import TimeSeriesSplit # type: ignore[import-untyped]
-from sklearn.multioutput import MultiOutputRegressor # type: ignore[import-untyped]
+from sklearn.ensemble import (  # type: ignore[import-untyped]
+    GradientBoostingRegressor,
+    HistGradientBoostingRegressor,
+)
+from sklearn.feature_selection import RFECV  # type: ignore[import-untyped]
+from sklearn.model_selection import TimeSeriesSplit  # type: ignore[import-untyped]
+from sklearn.multioutput import MultiOutputRegressor  # type: ignore[import-untyped]
 
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,
@@ -54,7 +57,9 @@ def get_index_tuples_for_training(
         ]
         return consecutive_combinations
 
-    def filter_combinations(all_combinations: List[Tuple[int, ...]]) -> List[Tuple[int, ...]]:
+    def filter_combinations(
+        all_combinations: List[Tuple[int, ...]],
+    ) -> List[Tuple[int, ...]]:
         """Returns a list of tuples with the combinations of elements where each element appears the same number of times.
 
         Parameters
@@ -121,11 +126,11 @@ class BlueGBoost(BlueRegressionModel):
     def _initialize_model(self, params: Optional[dict] = None):
         # Extract parameters with defaults
         all_params = params or {}
-        gb_params = all_params.get('gb_params', {})
-        multi_output = all_params.get('multi_output', False)
-        use_rfecv = all_params.get('use_rfecv', False)
-        rfecv_params = all_params.get('rfecv_params', {})
-        
+        gb_params = all_params.get("gb_params", {})
+        multi_output = all_params.get("multi_output", False)
+        use_rfecv = all_params.get("use_rfecv", False)
+        rfecv_params = all_params.get("rfecv_params", {})
+
         self._use_rfecv = use_rfecv
         estimator = GradientBoostingRegressor(**gb_params)
         if multi_output:
@@ -213,11 +218,11 @@ class BlueHGBoost(BlueRegressionModel):
     def _initialize_model(self, params: Optional[dict] = None):
         # Extract parameters with defaults
         all_params = params or {}
-        gb_params = all_params.get('gb_params', {})
-        multi_output = all_params.get('multi_output', False)
-        use_rfecv = all_params.get('use_rfecv', False)
-        rfecv_params = all_params.get('rfecv_params', {})
-        
+        gb_params = all_params.get("gb_params", {})
+        multi_output = all_params.get("multi_output", False)
+        use_rfecv = all_params.get("use_rfecv", False)
+        rfecv_params = all_params.get("rfecv_params", {})
+
         self._use_rfecv = use_rfecv
         estimator = HistGradientBoostingRegressor(**gb_params)
         if multi_output:
@@ -236,11 +241,11 @@ class BlueHGBoost(BlueRegressionModel):
         if isinstance(estimator, MultiOutputRegressor):
             feature_importances = []
             for est in cast(list[HistGradientBoostingRegressor], estimator.estimators_):
-                feature_importances.append(getattr(est, 'feature_importances_'))
+                feature_importances.append(getattr(est, "feature_importances_"))
 
             return np.mean(feature_importances, axis=0)
         elif isinstance(estimator, HistGradientBoostingRegressor):
-            return getattr(estimator, 'feature_importances_')
+            return getattr(estimator, "feature_importances_")
         else:
             raise ValueError("Invalid estimator type")
 

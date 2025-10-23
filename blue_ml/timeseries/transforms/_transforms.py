@@ -11,6 +11,7 @@ from scipy.signal import find_peaks  # type: ignore[import-untyped]
 
 from blue_ml._utils import warn
 from blue_ml.analysis.utils import crosscorrelation
+from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
 from blue_ml.timeseries.timeseries import ItemClass, Timeseries
 from blue_ml.timeseries.timeseries_item import ItemAlias
 from blue_ml.timeseries.transforms._base_class import (
@@ -18,7 +19,6 @@ from blue_ml.timeseries.transforms._base_class import (
     LimitedVariableTransformer,
     _SampleTransformer,
 )
-from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
 
 
 class AppliedFunction(GenericVariableTransformer):
@@ -133,7 +133,9 @@ class CrossCorrelatedFeatures(GenericVariableTransformer):
             return item.name
 
     def shift_feature(self, y: np.ndarray, feature: pd.Series) -> pd.DataFrame:
-        ccf_as_series = crosscorrelation(x=np.asarray(feature.values), y=y, nlags=self.max_n_lags)
+        ccf_as_series = crosscorrelation(
+            x=np.asarray(feature.values), y=y, nlags=self.max_n_lags
+        )
         ccf_as_series.name = feature.name
         corr_is_significant = ccf_as_series.abs().max() > self.cc_threshold
         # We only include features when their past values impact present target values
@@ -770,7 +772,13 @@ class Resample(_SampleTransformer):
     :class:`pandas.DataFrame.resample`
     """
 
-    def __init__(self, resample_freq: Union[Timedelta, DateOffset, str], method: Literal["mean", "sum", "max", "min", "median", "std", "first", "last"] = "mean"):
+    def __init__(
+        self,
+        resample_freq: Union[Timedelta, DateOffset, str],
+        method: Literal[
+            "mean", "sum", "max", "min", "median", "std", "first", "last"
+        ] = "mean",
+    ):
         self.resample_freq = resample_freq
         self.method = method
 
@@ -894,14 +902,16 @@ class _SkScalerWrapper(GenericVariableTransformer):
 
     def __init__(
         self,
-        method: type[Union[
-            sk_scalers.StandardScaler,
-            sk_scalers.MaxAbsScaler,
-            sk_scalers.MinMaxScaler,
-            sk_scalers.PowerTransformer,
-            sk_scalers.QuantileTransformer,
-            sk_scalers.RobustScaler,
-        ]],
+        method: type[
+            Union[
+                sk_scalers.StandardScaler,
+                sk_scalers.MaxAbsScaler,
+                sk_scalers.MinMaxScaler,
+                sk_scalers.PowerTransformer,
+                sk_scalers.QuantileTransformer,
+                sk_scalers.RobustScaler,
+            ]
+        ],
         method_args=None,
         **kwargs,
     ):
@@ -911,14 +921,17 @@ class _SkScalerWrapper(GenericVariableTransformer):
         self._fixed_names = True
         # Type hints for the item_method attribute
         self.item_method: Union[
-            Dict[str, Union[
-                sk_scalers.StandardScaler,
-                sk_scalers.MaxAbsScaler,
-                sk_scalers.MinMaxScaler,
-                sk_scalers.PowerTransformer,
-                sk_scalers.QuantileTransformer,
-                sk_scalers.RobustScaler,
-            ]],
+            Dict[
+                str,
+                Union[
+                    sk_scalers.StandardScaler,
+                    sk_scalers.MaxAbsScaler,
+                    sk_scalers.MinMaxScaler,
+                    sk_scalers.PowerTransformer,
+                    sk_scalers.QuantileTransformer,
+                    sk_scalers.RobustScaler,
+                ],
+            ],
             Union[
                 sk_scalers.StandardScaler,
                 sk_scalers.MaxAbsScaler,
@@ -926,7 +939,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
                 sk_scalers.PowerTransformer,
                 sk_scalers.QuantileTransformer,
                 sk_scalers.RobustScaler,
-            ]
+            ],
         ]
 
     def _set_item_method(self, x: Timeseries, items: List[str]):
@@ -940,7 +953,9 @@ class _SkScalerWrapper(GenericVariableTransformer):
         else:
             item_method = self.method(**self.method_args)
             # Type narrowing: when _fixed_names is True, item_method is a single scaler
-            scaler = cast(sk_scalers.StandardScaler, item_method)  # Cast to any sklearn scaler type
+            scaler = cast(
+                sk_scalers.StandardScaler, item_method
+            )  # Cast to any sklearn scaler type
             scaler.set_output(transform="default")
             # Ensure x.values is 2D array for sklearn fit
             values_2d = x.values if x.values.ndim == 2 else x.values.reshape(-1, 1)
@@ -993,7 +1008,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
         except AttributeError:
             out = dict()
             # Just return the method args if available
-            if hasattr(self, 'method_args') and self.method_args:
+            if hasattr(self, "method_args") and self.method_args:
                 out.update(self.method_args)
             return out
 
@@ -1014,7 +1029,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
             Additional fit parameters.
         """
 
-        fixed_names = params.get('fixed_names', False)
+        fixed_names = params.get("fixed_names", False)
         self._fixed_names = fixed_names
         items = self._get_items_to_transform(x)
         self._set_item_method(x, items)

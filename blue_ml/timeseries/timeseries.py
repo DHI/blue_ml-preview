@@ -6,27 +6,29 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
 from html import escape
+from typing import (
+    Any,
+    Dict,
+    Iterable,
+    List,
+    Literal,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+    overload,
+)
 
 import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-from typing import (
-    Any,
-    Dict,
-    List,
-    Literal,
-    Optional,
-    Tuple,
-    Union,
-    Sequence,
-    Iterable,
-    overload,
+from darts.timeseries import (
+    TimeSeries as DartsTimeSeries,  # type: ignore[import-untyped]
 )
-
-from darts.timeseries import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
-from darts.utils.missing_values import fill_missing_values  # type: ignore[import-untyped]
+from darts.utils.missing_values import (
+    fill_missing_values,  # type: ignore[import-untyped]
+)
 from xarray.core.formatting import (
     _calculate_col_width,
     attrs_repr,
@@ -49,22 +51,21 @@ from xarray.core.formatting_html import (
 )
 from xarray.core.options import OPTIONS, _get_boolean_with_default
 
+from blue_ml.dataprocessing.utils import match_attrs_wildcard
+from blue_ml.timeseries._mixins import (
+    _BaseFunctionsMixin,
+    _DataPropertiesMixin,
+    _TSDataFormatMapperMixin,
+)
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
-from blue_ml.dataprocessing.utils import match_attrs_wildcard
 from blue_ml.timeseries.timeseries_data import TimeseriesData
 from blue_ml.timeseries.timeseries_item import (
     ItemAlias,
-    TimeseriesItem,
     ItemClass,
+    TimeseriesItem,
 )
-from blue_ml.timeseries._mixins import (
-    _BaseFunctionsMixin,
-    _TSDataFormatMapperMixin,
-    _DataPropertiesMixin,
-)
-
 
 if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
     from typing_extensions import Self
@@ -156,7 +157,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     plotter = _Plotter
     transform = None
-    _join_method: Literal["outer", "inner", "left", "right", "exact", "override"] = "outer"
+    _join_method: Literal["outer", "inner", "left", "right", "exact", "override"] = (
+        "outer"
+    )
 
     def __init__(
         self,
@@ -255,12 +258,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 try:
                     # Check if it's an xarray Dataset with data_vars
                     if isinstance(tsdata, xr.Dataset):
-                        attrs_by_item = {str(var): tsdata[var].attrs for var in tsdata.data_vars}
+                        attrs_by_item = {
+                            str(var): tsdata[var].attrs for var in tsdata.data_vars
+                        }
                 except (AttributeError, TypeError):
                     pass
                 try:
                     # Try to get global attrs from xarray or mikeio objects
-                    if hasattr(tsdata, 'attrs'):
+                    if hasattr(tsdata, "attrs"):
                         attrs_by_item = dict(tsdata.attrs)  # type: ignore[attr-defined]
                 except (AttributeError, TypeError):
                     pass
@@ -272,36 +277,40 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             return tsdata, attrs_by_item
 
         def extract_features_and_targets(
-            data: Optional[xr.Dataset], 
-            features: Optional[Union[
-                str,
-                List[str],
-                Dict[str, str],
-                TimeseriesData,
-                mikeio.DataArray,
-                mikeio.Dataset,
-                pd.DataFrame,
-                pd.Series,
-                xr.Dataset,
-                xr.DataArray,
-            ]], 
-            targets: Optional[Union[
-                str,
-                List[str],
-                Dict[str, str],
-                TimeseriesData,
-                mikeio.DataArray,
-                mikeio.Dataset,
-                pd.DataFrame,
-                pd.Series,
-                xr.Dataset,
-                xr.DataArray,
-            ]]
+            data: Optional[xr.Dataset],
+            features: Optional[
+                Union[
+                    str,
+                    List[str],
+                    Dict[str, str],
+                    TimeseriesData,
+                    mikeio.DataArray,
+                    mikeio.Dataset,
+                    pd.DataFrame,
+                    pd.Series,
+                    xr.Dataset,
+                    xr.DataArray,
+                ]
+            ],
+            targets: Optional[
+                Union[
+                    str,
+                    List[str],
+                    Dict[str, str],
+                    TimeseriesData,
+                    mikeio.DataArray,
+                    mikeio.Dataset,
+                    pd.DataFrame,
+                    pd.Series,
+                    xr.Dataset,
+                    xr.DataArray,
+                ]
+            ],
         ) -> Tuple[
-            Union[pd.DataFrame, xr.Dataset], 
-            Union[pd.DataFrame, xr.Dataset], 
-            Dict[str, Dict], 
-            Dict[str, Any]
+            Union[pd.DataFrame, xr.Dataset],
+            Union[pd.DataFrame, xr.Dataset],
+            Dict[str, Dict],
+            Dict[str, Any],
         ]:
             by_item_types = (Dict, str, List)
             by_data_types = (
@@ -329,10 +338,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
             if data_is_passed:
                 # Type narrowing: we know data is not None and features/targets are by_item_types here
-                assert data is not None, "data should not be None in data_is_passed branch"
+                assert (
+                    data is not None
+                ), "data should not be None in data_is_passed branch"
                 assert isinstance(features, (Dict, str, List)), "Type narrowing failed"
                 assert isinstance(targets, (Dict, str, List)), "Type narrowing failed"
-                
+
                 feature_names = _get_item_names(features)
                 target_names = _get_item_names(targets)
 
@@ -347,24 +358,26 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
                 global_attrs.update(data.attrs)
                 attrs_by_item = {var: data[var].attrs for var in all_names}
-                
+
                 return features_result, targets_result, attrs_by_item, global_attrs
-                
+
             elif features_and_targets_only:
                 # Type narrowing: we know features and targets are by_data_types here
                 assert isinstance(features, by_data_types), "Type narrowing failed"
                 assert isinstance(targets, by_data_types), "Type narrowing failed"
-                
+
                 try:
                     # Safe attribute access with hasattr check
-                    features_attrs = getattr(features, 'attrs', {})
-                    targets_attrs = getattr(targets, 'attrs', {})
+                    features_attrs = getattr(features, "attrs", {})
+                    targets_attrs = getattr(targets, "attrs", {})
                     if features_attrs and targets_attrs:
                         global_attrs.update(features_attrs | targets_attrs)
                 except (AttributeError, TypeError):
                     pass
-                    
-                features_df, feature_attrs_by_item = transform_data_and_get_attrs(features)  # type: ignore[arg-type]
+
+                features_df, feature_attrs_by_item = transform_data_and_get_attrs(
+                    features
+                )  # type: ignore[arg-type]
                 targets_df, target_attrs_by_item = transform_data_and_get_attrs(targets)  # type: ignore[arg-type]
 
                 feature_names = list(features_df.columns)
@@ -372,7 +385,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
                 all_names = feature_names + target_names
                 attrs_by_item = feature_attrs_by_item | target_attrs_by_item
-                
+
                 return features_df, targets_df, attrs_by_item, global_attrs
 
             else:
@@ -405,14 +418,18 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         try:
             result = self.features[item]
             # When accessing with a string key, features[item] should return TimeseriesItem
-            assert isinstance(result, TimeseriesItem), f"Expected TimeseriesItem, got {type(result)}"
+            assert isinstance(
+                result, TimeseriesItem
+            ), f"Expected TimeseriesItem, got {type(result)}"
             return result
         except KeyError:
             pass
         try:
             result = self.targets[item]
             # When accessing with a string key, targets[item] should return TimeseriesItem
-            assert isinstance(result, TimeseriesItem), f"Expected TimeseriesItem, got {type(result)}"
+            assert isinstance(
+                result, TimeseriesItem
+            ), f"Expected TimeseriesItem, got {type(result)}"
             return result
         except KeyError:
             pass
@@ -445,8 +462,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             elif (targets is not None) and (features is not None):
                 # Both features and targets are found - ensure they are TimeseriesData
                 from blue_ml.timeseries.timeseries_data import TimeseriesData
-                assert isinstance(features, TimeseriesData), f"Expected TimeseriesData for features, got {type(features)}"
-                assert isinstance(targets, TimeseriesData), f"Expected TimeseriesData for targets, got {type(targets)}"
+
+                assert isinstance(
+                    features, TimeseriesData
+                ), f"Expected TimeseriesData for features, got {type(features)}"
+                assert isinstance(
+                    targets, TimeseriesData
+                ), f"Expected TimeseriesData for targets, got {type(targets)}"
                 return type(self)(
                     features=features,
                     targets=targets,
@@ -576,17 +598,20 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             Timeseries object
         """
         ds = xr.open_dataset(filename, **xr_kwargs)
-        
+
         # Validate force_unspecified parameter
-        if force_unspecified is not None and force_unspecified not in ["target", "feature"]:
+        if force_unspecified is not None and force_unspecified not in [
+            "target",
+            "feature",
+        ]:
             raise ValueError("force_unspecified must be 'target' or 'feature'")
-        
+
         # Default to 'feature' if None and cast to appropriate literal type
         if force_unspecified is None:
             validated_force_unspecified: Literal["target", "feature"] = "feature"
         else:
             validated_force_unspecified = force_unspecified  # type: ignore[assignment]
-        
+
         return cls.from_dataset(ds, force_unspecified=validated_force_unspecified)
 
     def write(self, filename: str, **kwargs) -> None:
@@ -673,6 +698,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         )
         # Type checkers expect Self, but we're returning the same class type
         from typing import cast
+
         return cast(Self, ts)
 
     def contains_item(
@@ -839,7 +865,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         def renamer_dict(md: Dfs0Dataset) -> Dict:
             if md.data is None:
-                raise ValueError(f"Dataset {md.filename} has not been read yet. Call .read() first.")
+                raise ValueError(
+                    f"Dataset {md.filename} has not been read yet. Call .read() first."
+                )
             variable_names = md.data.names
             item_names = [
                 ItemAlias(varname, write_alias(md.filename)).name
@@ -859,7 +887,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             other_ds = [ds for i, ds in enumerate(datasets) if i != idx_ref]
 
             if target_ds.data is None:
-                raise ValueError(f"Target dataset {target_ds.filename} has not been read yet. Call .read() first.")
+                raise ValueError(
+                    f"Target dataset {target_ds.filename} has not been read yet. Call .read() first."
+                )
             target_ds.data = target_ds.data[[target_variable]]
             target_ds.data = target_ds.data.rename(renamer_dict(target_ds))
 
@@ -869,14 +899,18 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             target_ds: Dfs0Dataset, global_ds: List[Dfs0Dataset]
         ) -> Timeseries:
             if global_ds[0].data is None:
-                raise ValueError(f"Dataset {global_ds[0].filename} has not been read yet. Call .read() first.")
+                raise ValueError(
+                    f"Dataset {global_ds[0].filename} has not been read yet. Call .read() first."
+                )
             ts = cls(
                 features=global_ds[0].data.rename(renamer_dict(global_ds[0])),
                 targets=target_ds.data,
             )
             for md in global_ds[1:]:
                 if md.data is None:
-                    raise ValueError(f"Dataset {md.filename} has not been read yet. Call .read() first.")
+                    raise ValueError(
+                        f"Dataset {md.filename} has not been read yet. Call .read() first."
+                    )
                 ts.add_features(md.data.rename(renamer_dict(md)))
             return ts
 
@@ -885,6 +919,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         # Type checkers expect Self, but we're returning the same class type
         from typing import cast
+
         return cast(Self, ts)
 
     def set_item_attrs(self, new_attrs: Dict[str, dict]) -> None:
@@ -1138,12 +1173,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             )
 
     @overload
-    def drop(self, vars: Union[str, List[str]], inplace: Literal[False] = False) -> Timeseries: ...
-    
+    def drop(
+        self, vars: Union[str, List[str]], inplace: Literal[False] = False
+    ) -> Timeseries: ...
+
     @overload
     def drop(self, vars: Union[str, List[str]], inplace: Literal[True]) -> None: ...
-    
-    def drop(self, vars: Union[str, List[str]], inplace: bool = False) -> Optional[Timeseries]:
+
+    def drop(
+        self, vars: Union[str, List[str]], inplace: bool = False
+    ) -> Optional[Timeseries]:
         if isinstance(vars, str):
             vars = [vars]
         features_to_keep = [f for f in self.features.names if f not in vars]
@@ -1176,12 +1215,17 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         else:
             features_result = self.features[features_to_keep]
             targets_result = self.targets[targets_to_keep]
-            
+
             # Ensure we have TimeseriesData objects
             from blue_ml.timeseries.timeseries_data import TimeseriesData
-            assert isinstance(features_result, TimeseriesData), "Expected TimeseriesData for features"
-            assert isinstance(targets_result, TimeseriesData), "Expected TimeseriesData for targets"
-            
+
+            assert isinstance(
+                features_result, TimeseriesData
+            ), "Expected TimeseriesData for features"
+            assert isinstance(
+                targets_result, TimeseriesData
+            ), "Expected TimeseriesData for targets"
+
             self.features = features_result
             self.targets = targets_result
             return None
@@ -1236,7 +1280,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         # Filter names into features and targets
         feature_names = [name for name in name_list if name in self.features.names]
         target_names = [name for name in name_list if name in self.targets.names]
-        
+
         # Create new Timeseries with selected names
         return Timeseries(
             data=self.as_xarray(),
@@ -1289,15 +1333,18 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             self[item]._ds.values = np.repeat(other, self.n_time)
         elif isinstance(other, Iterable):
             # Convert to list to ensure it has __len__
-            from typing import cast, Sized
-            if not hasattr(other, '__len__'):
+            from typing import Sized, cast
+
+            if not hasattr(other, "__len__"):
                 other_sized: Sized = list(other)
             else:
                 other_sized = cast(Sized, other)
             if len(other_sized) == self.n_time:
                 self[item]._ds.values = other_sized
             else:
-                raise ValueError(f"Lengths ({self.n_time}, {len(other_sized)})do not match")
+                raise ValueError(
+                    f"Lengths ({self.n_time}, {len(other_sized)})do not match"
+                )
         else:
             raise ValueError(
                 "Values can only be set passing another 'TimeseriesItem' or an array"

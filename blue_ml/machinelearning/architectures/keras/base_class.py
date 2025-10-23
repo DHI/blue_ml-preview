@@ -1,8 +1,8 @@
-import numpy as np
-import tensorflow as tf # type: ignore
-import keras # type: ignore
-
 from typing import Optional, Union
+
+import keras  # type: ignore
+import numpy as np
+import tensorflow as tf  # type: ignore
 from xarray import Dataset
 
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
@@ -33,11 +33,11 @@ class BlueKerasSequential(BlueMLModel):
         early_stopping_patience: int = 2,
     ):
         self.train_test_split(ts)
-        
+
         # Ensure _train_ts is not None after splitting
         if self._train_ts is None:
             raise ValueError("Training data is None after train_test_split")
-            
+
         train_features = self._train_ts.features
         train_targets = self._train_ts.targets
 
@@ -114,10 +114,10 @@ class BlueKerasFunctional(BlueMLModel):
     def compile(self, func_model):
         self.model = func_model
         self.n_outputs = len(self.model.outputs)
-        
+
         # Initialize output names based on model outputs
         self.output_names = [f"output_{i}" for i in range(self.n_outputs)]
-        
+
         # loss = {n: keras.losses.MeanSquaredError() for n in self.output_names}
         loss = [keras.losses.MeanSquaredError()] * self.n_outputs
         optimizer = keras.optimizers.Adam()
@@ -136,11 +136,11 @@ class BlueKerasFunctional(BlueMLModel):
         early_stopping_patience=2,
     ):
         self.train_test_split(ts)
-        
+
         # Ensure _train_ts is not None after splitting
         if self._train_ts is None:
             raise ValueError("Training data is None after train_test_split")
-            
+
         train_features = self._train_ts.features
         train_targets = self._train_ts.targets
 
@@ -165,7 +165,9 @@ class BlueKerasFunctional(BlueMLModel):
             for i in range(self.n_outputs)
         }
         # Use appropriate format for Keras training
-        y_train: Union[dict, list] = list(y_train_dict.values()) if self.n_targets == 1 else y_train_dict
+        y_train: Union[dict, list] = (
+            list(y_train_dict.values()) if self.n_targets == 1 else y_train_dict
+        )
 
         if ts_val is not None:
             raise NotImplementedError(

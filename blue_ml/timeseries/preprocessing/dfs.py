@@ -58,9 +58,12 @@ class Dfs0Dataset:
                 break
 
         if len(lon_lat) != 2:
-            raise ValueError(f"Could not find exactly two coordinates in filename: {dfs0_filename}")
-        
+            raise ValueError(
+                f"Could not find exactly two coordinates in filename: {dfs0_filename}"
+            )
+
         return (lon_lat[0], lon_lat[1])
+
 
 class DatasetCollection:
     def __init__(self, varname_generator: Optional[Callable] = None):

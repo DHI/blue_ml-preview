@@ -11,7 +11,7 @@ _PrettyReport (css styling and ascii printing)
     |
     +--TimeseriesReport (collection of time, missing_values and warnings sub reports)
     |
-    
+
         |
         +-- TimeseriesWarningsReport (sub report for warnings, based on MissingV and Time report)
              |
@@ -24,11 +24,12 @@ _PrettyReport (css styling and ascii printing)
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Union
-from blue_ml._utils import warn
 
 import numpy as np
 import pandas as pd
 from dateutil.relativedelta import relativedelta
+
+from blue_ml._utils import warn
 
 if TYPE_CHECKING:
     from blue_ml.timeseries import Timeseries

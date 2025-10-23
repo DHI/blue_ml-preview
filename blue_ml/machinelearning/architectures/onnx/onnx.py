@@ -7,8 +7,8 @@ from sklearn.base import BaseEstimator  # type: ignore[import-untyped]
 from sklearn.utils.validation import _is_fitted  # type: ignore[import-untyped]
 
 from blue_ml.machinelearning.architectures.base_class import (
-    BlueMLModel,
     ONNX_FLOAT_FORMAT,
+    BlueMLModel,
 )
 from blue_ml.timeseries import Timeseries
 
@@ -37,10 +37,10 @@ class BlueOnnx(BlueMLModel):
     def __init__(self, onnx, _feature_names=None, _target_names=None):
         self._use_rfecv = False
         self.model = _OnnxEstimator(onnx)
-        
+
         # Initialize the train/test split functionality from parent
         self._initialize_train_test_slices()
-        
+
         # Set feature and target names if provided
         if _feature_names is not None:
             self._feature_names = _feature_names
@@ -55,7 +55,7 @@ class BlueOnnx(BlueMLModel):
         # Input shape (time, feautres) for ONNX
         initial_type = cls.get_initial_type(model)
 
-        onnx_model = to_onnx(getattr(model, 'model'), initial_types=initial_type)
+        onnx_model = to_onnx(getattr(model, "model"), initial_types=initial_type)
 
         blueonnx = cls(onnx_model)
         blueonnx._feature_names = model._feature_names
@@ -110,10 +110,10 @@ class BlueOnnx(BlueMLModel):
     def validate_input_model(model: BlueMLModel):
         if not isinstance(model, BlueMLModel):
             raise TypeError("model must be an instance of BlueMLModel")
-        if not isinstance(getattr(model, 'model'), BaseEstimator):
+        if not isinstance(getattr(model, "model"), BaseEstimator):
             raise TypeError("model.model must be an instance of BaseEstimator")
 
-        if not _is_fitted(getattr(model, 'model')):
+        if not _is_fitted(getattr(model, "model")):
             raise ValueError(
                 "Model is not fitted. Please fit the model before converting to ONNX."
             )

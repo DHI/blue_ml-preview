@@ -189,7 +189,7 @@ def _functional_model(
     for step, layer_args in enumerate(list_of_kwargs):
         # - Define edge from previous step to current step
         output_edges = intermediate_step(
-            output_edges, edges[step + 1], n_targets, layer_args, step
+            output_edges, edges[step], n_targets, layer_args, step
         )
 
     # 3. Create the final set of layers

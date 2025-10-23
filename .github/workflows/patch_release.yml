@@ -31,9 +31,7 @@ jobs:
       run: uv python install 3.11
     
     - name: Install dependencies
-      run: |
-        uv add --group dev bump2version
-        uv sync --group dev
+      run: uv sync --group dev
     
     - name: Configure git
       run: |
@@ -50,9 +48,6 @@ jobs:
     - name: Bump patch version
       id: bump_version
       run: |
-        # Install bump2version using uv
-        uv run pip install bump2version
-        
         # Create .bumpversion.cfg if it doesn't exist
         if [ ! -f .bumpversion.cfg ]; then
           cat > .bumpversion.cfg << EOF
@@ -68,7 +63,7 @@ jobs:
         EOF
         fi
         
-        # Bump patch version
+        # Bump patch version using pre-installed bump2version
         uv run bump2version patch
         
         # Get the new version

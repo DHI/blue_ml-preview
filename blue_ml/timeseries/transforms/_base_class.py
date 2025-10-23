@@ -76,7 +76,7 @@ class _VariableTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, Transformer
         return self
 
     @abstractmethod
-    def transform(self, x, **params):
+    def transform(self, x, **params) -> Any:
         pass
 
     def _check_features_format_(self, x: Union[pd.DataFrame, Timeseries]):

@@ -1137,6 +1137,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 item_attrs=self.attrs,
             )
 
+    @overload
+    def drop(self, vars: Union[str, List[str]], inplace: Literal[False] = False) -> Timeseries: ...
+    
+    @overload
+    def drop(self, vars: Union[str, List[str]], inplace: Literal[True]) -> None: ...
+    
     def drop(self, vars: Union[str, List[str]], inplace: bool = False) -> Optional[Timeseries]:
         if isinstance(vars, str):
             vars = [vars]

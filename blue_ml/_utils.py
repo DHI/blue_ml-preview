@@ -1,6 +1,9 @@
 from .config import CONFIG
 import warnings
 
+# Global variable to control warning suppression
+_suppress_warnings: bool = False
+
 
 def suppress_warnings(state: bool = True):
     """Globally suppress all user warnings in the module."""

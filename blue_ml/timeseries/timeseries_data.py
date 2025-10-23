@@ -17,8 +17,8 @@ from darts.timeseries import TimeSeries as DartsTimeSeries
 
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
-    _TSDataFormatMapperMixin,
     _DataPropertiesMixin,
+    _TSDataFormatMapperMixin,
 )
 from blue_ml.timeseries.timeseries_item import TimeseriesItem, ItemAlias, ItemClass
 

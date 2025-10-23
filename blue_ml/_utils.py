@@ -1,5 +1,6 @@
-from .config import CONFIG
 import warnings
+
+from .config import CONFIG
 
 
 def suppress_warnings(state: bool = True):

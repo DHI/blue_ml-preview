@@ -28,11 +28,11 @@ class ItemList:
 
     def __init__(self, data: xr.Dataset):
         self._items = {
-            name: TimeseriesItem(data[name], name) for name in data.data_vars
+            name: TimeseriesItem(data[name], str(name)) for name in data.data_vars
         }
 
     def add(self, data: xr.Dataset):
-        new_items = {name: TimeseriesItem(data[name], name) for name in data.data_vars}
+        new_items = {name: TimeseriesItem(data[name], str(name)) for name in data.data_vars}
         self._items.update(new_items)
 
     def to_dataset(self, subset: Optional[Iterable] = None) -> xr.Dataset:
@@ -59,7 +59,7 @@ class TimeseriesData(
 
     def __init__(
         self,
-        data: Union[pd.DataFrame, pd.Series, xr.DataArray, mikeio.DataArray],
+        data: Union[pd.DataFrame, pd.Series, xr.DataArray, xr.Dataset, mikeio.DataArray],
         item_class: ItemClass,
     ):
         self._item_class = item_class
@@ -80,6 +80,8 @@ class TimeseriesData(
         ],
     ):
         data = self._type_to_ds(data)
+        # _type_to_ds should always return xr.Dataset
+        assert isinstance(data, xr.Dataset), "Expected _type_to_ds to return xr.Dataset"
         self.items.add(data)
 
     def __repr__(self):
@@ -110,10 +112,16 @@ class TimeseriesData(
         elif isinstance(other, float | int):
             self[item]._ds.values = np.repeat(other, self.n_time)
         elif isinstance(other, Iterable):
-            if len(other) == self.n_time:
-                self[item]._ds.values = other
+            # Convert to list to ensure it has __len__
+            from typing import cast, Sized
+            if not hasattr(other, '__len__'):
+                other_sized = list(other)
             else:
-                raise ValueError(f"Lengths ({self.n_time}, {len(other)})do not match")
+                other_sized = cast(Sized, other)
+            if len(other_sized) == self.n_time:
+                self[item]._ds.values = other_sized
+            else:
+                raise ValueError(f"Lengths ({self.n_time}, {len(other_sized)})do not match")
         else:
             raise ValueError(
                 "Values can only be set passing another 'TimeseriesItem' or an array"
@@ -146,7 +154,7 @@ class TimeseriesData(
 
     @property
     def names(self) -> List[str]:
-        return list(self.items._items.keys())
+        return [str(key) for key in self.items._items.keys()]
 
     @property
     def item_class(self) -> ItemClass:
@@ -253,7 +261,7 @@ class TimeseriesData(
                 "time", "component", "sample"
             )  # Correct order
             inferred_freq = find_freq(
-                xa_["time"]
+                xa_["time"].values
             )  # If no frequency is found, an error is raised by darts
 
             return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)

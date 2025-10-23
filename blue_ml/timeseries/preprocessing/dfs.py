@@ -75,7 +75,7 @@ class DatasetCollection:
         for filename in dfs0_filenames:
             mdi = Dfs0Dataset(
                 filename=filename,
-                filedir=datapath,
+                filedir=str(datapath),
                 varname_generator=self.varname_generator,
             )
             mdi.read()

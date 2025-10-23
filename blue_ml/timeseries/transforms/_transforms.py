@@ -138,7 +138,7 @@ class CrossCorrelatedFeatures(GenericVariableTransformer):
         max_lag = -ccf_as_series.abs().idxmax()
         corr_is_temporally_reasonable = max_lag > 0
         if corr_is_significant and corr_is_temporally_reasonable:
-            item = ItemAlias.from_variable_name(feature.name)
+            item = ItemAlias.from_variable_name(str(feature.name))
             shifted_features = {}
             for lag in self._lags_to_include(max_lag):
                 new_name = self._lagged_variable_name(item, lag)
@@ -166,9 +166,9 @@ class CrossCorrelatedFeatures(GenericVariableTransformer):
         if x.n_time > self.max_n_lags:
             if x.n_targets == 1:
                 list_of_lagged_features = []
-                y = targets_as_df.iloc[:, 0].values
+                y = np.asarray(targets_as_df.iloc[:, 0].values)
                 for name in x.features.names:
-                    x_i = x.features.to_dataframe()[name]
+                    x_i = pd.Series(x.features.to_dataframe()[name])
                     shifted_feature = self.shift_feature(y, x_i)
                     for new_name in shifted_feature.columns:
                         if name != new_name:

@@ -106,7 +106,7 @@ def _find_names_by_attr(
     items : list of str
         List of matching items
     """
-    attrs = match_attrs_wildcard(attrs, ds.data_vars)
+    attrs = match_attrs_wildcard(attrs, list(ds.data_vars))
 
     items = []
     for varname in ds.data_vars:
@@ -329,8 +329,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             data, features, targets
         )
 
-        self.features = TimeseriesData(features, ItemClass.FEATURE)
-        self.targets = TimeseriesData(targets, ItemClass.TARGET)
+        # At this point, features and targets are valid data types for TimeseriesData
+        self.features = TimeseriesData(features, ItemClass.FEATURE)  # type: ignore[arg-type]
+        self.targets = TimeseriesData(targets, ItemClass.TARGET)  # type: ignore[arg-type]
 
         if global_attrs is None:
             global_attrs = {}
@@ -412,7 +413,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         dims_start = pretty_print("Dimensions:", col_width)
         dims_values = dim_summary_limited(
-            ds, col_width=col_width + 1, max_rows=max_rows
+            ds.sizes, col_width=col_width + 1, max_rows=max_rows
         )
         summary.append(f"{dims_start}({dims_values})")
 
@@ -510,7 +511,18 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             Timeseries object
         """
         ds = xr.open_dataset(filename, **xr_kwargs)
-        return cls.from_dataset(ds, force_unspecified=force_unspecified)
+        
+        # Validate force_unspecified parameter
+        if force_unspecified is not None and force_unspecified not in ["target", "feature"]:
+            raise ValueError("force_unspecified must be 'target' or 'feature'")
+        
+        # Default to 'feature' if None and cast to appropriate literal type
+        if force_unspecified is None:
+            validated_force_unspecified: Literal["target", "feature"] = "feature"
+        else:
+            validated_force_unspecified = force_unspecified  # type: ignore[assignment]
+        
+        return cls.from_dataset(ds, force_unspecified=validated_force_unspecified)
 
     def write(self, filename: str, **kwargs) -> None:
         """Write Timeseries contents to a netCDF file.
@@ -775,7 +787,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             idx_ref = np.where(is_target)[0][0]
 
             target_ds = datasets[idx_ref]
-            other_ds = np.delete(datasets, idx_ref)
+            other_ds = [ds for i, ds in enumerate(datasets) if i != idx_ref]
 
             target_ds.data = target_ds.data[[target_variable]]
             target_ds.data = target_ds.data.rename(renamer_dict(target_ds))
@@ -970,11 +982,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             mikeio.Dataset,
         ],
         names: Optional[List[str]] = None,
-        time: Optional[pd.Index] = None,
+        time: Optional[pd.DatetimeIndex] = None,
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
     ):
         data = self._type_to_ds(data, names=names, time=time)
+        # _type_to_ds should always return xr.Dataset
+        assert isinstance(data, xr.Dataset), "Expected _type_to_ds to return xr.Dataset"
         overlapping_targets = set(data.data_vars).intersection(set(self.targets.names))
         if len(overlapping_targets) == 0:
             self._add_items(
@@ -1000,11 +1014,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             mikeio.Dataset,
         ],
         names: Optional[List[str]] = None,
-        time: Optional[pd.Index] = None,
+        time: Optional[pd.DatetimeIndex] = None,
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
     ):
         data = self._type_to_ds(data, names=names, time=time)
+        # _type_to_ds should always return xr.Dataset
+        assert isinstance(data, xr.Dataset), "Expected _type_to_ds to return xr.Dataset"
         overlapping_features = set(data.data_vars).intersection(
             set(self.features.names)
         )
@@ -1082,7 +1098,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         indexers=None,
         method: Optional[str] = None,
         tolerance: Optional[Union[int, float, Sequence[int, float]]] = None,
-        drop: Optional[bool] = False,
+        drop: bool = False,
         **indexers_kwargs,
     ) -> Timeseries:
         ds = self.as_xarray().sel(
@@ -1101,7 +1117,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     def isel(
         self,
         indexers=None,
-        drop: Optional[bool] = False,
+        drop: bool = False,
         missing_dims="raise",
         **indexers_kwargs,
     ) -> Timeseries:
@@ -1169,10 +1185,16 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         elif isinstance(other, float | int):
             self[item]._ds.values = np.repeat(other, self.n_time)
         elif isinstance(other, Iterable):
-            if len(other) == self.n_time:
-                self[item]._ds.values = other
+            # Convert to list to ensure it has __len__
+            from typing import cast, Sized
+            if not hasattr(other, '__len__'):
+                other_sized = list(other)
             else:
-                raise ValueError(f"Lengths ({self.n_time}, {len(other)})do not match")
+                other_sized = cast(Sized, other)
+            if len(other_sized) == self.n_time:
+                self[item]._ds.values = other_sized
+            else:
+                raise ValueError(f"Lengths ({self.n_time}, {len(other_sized)})do not match")
         else:
             raise ValueError(
                 "Values can only be set passing another 'TimeseriesItem' or an array"

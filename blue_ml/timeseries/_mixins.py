@@ -126,7 +126,7 @@ class _TSDataFormatMapperMixin:
         return df.to_xarray()
 
     def _nd_to_ds(
-        self, data: np.ndarray, index: pd.Index, names: Optional[List[str]] = None
+        self, data: np.ndarray, index: Optional[pd.Index], names: Optional[List[str]] = None
     ):
         """np.ndarray to pd.DataFrame to xr.Dataset"""
         df = pd.DataFrame(data, columns=names, index=index)
@@ -186,12 +186,13 @@ class _TSDataFormatMapperMixin:
                     raise ValueError("'names' argument should contain only one element")
             return self._pdseries_to_ds(data)
         elif isinstance(data, xr.DataArray):
+            name = None
             if names is not None:
                 if len(names) == 1:
-                    names = names[0]
+                    name = names[0]
                 else:
                     raise ValueError("'names' argument should contain only one element")
-            return self._xa_to_ds(data, names)
+            return self._xa_to_ds(data, name)
         elif isinstance(data, xr.Dataset):
             return self._ds_to_ds(data)
         elif isinstance(data, mikeio.Dataset):

@@ -1,4 +1,4 @@
-from typing import Dict, List, Tuple, Self
+from typing import Dict, List, Tuple, Self, Optional
 
 from tensorflow.keras import Input, Model, Sequential  # type: ignore
 from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
@@ -92,7 +92,7 @@ def _sequence_model(
 
 def _functional_model(
     list_of_kwargs: List[Dict],
-    edges: List[str],
+    edges: List[EdgeType],
     n_targets: int,
     n_features: int,
 ) -> Model:
@@ -154,10 +154,10 @@ def _functional_model(
                     next_edges.append(Dense(name=name, **layer_args)(previous_edges[0]))
         elif edge == EdgeType.One:  # _ to one (1)
             if len(previous_edges) > 1:  # many (N) to one (1)
-                next_edges = Concatenate(axis=1, name=f"step{step_no}_concat")(
+                concatenated = Concatenate(axis=1, name=f"step{step_no}_concat")(
                     [previous_edges[j] for j in range(n_targets)]
                 )
-                next_edges = [Dense(name=basename, **layer_args)(next_edges)]
+                next_edges = [Dense(name=basename, **layer_args)(concatenated)]
             else:  # one (1) to one (1)
                 next_edges = [Dense(name=basename, **layer_args)(previous_edges[0])]
 
@@ -256,7 +256,7 @@ class BlueDense(BlueKerasFunctional):
     def __init__(
         self,
         units_per_layer: List[int] = [],
-        edges: List[str] = None,
+        edges: Optional[List[EdgeType]] = None,
         activation: str = "relu",
         **kwargs,
     ):
@@ -271,7 +271,7 @@ class BlueDense(BlueKerasFunctional):
 
     def _parse_tree(
         self,
-        edges: List[str] | List[EdgeType],
+        edges: Optional[List[str] | List[EdgeType]],
     ) -> List[EdgeType]:
         n_layers = len(self.seq_model_kwargs)
         if edges is None:
@@ -318,7 +318,7 @@ class BlueDense(BlueKerasFunctional):
             early_stopping_patience=early_stopping_patience,
         )
 
-    def _add(self, edge_type: str, units: int, activation: str) -> Self:
+    def _add(self, edge_type: EdgeType, units: int, activation: str) -> Self:
         """Add a layer to the model
 
         Parameters

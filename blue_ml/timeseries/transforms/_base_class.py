@@ -150,6 +150,7 @@ class GenericVariableTransformer(_VariableTransformer):
 
         if items_is_not_none or attr_equals_is_not_none:
             if attr_equals_is_not_none:
+                assert self.attr_equals is not None  # Type guard
                 items = select_items_from_attrs(x, self.attr_equals)
             else:
                 items = self.items
@@ -205,6 +206,7 @@ class LimitedVariableTransformer(_VariableTransformer):
             items_is_none = len(self.items) == 0
 
         if items_is_none:
+            assert self.attr_equals is not None  # Type guard
             items = select_items_from_attrs(x, self.attr_equals)
         else:
             items = self.items

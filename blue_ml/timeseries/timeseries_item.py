@@ -49,7 +49,7 @@ class ItemAlias:
             variable, source = tuple(name.split(CONFIG.variable_source_separator))
         else:
             variable = name
-            source = None
+            source = ""
         return cls(variable, source)
 
     def _generate_name(self, variable: str, source: str) -> str:

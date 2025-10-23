@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal, Union
 
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 import numpy as np
 import plotly.graph_objects as go
 import seaborn as sns
@@ -306,7 +307,7 @@ class _Plotter:
             ini_year = self.ts.time[is_ini_year]
 
             fig, ax = plt.subplots(1, 1, figsize=(20, 2))
-            ax.axvspan(xmin=ini_time, xmax=end_time, facecolor=color_background)
+            ax.axvspan(xmin=mdates.date2num(ini_time), xmax=mdates.date2num(end_time), facecolor=color_background)
             for i, gap in gaps.iterrows():
                 ax.axvspan(
                     xmin=gap["gap_start"], xmax=gap["gap_end"], facecolor=color_gaps
@@ -314,13 +315,13 @@ class _Plotter:
 
             ax.set_xticks(ini_year)
             ax.set_xticklabels(
-                ini_year.year, va="center", ha="right", y=0.5, color=color_aux
+                [str(year) for year in ini_year.year], va="center", ha="right", y=0.5, color=color_aux
             )
             ax.tick_params(left=False, right=False, labelleft=False, rotation=90)
 
             ax.grid(visible=False, axis="y")
             ax.grid(which="major", axis="x", linestyle="--", color=color_aux)
-            ax.set_xlim(ini_time, end_time)
+            ax.set_xlim(mdates.date2num(ini_time), mdates.date2num(end_time))
             for pos in ["top", "bottom", "left", "right"]:
                 ax.spines[pos].set_visible(True)
 

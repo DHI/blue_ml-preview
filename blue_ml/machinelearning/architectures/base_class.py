@@ -1,6 +1,6 @@
 import warnings
 from abc import ABC, abstractmethod
-from typing import Optional
+from typing import Optional, Union
 
 from copy import deepcopy
 
@@ -10,6 +10,7 @@ import xarray as xr
 
 from blue_ml.io._io import ZipIO
 from blue_ml.timeseries import Timeseries
+from blue_ml.timeseries.timeseries_data import TimeseriesData
 
 ONNX_FLOAT_FORMAT = np.float32
 
@@ -84,7 +85,7 @@ class BlueMLModel(ABC, MLUtilsMixin):
 
     def _set_ts_for_prediction(
         self, ts: None | Timeseries, use_test: bool
-    ) -> Timeseries:
+    ) -> TimeseriesData:
         passed_ts = ts is not None
         if (not passed_ts) and (not use_test):
             raise ValueError("No series was passed.")
@@ -103,7 +104,9 @@ class BlueMLModel(ABC, MLUtilsMixin):
         if isinstance(return_ts, Timeseries):
             return return_ts.features
         else:
-            return return_ts
+            # This shouldn't happen in practice given the logic above, 
+            # but we need to handle this case for the type checker
+            raise ValueError("Expected Timeseries object")
 
     def predict(
         self, ts: Optional[Timeseries] = None, *, use_test: bool = False

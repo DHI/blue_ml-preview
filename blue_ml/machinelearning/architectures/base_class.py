@@ -1,6 +1,6 @@
 import warnings
 from abc import ABC, abstractmethod
-from typing import Optional, Union
+from typing import Optional, Union, Any, Dict, List
 
 from copy import deepcopy
 
@@ -53,6 +53,15 @@ class MLUtilsMixin:
 
 
 class BlueMLModel(ABC, MLUtilsMixin):
+    # Define expected attributes that subclasses should implement
+    model: Any  # This will be set by subclasses
+    _feature_names: List[str]
+    _target_names: List[str]
+    _feature_dtypes: Dict[Any, Any]  # Keys can be Hashable, values are numpy dtypes
+    _target_dtypes: Dict[Any, Any]  # Keys can be Hashable, values are numpy dtypes
+    _name: str
+    _use_rfecv: bool  # Used by some regression models
+    
     @abstractmethod
     def __init__(self):
         pass

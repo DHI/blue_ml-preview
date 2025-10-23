@@ -133,7 +133,7 @@ class CrossCorrelatedFeatures(GenericVariableTransformer):
             return item.name
 
     def shift_feature(self, y: np.ndarray, feature: pd.Series) -> pd.DataFrame:
-        ccf_as_series = crosscorrelation(x=feature.values, y=y, nlags=self.max_n_lags)
+        ccf_as_series = crosscorrelation(x=np.asarray(feature.values), y=y, nlags=self.max_n_lags)
         ccf_as_series.name = feature.name
         corr_is_significant = ccf_as_series.abs().max() > self.cc_threshold
         # We only include features when their past values impact present target values

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections import OrderedDict
 from enum import Enum
 from typing import Optional, Tuple, Union
 
@@ -11,13 +12,9 @@ import pandas as pd
 import xarray as xr
 
 
-if sys.version_info < (3, 11):  # Self is not available in typing module before 3.11
-    from typing_extensions import Self
-else:
-    from typing import Self
 
+from typing import Self # we dont support below 3.11, tough luck mypy
 from xarray.core.formatting_html import (
-    OrderedDict,
     _get_indexes_dict,
     _obj_repr,
     array_section,
@@ -45,7 +42,7 @@ class ItemAlias:
 
     @classmethod
     def from_variable_name(cls, name: str) -> Self:
-        if CONFIG.strict_source_seperator:
+        if CONFIG.strict_source_separator:
             variable, source = tuple(name.split(CONFIG.variable_source_separator))
         else:
             variable = name
@@ -54,7 +51,7 @@ class ItemAlias:
 
     def _generate_name(self, variable: str, source: str) -> str:
         """Generates a variable name for the Timeseries object"""
-        if CONFIG.strict_source_seperator:
+        if CONFIG.strict_source_separator:
             return f"{variable}{CONFIG.variable_source_separator}{source}"
         else:
             return variable
@@ -75,8 +72,12 @@ class ItemAlias:
         return self._generate_name(variable, source)
 
     def get_variable_and_source(self) -> Tuple[str, str]:
-        if CONFIG.strict_source_seperator:
-            return self.name.split(CONFIG.variable_source_separator)
+        if CONFIG.strict_source_separator:
+            parts = self.name.split(CONFIG.variable_source_separator)
+            if len(parts) == 2:
+                return (parts[0], parts[1])
+            else:
+                raise ValueError(f"Expected exactly 2 parts when splitting '{self.name}' with separator '{CONFIG.variable_source_separator}'")
         else:
             return self.name, ""
 

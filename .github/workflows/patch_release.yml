@@ -63,7 +63,7 @@ jobs:
           fi
           
           # Bump patch version using pre-installed bump2version
-          uv run bump2version patch
+          uv run bump2version patch --allow-dirty
           
           # Get the new version
           NEW_VERSION=$(grep '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/')

@@ -188,7 +188,7 @@ def _functional_model(
     for step, layer_args in enumerate(list_of_kwargs):
         # - Define edge from previous step to current step
         output_edges = intermediate_step(
-            output_edges, edges[step], n_targets, layer_args, step
+            output_edges, edges[step + 1], n_targets, layer_args, step
         )
 
     # 3. Create the final set of layers
@@ -270,8 +270,9 @@ class BlueDense(BlueKerasFunctional):
             **kwargs,
         )
 
-        self.tree = [edge.name for edge in self._parse_tree(edges)]
         super().__init__()
+
+        self.tree = [edge.name for edge in self._parse_tree(edges)]
 
     def _parse_tree(
         self,
@@ -279,7 +280,7 @@ class BlueDense(BlueKerasFunctional):
     ) -> List[EdgeType]:
         n_layers = len(self.seq_model_kwargs)
         if edges is None:
-            return [EdgeType.N] * n_layers
+            return [EdgeType.N] * (n_layers + 1)
         else:
             if len(edges) != n_layers + 1:
                 raise ValueError(

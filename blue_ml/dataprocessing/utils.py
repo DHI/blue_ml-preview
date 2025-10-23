@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Literal, Optional, Union
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
+import pandas as pd  # type: ignore[import-untyped]
 import xarray as xr
 from darts import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
 from sklearn.decomposition import PCA  # type: ignore[import-untyped]
@@ -39,9 +39,9 @@ def select_variable_names(**kwargs) -> List[str]:
         for varname, vardict in variable_dictionary.items()
         if all(
             (
-                vardict[arg] == value
+                vardict[arg] == value  # type: ignore[index]
                 if not isinstance(value, list)
-                else vardict[arg] in value
+                else vardict[arg] in value  # type: ignore[index]
             )
             for arg, value in kwargs.items()
         )
@@ -142,7 +142,7 @@ def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
         .dropna()
     )
     melted_data["magnitude"] = melted_data["variable"].apply(
-        lambda x: variable_dictionary[x]["magnitude"].name
+        lambda x: variable_dictionary[x]["magnitude"].name  # type: ignore[index]
     )
 
     return melted_data
@@ -186,7 +186,7 @@ def prune_variables(
     """
 
     if not isinstance(priority_models, list):
-        priority_models = [priority_models]
+        priority_models = [priority_models] if priority_models is not None else []
 
     def choose_model(variable, models):
         assert len(models) > 0, "Empty list of models!"
@@ -352,7 +352,7 @@ def match_attrs_wildcard(attrs: Dict[str, Any], item_names: List[str]) -> Dict:
     Dict(str,Any)
         Dictionary with the matched items and their corresponding attributes
     """
-    matched_attrs = {}
+    matched_attrs: Dict[str, Any] = {}
     for item_name_i, attrs_i in attrs.items():
         if "*" in item_name_i:
             items_found = [

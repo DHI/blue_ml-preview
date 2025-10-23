@@ -16,9 +16,9 @@ class BlueKerasSequential(BlueMLModel):
         self.window = WindowGenerator(
             timesteps_input=timesteps_width, timesteps_output=1, shift=0
         )
-        loss = [tf.losses.MeanSquaredError()]
-        optimizer = tf.optimizers.Adam()
-        metrics = [tf.metrics.MeanAbsoluteError()]
+        loss = [tf.keras.losses.MeanSquaredError()]
+        optimizer = tf.keras.optimizers.Adam()
+        metrics = [tf.keras.metrics.MeanAbsoluteError()]
 
         self.model.compile(loss=loss, optimizer=optimizer, metrics=metrics)
 
@@ -41,11 +41,10 @@ class BlueKerasSequential(BlueMLModel):
         if callbacks is None:
             monitor = "loss"
             if ts_val is not None:
-                monitor = "val_loss"
-            early_stopping = tf.keras.callbacks.EarlyStopping(
-                monitor=monitor, patience=early_stopping_patience, mode="min"
-            )
-            callbacks = [early_stopping]
+                early_stopping = keras.callbacks.EarlyStopping(
+                    monitor=monitor, patience=early_stopping_patience, mode="min"
+                )
+                callbacks = [early_stopping]
 
         xy_train = self.window(
             train_features.values,
@@ -107,12 +106,12 @@ class BlueKerasFunctional(BlueMLModel):
     def compile(self, func_model):
         self.model = func_model
         self.n_outputs = len(self.model.outputs)
-        self.output_names = self.model.output_names
-        # loss = {n: tf.losses.MeanSquaredError() for n in self.output_names}
-        loss = [tf.losses.MeanSquaredError()] * self.n_outputs
-        optimizer = tf.optimizers.Adam()
-        # metrics = {n: tf.metrics.MeanAbsoluteError() for n in self.output_names}
-        metrics = [tf.metrics.MeanAbsoluteError()] * self.n_outputs
+        # loss = {n: keras.losses.MeanSquaredError() for n in self.output_names}
+        loss = [keras.losses.MeanSquaredError()] * self.n_outputs
+        optimizer = keras.optimizers.Adam()
+        # metrics = {n: keras.metrics.MeanAbsoluteError() for n in self.output_names}
+        metrics = [keras.metrics.MeanAbsoluteError()] * self.n_outputs
+        metrics = [tf.keras.metrics.MeanAbsoluteError()] * self.n_outputs
 
         self.model.compile(loss=loss, optimizer=optimizer, metrics=metrics)
 

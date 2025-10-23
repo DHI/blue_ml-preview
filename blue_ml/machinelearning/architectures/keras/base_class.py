@@ -2,7 +2,6 @@ from typing import Optional, Union
 
 import keras  # type: ignore
 import numpy as np
-import tensorflow as tf  # type: ignore
 from xarray import Dataset
 
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel

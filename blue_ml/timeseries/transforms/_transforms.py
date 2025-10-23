@@ -1362,21 +1362,21 @@ class DropEmptyAttrs(GenericVariableTransformer):
         """
 
         raise NotImplementedError("Need to remove '_ds' calls from this transformation")
-        ts_out = X.copy()
-        for data_var in ts_out._ds.data_vars:
-            attrs = ts_out._ds[data_var].attrs
+        # ts_out = X.copy()
+        # for data_var in ts_out._ds.data_vars:
+        #     attrs = ts_out._ds[data_var].attrs
 
-            for k in list(attrs.keys()):
-                if attrs[k] is None:
-                    if self.replacevalue:
-                        ts_out._ds[data_var].attrs[k] = self.replacevalue
-                    else:
-                        del attrs[k]
-        for k in list(ts_out._ds.attrs.keys()):
-            if ts_out._ds.attrs[k] is None:
-                if self.replacevalue:
-                    ts_out._ds.attrs[k] = self.replacevalue
-                else:
-                    del ts_out._ds.attrs[k]
+        #     for k in list(attrs.keys()):
+        #         if attrs[k] is None:
+        #             if self.replacevalue:
+        #                 ts_out._ds[data_var].attrs[k] = self.replacevalue
+        #             else:
+        #                 del attrs[k]
+        # for k in list(ts_out._ds.attrs.keys()):
+        #     if ts_out._ds.attrs[k] is None:
+        #         if self.replacevalue:
+        #             ts_out._ds.attrs[k] = self.replacevalue
+        #         else:
+        #             del ts_out._ds.attrs[k]
 
-        return ts_out
+        # return ts_out

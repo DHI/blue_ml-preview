@@ -26,7 +26,7 @@ class MLUtilsMixin:
 
     @property
     def is_fit(self) -> bool:
-        return self._train_ts is None
+        return self._train_ts is not None
 
     @property
     def train_pct(self) -> float:
@@ -66,6 +66,10 @@ class BlueMLModel(ABC, MLUtilsMixin):
     ):
         self.train_test_split(ts)
 
+        # Ensure _train_ts is not None after splitting
+        if self._train_ts is None:
+            raise ValueError("Training data is None after train_test_split")
+
         self._target_names = self._train_ts.targets.names
         self._feature_names = self._train_ts.features.names
         # Onnx requires dtypes
@@ -81,7 +85,7 @@ class BlueMLModel(ABC, MLUtilsMixin):
         if y_.shape[1] == 1:
             y_ = y_.ravel()
 
-        self.model.fit(X=X_, y=y_)
+        self.model.fit(X=X_, y=y_)  # type: ignore[attr-defined]
 
     def _set_ts_for_prediction(
         self, ts: None | Timeseries, use_test: bool
@@ -99,6 +103,8 @@ class BlueMLModel(ABC, MLUtilsMixin):
             else:
                 raise ValueError("'_test_ts' is None")
         else:
+            if ts is None:
+                raise ValueError("No series was passed.")
             return_ts = ts
 
         if isinstance(return_ts, Timeseries):
@@ -119,12 +125,12 @@ class BlueMLModel(ABC, MLUtilsMixin):
         # our implementation. Then, sklearn require a specific formatting
         # that X_ is not following. We should look into how: TransformerMixin and
         # _SetOutputMixin are being used.
-        if self._use_rfecv:
-            estimator_ = self.model.estimator_
-            transform = self.model._transform
+        if self._use_rfecv:  # type: ignore[attr-defined]
+            estimator_ = self.model.estimator_  # type: ignore[attr-defined]
+            transform = self.model._transform  # type: ignore[attr-defined]
             pred_values = estimator_.predict(transform(X_))
         else:
-            pred_values = self.model.predict(X_)
+            pred_values = self.model.predict(X_)  # type: ignore[attr-defined]
 
         pred_as_da = self._convert_numpy_to_dataarray(pred_values, ts_features.time)
 
@@ -212,9 +218,9 @@ class BlueMLModel(ABC, MLUtilsMixin):
         return len(self._feature_names)
 
     @property
-    def target_names(self) -> int:
+    def target_names(self) -> list[str]:
         return self._target_names
 
     @property
-    def feature_names(self) -> int:
+    def feature_names(self) -> list[str]:
         return self._feature_names

@@ -1,4 +1,4 @@
-from typing import Dict, List, Tuple, Self, Optional
+from typing import Dict, List, Tuple, Self, Optional, cast, Any
 
 from tensorflow.keras import Input, Model, Sequential  # type: ignore
 from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
@@ -22,13 +22,15 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
         return EdgeType.One
     elif edge in ["n", "N"]:
         return EdgeType.N
-    elif edge in [EdgeType.N, EdgeType.One]:
-        return edge
+    elif edge == EdgeType.N:
+        return EdgeType.N
+    elif edge == EdgeType.One:
+        return EdgeType.One
     else:
         raise ValueError(f"Invalid edge element '{edge}', should be one of ['1', 'N']")
 
 
-def _process_kwargs(units: List[int] | Tuple[int] | int, **kwargs):
+def _process_kwargs(units: List[int] | Tuple[int] | int, **kwargs) -> List[Dict[str, Any]]:
     """Converts kwargs to a list of dicts with the same length as `units`
 
     Parameters
@@ -130,6 +132,8 @@ def _functional_model(
                 Input(shape=(n_features,), name="input_{0}".format(i))
                 for i in range(n_targets)
             ]
+        else:
+            raise ValueError(f"Unsupported edge type: {edge}")
 
     def intermediate_step(
         previous_edges, edge, n_targets, layer_args, step_no
@@ -266,7 +270,7 @@ class BlueDense(BlueKerasFunctional):
             **kwargs,
         )
 
-        self.tree = self._parse_tree(edges)
+        self.tree = [edge.name for edge in self._parse_tree(edges)]
         super().__init__()
 
     def _parse_tree(
@@ -283,14 +287,14 @@ class BlueDense(BlueKerasFunctional):
                 )
             return [parse_edge_type(edge) for edge in edges]
 
-    def compile(self, series: Timeseries) -> None:
+    def compile_from_series(self, series: Timeseries) -> None:
         # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
         self._target_names = series.targets.names
         self._feature_names = series.features.names
 
         func_model = _functional_model(
             list_of_kwargs=self.seq_model_kwargs,
-            edges=self.tree,
+            edges=cast(List[EdgeType], [parse_edge_type(edge) for edge in self.tree]),
             n_targets=self.n_targets,
             n_features=self.n_features,
         )
@@ -307,7 +311,7 @@ class BlueDense(BlueKerasFunctional):
         early_stopping_patience=2,
     ):
         self.train_test_split(ts)
-        self.compile(ts)
+        self.compile_from_series(ts)
 
         super().fit(
             ts=ts,
@@ -336,7 +340,7 @@ class BlueDense(BlueKerasFunctional):
             New instance of BlueDense with the added layer
         """
 
-        self.tree.append(edge_type)
+        self.tree.append(edge_type.name)
         self.seq_model_kwargs.append(
             {
                 "units": units,

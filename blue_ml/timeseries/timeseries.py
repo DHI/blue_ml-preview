@@ -653,11 +653,15 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         # Write - try netCDF4 engine first, fall back to scipy if it fails
         try:
-            ds.to_netcdf(filename, engine="netcdf4")
+            ds.to_netcdf(filename, engine="netcdf4", **kwargs)
         except RuntimeError as e:
             if "NetCDF: HDF error" in str(e):
                 # Fall back to scipy engine when netCDF4/HDF5 compatibility issues occur
-                ds.to_netcdf(filename, engine="scipy")
+                # Clear encoding to avoid compatibility issues with scipy/NETCDF3
+                ds_clean = ds.copy()
+                for var in ds_clean.variables:
+                    ds_clean[var].encoding.clear()
+                ds_clean.to_netcdf(filename, engine="scipy", format="NETCDF3_64BIT")
             else:
                 raise
 

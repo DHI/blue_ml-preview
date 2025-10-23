@@ -21,19 +21,24 @@ class NumericalModelResults(BlueMLModel):
         else:
             self._reference_item = item
 
-    def fit(self, series: Timeseries):
+    def fit(self, ts: Timeseries):
         pass
 
-    def predict(self, series: Timeseries) -> Timeseries:
+    def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False) -> Timeseries:
+        # Use the provided ts parameter, defaulting to the internal test set if needed
+        series = ts if ts is not None else getattr(self, '_test_ts', None)
+        if series is None:
+            raise ValueError("No timeseries provided for prediction")
+            
         if self._reference_item in series.names:
-            ts = series.copy()
-            prediction = ts[self._reference_item]
+            result_ts = series.copy()
+            prediction = result_ts[self._reference_item]
             prediction.name = series.targets.names[0]
-            ts = ts.drop(series.targets.names)
-            ts.add_targets(prediction)
+            result_ts = result_ts.drop(series.targets.names)
+            result_ts.add_targets(prediction)
             horizon = len(series.targets.names) - 1
             if horizon > 0:
-                ts = ts.set_multihorizon_target(horizon)
-            return ts
+                result_ts = result_ts.set_multihorizon_target(horizon)
+            return result_ts
         else:
             raise ValueError("Reference variable not found")

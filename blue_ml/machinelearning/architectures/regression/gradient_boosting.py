@@ -1,5 +1,5 @@
 from itertools import combinations
-from typing import List, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 import numpy as np
 import optuna
@@ -116,14 +116,14 @@ def get_index_tuples_for_training(
 
 
 class BlueGBoost(BlueRegressionModel):
-    def _initialize_model(
-        self,
-        gb_params: dict = {},
-        *,
-        multi_output: bool = False,
-        use_rfecv: bool = False,
-        rfecv_params: dict = {},
-    ):
+    def _initialize_model(self, params: Optional[dict] = None):
+        # Extract parameters with defaults
+        all_params = params or {}
+        gb_params = all_params.get('gb_params', {})
+        multi_output = all_params.get('multi_output', False)
+        use_rfecv = all_params.get('use_rfecv', False)
+        rfecv_params = all_params.get('rfecv_params', {})
+        
         self._use_rfecv = use_rfecv
         estimator = GradientBoostingRegressor(**gb_params)
         if multi_output:
@@ -221,16 +221,16 @@ class BlueGBoost(BlueRegressionModel):
 
 
 class BlueHGBoost(BlueRegressionModel):
-    def _initialize_model(
-        self,
-        gb_params: dict = {},
-        *,
-        multi_output: bool = False,
-        use_rfecv: bool = False,
-        rfecv_params: dict = {},
-    ):
+    def _initialize_model(self, params: Optional[dict] = None):
+        # Extract parameters with defaults
+        all_params = params or {}
+        gb_params = all_params.get('gb_params', {})
+        multi_output = all_params.get('multi_output', False)
+        use_rfecv = all_params.get('use_rfecv', False)
+        rfecv_params = all_params.get('rfecv_params', {})
+        
         self._use_rfecv = use_rfecv
-        estimator = GradientBoostingRegressor(**gb_params)
+        estimator = HistGradientBoostingRegressor(**gb_params)
         if multi_output:
             estimator = MultiOutputRegressor(estimator)
 

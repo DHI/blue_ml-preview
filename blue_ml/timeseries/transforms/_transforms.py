@@ -1,4 +1,4 @@
-from typing import Callable, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -283,7 +283,7 @@ class DeLagTargets(LimitedVariableTransformer):
         self.target_base_name = target_base_name
         self.suffix = suffix
 
-    def fit(self, x: Timeseries, y=None, fixed_names=False, **params):
+    def fit(self, x: Any = None, y: Any = None, **params):
         raise NotImplementedError("DeLagTargets does not support fit")
 
     def transform(self, x: Timeseries, **params):
@@ -948,7 +948,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
                     out[key] = self.method_args[key]
             return out
 
-    def fit(self, x: Timeseries, fixed_names=False, **params):
+    def fit(self, x: Any = None, y: Any = None, **params):
         """
         Fit the transformer to the data.
 
@@ -965,9 +965,11 @@ class _SkScalerWrapper(GenericVariableTransformer):
             Additional fit parameters.
         """
 
+        fixed_names = params.get('fixed_names', False)
         self._fixed_names = fixed_names
         items = self._get_items_to_transform(x)
         self._set_item_method(x, items)
+        return self
 
     def transform(self, x: Timeseries, **params):
         """
@@ -1262,12 +1264,12 @@ class CastTransformer(GenericVariableTransformer):
             ) from e
         return a2
 
-    def transform(self, ts: Timeseries, y=None):
+    def transform(self, x, **params):
         """
         Casts array X.
         """
-        X_out = self._cast(ts, "X")
-        return Timeseries(X_out, features=ts.features.names, targets=ts.targets.names)
+        X_out = self._cast(x, "X")
+        return Timeseries(X_out, features=x.features.names, targets=x.targets.names)
 
 
 class DropEmptyAttrs(GenericVariableTransformer):

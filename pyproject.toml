@@ -40,9 +40,14 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 
-[project.optional-dependencies]
-dev = ["pytest", "black"]
-
+[dependency-groups]
+dev = [
+    "pytest", 
+    "black", 
+    "ipykernel>=6.29.5", 
+    "pip>=24.2", 
+    "ruff>=0.6.2"
+]
 test = [
     "pytest",
     "pytest-cov",
@@ -51,6 +56,9 @@ test = [
     "darts",
     "optuna",
     "ruff==0.8.*",
+    "pandas-stubs",
+    "types-seaborn",
+    "scipy-stubs",
 ]
 
 notebooks = ["jupyter"]
@@ -59,6 +67,3 @@ notebooks = ["jupyter"]
 [project.urls]
 "Homepage" = "https://github.com/DHI/blue.ml"
 "Bug Tracker" = "https://github.com/DHI/blue.ml/issues"
-
-[tool.uv]
-dev-dependencies = ["ipykernel>=6.29.5", "pip>=24.2", "pytest", "ruff>=0.6.2"]

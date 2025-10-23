@@ -659,9 +659,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 # Fall back to scipy engine when netCDF4/HDF5 compatibility issues occur
                 # Clear encoding to avoid compatibility issues with scipy/NETCDF3
                 ds_clean = ds.copy()
-                for var in ds_clean.variables:
-                    ds_clean[var].encoding.clear()
-                ds_clean.to_netcdf(filename, engine="scipy", format="NETCDF3_64BIT")
+                # Build encoding dict with empty dicts for all variables to prevent
+                # xarray from adding incompatible encoding (like endian='big')
+                encoding_dict = {var: {} for var in ds_clean.variables}
+                ds_clean.to_netcdf(
+                    filename, engine="scipy", format="NETCDF3_64BIT", encoding=encoding_dict
+                )
             else:
                 raise
 

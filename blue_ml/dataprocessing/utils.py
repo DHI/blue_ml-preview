@@ -14,6 +14,34 @@ from blue_ml.dataprocessing.variables import variable_dictionary
 from blue_ml._utils import warn
 
 
+def create_column_shorthand(variable_name: str) -> str:
+    """Create a shortened version of variable names by extracting content from parentheses
+    or creating abbreviations from the full name.
+    
+    Parameters
+    ----------
+    variable_name : str
+        Full variable name
+        
+    Returns
+    -------
+    str
+        Shortened variable name
+    """
+    # First try to extract from parentheses
+    parentheses_content = extract_parentheses(variable_name)
+    if parentheses_content:
+        return parentheses_content[0]
+    
+    # If no parentheses, create abbreviation from first letters of words
+    words = variable_name.split()
+    if len(words) > 1:
+        return ''.join(word[0].upper() for word in words if word)
+    
+    # If single word, return first 3-4 characters
+    return variable_name[:4].upper()
+
+
 def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):
     path_to_file = f"{folder}{filename}.{format}"
     return os.path.isfile(path_to_file)
@@ -116,22 +144,14 @@ def write_dataset_as_dataframe(
     if short_varname:
         df.columns = pd.MultiIndex.from_tuples(
             [
-                (model_alias, create_column_shorthand(variable_name))
-                for model_alias, variable_name in df.columns
+                (col[0], create_column_shorthand(col[1]))
+                for col in df.columns
             ]
         )
 
     df.columns.names = ["model", "variable"]
 
     return df.dropna(axis=1, how="all")
-
-
-def create_column_shorthand(text: str) -> str:
-    # Use regex to find all substrings within parentheses and following optional characters
-    matches = extract_parentheses(text)
-    substring = ["".join(match) for match in matches][0]
-    return substring.replace("{", "").replace("}", "")
-
 
 def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
     melted_data = (
@@ -142,7 +162,7 @@ def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
         .dropna()
     )
     melted_data["magnitude"] = melted_data["variable"].apply(
-        lambda x: variable_dictionary[x]["magnitude"].name  # type: ignore[index]
+        lambda x: variable_dictionary[x]["magnitude"].name if variable_dictionary[x]["magnitude"] is not None else "Unknown"  # type: ignore[index,union-attr]
     )
 
     return melted_data
@@ -224,10 +244,10 @@ def filter_important_variables_by_pca(
     verbose: Optional[bool] = False,
 ):
     if isinstance(X, DartsTimeSeries):
-        X = X.pd_dataframe()
+        X = X.pd_dataframe()  # type: ignore[attr-defined]
 
     pca = PCA(n_components=n_pca_components)
-    pca.fit(X)
+    pca.fit(X)  # type: ignore[arg-type]
 
     if verbose:
         print("\n> PC explained variance ratio:")
@@ -323,6 +343,9 @@ def replace_short_sequences(
 
 
 def plot_variables_by_model(df: pd.DataFrame):
+    if not isinstance(df.columns, pd.MultiIndex):
+        raise ValueError("DataFrame must have MultiIndex columns")
+    
     models, variables = df.columns.levels
 
     fig, axes = plt.subplots(

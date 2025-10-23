@@ -1,6 +1,6 @@
 import numpy as np
 import onnx
-from onnxruntime import InferenceSession
+from onnxruntime import InferenceSession  # type: ignore[import-untyped]
 from skl2onnx import to_onnx  # type: ignore[import-untyped]
 from skl2onnx.common.data_types import FloatTensorType  # type: ignore[import-untyped]
 from sklearn.base import BaseEstimator  # type: ignore[import-untyped]

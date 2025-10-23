@@ -26,12 +26,12 @@ import numpy as np
 import onnx
 import pandas as pd
 import xarray as xr
-from keras.src.models.functional import Functional
-from keras.src.models.sequential import Sequential
-from keras.src.saving import saving_lib
+from keras.src.models.functional import Functional  # type: ignore[import-untyped]
+from keras.src.models.sequential import Sequential  # type: ignore[import-untyped]
+from keras.src.saving import saving_lib  # type: ignore[import-untyped]
 from onnx import ModelProto
-from sklearn.base import BaseEstimator
-from sklearn.pipeline import Pipeline
+from sklearn.base import BaseEstimator  # type: ignore[import-untyped]
+from sklearn.pipeline import Pipeline  # type: ignore[import-untyped]
 
 
 def get_version():

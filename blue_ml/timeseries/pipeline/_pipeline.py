@@ -1,5 +1,5 @@
-from sklearn.pipeline import Pipeline
-from sklearn.utils._set_output import ADAPTERS_MANAGER, _wrap_method_output, get_columns
+from sklearn.pipeline import Pipeline  # type: ignore[import-untyped]
+from sklearn.utils._set_output import ADAPTERS_MANAGER, _wrap_method_output, get_columns  # type: ignore[import-untyped]
 
 from blue_ml.io._io import ZipIO
 from blue_ml.timeseries import Timeseries, TimeseriesData

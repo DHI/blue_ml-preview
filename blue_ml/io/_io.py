@@ -154,7 +154,8 @@ class SerializeKerasModel(_EncodeDecode):
 
     def decode(dct, zipf):
         """Finds the filename of the model in the zip file and loads it
-        and replace the filename entry with the actual deserialized object"""
+        and replace the filename entry with the actual deserialized object
+        """
         filepath = dct.pop(_EncodeDecode.KERASMODEL).split(_EncodeDecode.MODELPATH)[1]
         with zipf.open(filepath, "r") as fopen:
             byte_io = BytesIO(fopen.read())
@@ -190,7 +191,8 @@ class SerializeOnnxModel(_EncodeDecode):
 
     def decode(dct, zipf):
         """Finds the filename of the model in the zip file and loads it
-        and replace the filename entry with the actual deserialized object"""
+        and replace the filename entry with the actual deserialized object
+        """
         filepath = dct.pop(_EncodeDecode.ONNXMODEL).split(_EncodeDecode.MODELPATH)[1]
         with zipf.open(filepath, "r") as fopen:
             byte_io = BytesIO(fopen.read())
@@ -368,7 +370,8 @@ class BlueDecoder(json.JSONDecoder):
 
 class ZipIO:
     """Class to handle zip files.
-    Can pack multiple objects in a zip file + some meta data."""
+    Can pack multiple objects in a zip file + some meta data.
+    """
 
     @staticmethod
     def verify_zip(zipfilestream):

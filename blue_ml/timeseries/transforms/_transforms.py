@@ -321,7 +321,6 @@ class DeLagTargets(LimitedVariableTransformer):
 
     def _to_forecast_dataframe(self, ts_pred_T):
         """Convert the forecasted targets to a dataframe with the time axis extended"""
-
         # Prelim
         n_targets = ts_pred_T.n_items
         split_item = self.target_base_name + self.suffix
@@ -425,7 +424,7 @@ class FFTHarmonics(LimitedVariableTransformer):
         Required minimal horizontal distance (>= 1) in samples between neighbouring peaks, by default 200
         `scipy.signal.find_peaks` kwarg
 
-    See also
+    See Also
     --------
     :class:`scipy.signal.find_peaks`
 
@@ -682,7 +681,7 @@ class Scale(GenericVariableTransformer):
     method : str, optional
         Currently only supports "minmax"
 
-    See also
+    See Also
     --------
     :class:`sklearn.preprocessing.MinMaxScaler`
     """
@@ -778,7 +777,7 @@ class Resample(_SampleTransformer):
         Method to use for resampling, by default "mean"
         Supported methods include "mean", "sum", "max", "min", "median", "std", "first", "last"
 
-    See also
+    See Also
     --------
     :class:`pandas.DataFrame.resample`
     """
@@ -1039,7 +1038,6 @@ class _SkScalerWrapper(GenericVariableTransformer):
         **params : dict
             Additional fit parameters.
         """
-
         fixed_names = params.get("fixed_names", False)
         self._fixed_names = fixed_names
         items = self._get_items_to_transform(x)
@@ -1063,7 +1061,6 @@ class _SkScalerWrapper(GenericVariableTransformer):
         x_out : Timeseries
             Transformed samples.
         """
-
         x_out = self._replace_ts_values(x.copy())
         return x_out
 
@@ -1294,7 +1291,8 @@ class RobustScaler(_SkScalerWrapper):
     learning estimators. Typically this is done by removing the mean and
     scaling to unit variance. However, outliers can often influence the sample
     mean / variance in a negative way. In such cases, using the median and the
-    interquartile range often give better results."""
+    interquartile range often give better results.
+    """
 
     def __init__(
         self,
@@ -1371,7 +1369,6 @@ class DropEmptyAttrs(GenericVariableTransformer):
         """
         Casts array X.
         """
-
         raise NotImplementedError("Need to remove '_ds' calls from this transformation")
         # ts_out = X.copy()
         # for data_var in ts_out._ds.data_vars:

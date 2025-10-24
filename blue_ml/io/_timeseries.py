@@ -11,8 +11,8 @@ def write_ds(ds: xr.Dataset, filename, features, targets, **kwargs):
     ds : xarray.Dataset
         Dataset to write
     filename : str
-        Output filepath"""
-
+        Output filepath
+    """
     # We need to add the _vartype attribute to the data variables
     # in order for the .read() function to work properly
     # We save  target/feature tags as a _vartype attribute
@@ -47,8 +47,8 @@ def read_ds(filename, force_unspecified=None, drop_tags=True, **kwargs):
     Returns
     -------
     xarray.Dataset
-        Dataset read from file"""
-
+        Dataset read from file
+    """
     ds = xr.open_dataset(filename, **kwargs)
 
     # Reverse string attribures to boolean attributes

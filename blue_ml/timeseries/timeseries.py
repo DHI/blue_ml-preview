@@ -133,7 +133,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     Examples
     --------
-
     >>> np.random.seed(0)
     >>> features = np.random.randn(10, 3)
     >>> targets = np.random.rand(10, 1)
@@ -635,7 +634,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             Additional keyword arguments to be passed to the writer
             See `xarray.Dataset.to_netcdf`
         """
-
         # We need to add the _vartype attribute to the data variables
         # in order for the .read() function to work properly
         # We save  target/feature tags as a _vartype attribute
@@ -996,7 +994,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     def set_item_attrs(self, new_attrs: Dict[str, dict]) -> None:
         """Set metadata for items in Timeseries."""
-
         feature_attrs = {k: v for k, v in new_attrs.items() if k in self.features.names}
         self.features.update_item_attrs(feature_attrs)
 

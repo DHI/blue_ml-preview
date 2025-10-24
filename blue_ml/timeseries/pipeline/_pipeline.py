@@ -121,7 +121,6 @@ class BlueAdapter:
         updated_container : container
             Container with new names.
         """
-
         # X._names = columns
         return X
 
@@ -138,7 +137,6 @@ class BlueAdapter:
         stacked_Xs : container
             Stacked containers.
         """
-
         raise NotImplementedError("hstack is not implemented for Timeseries")
 
 
@@ -149,7 +147,8 @@ class BluePipeline(Pipeline):
     """Pipeline of transforms with a final estimator, wrapping the scikit-learn
     :class:`sklearn.pipeline.Pipeline` class.
     Unique features of the :class:`BluePipeline` class include:
-    - Timeseries-aware transformations: The pipeline can handle Timeseries objects"""
+    - Timeseries-aware transformations: The pipeline can handle Timeseries objects
+    """
 
     def __init__(self, steps, *, memory=None, verbose=False):
         """Pipeline of transforms with a final estimator, wrapping the scikit-learn

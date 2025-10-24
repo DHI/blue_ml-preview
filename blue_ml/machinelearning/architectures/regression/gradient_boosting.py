@@ -78,7 +78,6 @@ def get_index_tuples_for_training(
         List[Tuple[int, ...]]
             Filtered combinations with balanced element distribution
         """
-
         lengths = sorted({len(tup) for tup in all_combinations})
 
         filtered_combinations = []
@@ -192,7 +191,6 @@ class BlueGBoost(BlueRegressionModel):
         ValueError
             If estimator type is not supported
         """
-
         if isinstance(estimator, MultiOutputRegressor):
             feature_importances = []
             for est in cast(list[GradientBoostingRegressor], estimator.estimators_):
@@ -222,7 +220,6 @@ class BlueGBoost(BlueRegressionModel):
         n_iters : int, optional
             Number of optimization trials to run, by default 100
         """
-
         X_ = series.features.values
         y_ = series.targets.values
         if y_.shape[1] == 1:
@@ -340,7 +337,6 @@ class BlueHGBoost(BlueRegressionModel):
         ValueError
             If estimator type is not supported
         """
-
         if isinstance(estimator, MultiOutputRegressor):
             feature_importances = []
             for est in cast(list[HistGradientBoostingRegressor], estimator.estimators_):
@@ -370,7 +366,6 @@ class BlueHGBoost(BlueRegressionModel):
         n_iters : int, optional
             Number of optimization trials to run, by default 100
         """
-
         X_ = series.features.values
         y_ = series.targets.values
         if y_.shape[1] == 1:

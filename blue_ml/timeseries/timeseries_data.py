@@ -267,7 +267,6 @@ class TimeseriesData(
         unchanged : Optional[Union[str, List[str]]], optional
             attributes that should not be changed in the target item, by default ["name"]
         """
-
         if unchanged is None:
             unchanged = ["name"]
         elif isinstance(unchanged, str):

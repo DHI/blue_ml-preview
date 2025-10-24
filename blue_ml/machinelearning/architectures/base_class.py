@@ -251,6 +251,7 @@ class BlueMLModel(ABC, MLUtilsMixin):
     @staticmethod
     def read(filename: str) -> "BlueMLModel":
         """Read a `BlueMLModel` from a file
+
         Parameters
         ----------
         filename : str
@@ -266,7 +267,6 @@ class BlueMLModel(ABC, MLUtilsMixin):
         ValueError
             If the object loaded from the file is not a `BlueMLModel`
         """
-
         with open(filename, "rb"):
             obj = ZipIO.read_zip(filename)["blue_ml_model"]
         if not isinstance(obj, (BlueMLModel)):

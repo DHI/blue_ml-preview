@@ -78,7 +78,6 @@ class BlueKerasSequential(BlueMLModel):
         ValueError
             If training data is None after train_test_split
         """
-
         self.train_test_split(ts)
 
         # Ensure _train_ts is not None after splitting
@@ -138,7 +137,6 @@ class BlueKerasSequential(BlueMLModel):
         Timeseries
             Time series with features and predicted targets
         """
-
         ts_feat = self._set_ts_for_prediction(ts, use_test)
         # Create windowed dataset
         ts_window = self.window.make_dataset(ts_feat.values, shuffle=False)
@@ -207,7 +205,6 @@ class BlueKerasFunctional(BlueMLModel):
         func_model : keras.Model
             Functional Keras model to compile
         """
-
         self.model = func_model
         self.n_outputs = len(self.model.outputs)
 
@@ -257,7 +254,6 @@ class BlueKerasFunctional(BlueMLModel):
         ValueError
             If training data is None after train_test_split
         """
-
         self.train_test_split(ts)
 
         # Ensure _train_ts is not None after splitting
@@ -340,7 +336,6 @@ class BlueKerasFunctional(BlueMLModel):
         Timeseries
             Time series with features and predicted targets
         """
-
         ts_feat = self._set_ts_for_prediction(ts, use_test)
 
         X_ = ts_feat.values
@@ -378,7 +373,6 @@ class BlueKerasFunctional(BlueMLModel):
         Image
             Keras model plot showing layer structure and connections
         """
-
         return keras.utils.plot_model(
             self.model, show_shapes=True, show_layer_names=True, rankdir="TB"
         )

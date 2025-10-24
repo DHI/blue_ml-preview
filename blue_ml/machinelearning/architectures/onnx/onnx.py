@@ -41,7 +41,6 @@ class _OnnxEstimator:
         np.ndarray
             Model predictions
         """
-
         session = InferenceSession(self.onnx.SerializeToString())
         # TODO: check item_type
         pred = session.run(None, {"X": series})[0]
@@ -104,7 +103,6 @@ class BlueOnnx(BlueMLModel):
         ValueError
             If model is not fitted or features have incompatible dtypes
         """
-
         cls.validate_input_model(model)
 
         # Input shape (time, feautres) for ONNX
@@ -136,7 +134,6 @@ class BlueOnnx(BlueMLModel):
         NotImplementedError
             Always raised as ONNX models cannot be trained
         """
-
         raise NotImplementedError("ONNX models do not support fit method.")
 
     def to_file(self, path: str) -> None:
@@ -147,7 +144,6 @@ class BlueOnnx(BlueMLModel):
         path : str
             Path to save the ONNX model
         """
-
         with open(path, "wb") as f:
             f.write(self.model.onnx.SerializeToString())
 
@@ -165,7 +161,6 @@ class BlueOnnx(BlueMLModel):
         BlueOnnx
             Loaded ONNX model instance
         """
-
         onnx_model = onnx.load(path)
 
         return cls(onnx_model)
@@ -192,7 +187,6 @@ class BlueOnnx(BlueMLModel):
         ValueError
             If features have inconsistent dtypes or are not float32
         """
-
         features_dtypes = blueml_model._feature_dtypes
 
         features_dtype_unique = set(features_dtypes.values())
@@ -227,7 +221,6 @@ class BlueOnnx(BlueMLModel):
         ValueError
             If model is not fitted
         """
-
         if not isinstance(model, BlueMLModel):
             raise TypeError("model must be an instance of BlueMLModel")
         if not isinstance(getattr(model, "model"), BaseEstimator):

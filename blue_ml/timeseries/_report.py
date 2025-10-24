@@ -220,7 +220,6 @@ class _PrettyReport:
 
     def _repr_multi_(self, css: bool = False) -> str:
         """Create a _repr_ string for both html and plain text"""
-
         if css:
             print_str = self._init_css_()
         else:

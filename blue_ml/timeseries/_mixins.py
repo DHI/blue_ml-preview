@@ -51,7 +51,6 @@ class _BaseFunctionsMixin:
         Time series object
             Deep copy of self
         """
-
         return deepcopy(self)
 
     def __math_op__(self, other, op):
@@ -123,7 +122,6 @@ class _BaseFunctionsMixin:
         bool
             True if the dataset is empty or has no variables
         """
-
         self_protocol = cast("TimeSeriesProtocol", self)
         equals_default_empty_ds = self_protocol._ds.equals(self._empty_ds)
         has_no_variables = len(self_protocol._ds.data_vars) == 0
@@ -169,7 +167,6 @@ class _TSDataFormatMapperMixin:
         ValueError
             If data is not 1D or missing time dimension
         """
-
         if len(xa.dims) > 1:
             raise ValueError("Only 1D data is supported")
 
@@ -199,7 +196,6 @@ class _TSDataFormatMapperMixin:
         ValueError
             If dataset is not 1D or missing time dimension
         """
-
         if len(ds.dims) > 1:
             raise ValueError("Only 1D data is supported")
 
@@ -220,7 +216,6 @@ class _TSDataFormatMapperMixin:
         xr.Dataset
             Converted and validated dataset
         """
-
         ds = mio_ds.to_xarray()
         return self._ds_to_ds(ds)
 
@@ -237,7 +232,6 @@ class _TSDataFormatMapperMixin:
         xr.Dataset
             Converted dataset
         """
-
         xa = mio_da.to_xarray()
         return self._xa_to_ds(xa)
 
@@ -255,7 +249,6 @@ class _TSDataFormatMapperMixin:
         xr.Dataset
             Converted dataset
         """
-
         df.index.name = "time"
         return df.to_xarray()
 
@@ -281,7 +274,6 @@ class _TSDataFormatMapperMixin:
         xr.Dataset
             Converted dataset
         """
-
         df = pd.DataFrame(data, columns=names, index=index)
         return self._df_to_ds(df)
 
@@ -298,7 +290,6 @@ class _TSDataFormatMapperMixin:
         xr.Dataset
             Converted dataset
         """
-
         df = pd_series.to_frame()
         return self._df_to_ds(df)
 
@@ -342,7 +333,6 @@ class _TSDataFormatMapperMixin:
         UserWarning
             If names or time are provided for already-named/indexed data
         """
-
         if ((not isinstance(data, self._UNNAMED_TYPES)) and (names is not None)) or (
             isinstance(data, pd.Series) and data.name is not None and names is not None
         ):
@@ -418,7 +408,6 @@ class _TSDataFormatMapperMixin:
         list of str
             Variable names, or ["unnamed"] if not available
         """
-
         if isinstance(data, mikeio.Dataset):
             return data.names
         elif isinstance(data, mikeio.DataArray):
@@ -452,7 +441,6 @@ class _DataPropertiesMixin:
         int
             Number of items
         """
-
         return len(cast("TimeSeriesProtocol", self).names)  # type: ignore[attr-defined]
 
     @property
@@ -464,7 +452,6 @@ class _DataPropertiesMixin:
         int
             Number of time steps
         """
-
         return len(cast("TimeSeriesProtocol", self).time)  # type: ignore[attr-defined]
 
     @property
@@ -476,7 +463,6 @@ class _DataPropertiesMixin:
         np.ndarray
             Array of shape (n_time, n_items) containing all values
         """
-
         ds = cast("TimeSeriesProtocol", self).as_xarray()  # type: ignore[attr-defined]
         if isinstance(ds, xr.DataArray):
             return ds.T.values
@@ -495,7 +481,6 @@ class _DataPropertiesMixin:
         pd.DatetimeIndex
             Time index for the time series
         """
-
         ds = cast("TimeSeriesProtocol", self).as_xarray()  # type: ignore[attr-defined]
         return pd.DatetimeIndex(ds.time)
 
@@ -508,7 +493,6 @@ class _DataPropertiesMixin:
         str or None
             Inferred frequency string (e.g., 'H', 'D'), or None if irregular
         """
-
         time_index = cast("TimeSeriesProtocol", self).time  # type: ignore[attr-defined]
         return pd.infer_freq(time_index)
 
@@ -526,7 +510,6 @@ class _DataPropertiesMixin:
         ValueError
             If data is not 2D
         """
-
         values = cast("TimeSeriesProtocol", self).values  # type: ignore[attr-defined]
         shape = values.shape
         if len(shape) != 2:
@@ -544,6 +527,5 @@ class _DataPropertiesMixin:
         pd.DataFrame
             DataFrame with DatetimeIndex and variable columns
         """
-
         ds = cast("TimeSeriesProtocol", self).as_xarray()  # type: ignore[attr-defined]
         return ds.to_dataframe()

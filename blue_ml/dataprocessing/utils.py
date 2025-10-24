@@ -284,7 +284,6 @@ def prune_variables(
     ------
         Warning to remember that there are models chosen by default if no further user input
     """
-
     if not isinstance(priority_models, list):
         priority_models = [priority_models] if priority_models is not None else []
 

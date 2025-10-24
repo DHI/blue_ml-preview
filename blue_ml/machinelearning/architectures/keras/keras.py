@@ -44,7 +44,6 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
     ValueError
         If edge value is not valid
     """
-
     if edge in [1, "1"]:
         return EdgeType.One
     elif edge in ["n", "N"]:
@@ -336,7 +335,6 @@ class BlueDense(BlueKerasFunctional):
         series : Timeseries
             Training time series containing features and targets
         """
-
         # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
         self._target_names = series.targets.names
         self._feature_names = series.features.names
@@ -378,7 +376,6 @@ class BlueDense(BlueKerasFunctional):
         early_stopping_patience : int, optional
             Number of epochs with no improvement before stopping, by default 2
         """
-
         self.train_test_split(ts)
         self.compile_from_series(ts)
 
@@ -403,12 +400,12 @@ class BlueDense(BlueKerasFunctional):
             Number of units in the layer
         activation : str
             Activation function for the layer
+
         Returns
         -------
         BlueDense
             New instance of BlueDense with the added layer
         """
-
         self.tree.append(edge_type.name)
         self.seq_model_kwargs.append(
             {
@@ -428,6 +425,7 @@ class BlueDense(BlueKerasFunctional):
             Number of units in the layer
         activation : str
             Activation function for the layer.
+
         Returns
         -------
         BlueDense
@@ -444,6 +442,7 @@ class BlueDense(BlueKerasFunctional):
             Number of units in the layer
         activation : str
             Activation function for the layer.
+
         Returns
         -------
         BlueDense
@@ -454,6 +453,7 @@ class BlueDense(BlueKerasFunctional):
     @classmethod
     def start_multi(cls):
         """Start a new BlueDense model with one input per target.
+
         Returns
         -------
         BlueDense
@@ -464,6 +464,7 @@ class BlueDense(BlueKerasFunctional):
     @classmethod
     def start_uni(cls):
         """Start a new BlueDense model with a single input shared by all targets.
+
         Returns
         -------
         BlueDense

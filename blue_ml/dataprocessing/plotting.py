@@ -1,7 +1,10 @@
 import matplotlib.pyplot as plt
 import numpy as np
-import plotly.graph_objects as go
-from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+import plotly.graph_objects as go  # type: ignore[import-untyped]
+from statsmodels.graphics.tsaplots import (  # type: ignore[import-untyped]
+    plot_acf,
+    plot_pacf,
+)
 
 from blue_ml.analysis.utils import crosscorrelation
 

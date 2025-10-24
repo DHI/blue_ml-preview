@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import seaborn as sns
 from scipy.optimize import minimize_scalar
@@ -20,7 +21,9 @@ def plot_smooth_curve(
     models_to_compare = [col for col in results.columns if col != ref_item_label]
     rescolumns = []
     for m in models_to_compare:
-        results[rescolname(m)] = results[ref_item_label].values - results[m].values
+        results[rescolname(m)] = np.array(results[ref_item_label]) - np.array(
+            results[m]
+        )
         rescolumns.append(rescolname(m))
 
     melted_results = results[[ref_item_label] + rescolumns].melt(
@@ -37,18 +40,26 @@ def plot_smooth_curve(
 
     for m in models_to_compare:
         res_label = rescolname(m)
-        x_vals = results[ref_item_label].values
-        y_vals = results[res_label].values
+        x_vals = np.asarray(results[ref_item_label].values)
+        y_vals = np.asarray(results[res_label].values)
+
+        # Create wrapper function for optimization that handles keyword arguments
+        def objective_function(h: float) -> float:
+            result = fit_smooth_curve(h, x_vals, y_vals, is_opt=True)
+            # When is_opt=True, it should return a float
+            assert isinstance(result, float), "Expected float return for optimization"
+            return result
+
         h_opt = minimize_scalar(
-            fit_smooth_curve,
-            bounds=(0.2, 0.9),
-            args=(x_vals, y_vals),
+            objective_function,
+            bounds=(0.2, 0.9),  # type: ignore
         )
         if print_h:
             print(m, round(h_opt.x, 3))
-        x_loess, y_loess = fit_smooth_curve(
-            h_opt.x, x_vals, y_vals, is_opt=False, n=500
-        )
+        result = fit_smooth_curve(h_opt.x, x_vals, y_vals, is_opt=False, n=500)
+        # When is_opt=False, it returns a tuple
+        assert isinstance(result, tuple), "Expected tuple return when is_opt=False"
+        x_loess, y_loess = result
         g.ax_joint.plot(x_loess, y_loess, lw=3)
 
     g.ax_joint.axhline(y=0, c="lightgrey", ls="dashed", zorder=-1)

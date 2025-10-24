@@ -1,7 +1,7 @@
 import warnings
 from abc import ABC, abstractmethod
 from copy import deepcopy
-from typing import Optional
+from typing import Any, Dict, List, Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -9,6 +9,7 @@ import xarray as xr
 
 from blue_ml.io._io import ZipIO
 from blue_ml.timeseries import Timeseries
+from blue_ml.timeseries.timeseries_data import TimeseriesData
 
 ONNX_FLOAT_FORMAT = np.float32
 
@@ -17,14 +18,14 @@ class MLUtilsMixin:
     def _initialize_train_test_slices(self, train_pct: float = 0.75):
         if 0 < train_pct <= 1:
             self._train_pct = train_pct
-            self._train_ts = None
-            self._test_ts = None
+            self._train_ts: Optional[Timeseries] = None
+            self._test_ts: Optional[Timeseries] = None
         else:
             raise ValueError("'train_pct' should be a float (0, 1]")
 
     @property
     def is_fit(self) -> bool:
-        return self._train_ts is None
+        return self._train_ts is not None
 
     @property
     def train_pct(self) -> float:
@@ -51,6 +52,15 @@ class MLUtilsMixin:
 
 
 class BlueMLModel(ABC, MLUtilsMixin):
+    # Define expected attributes that subclasses should implement
+    model: Any  # This will be set by subclasses
+    _feature_names: List[str]
+    _target_names: List[str]
+    _feature_dtypes: Dict[Any, Any]  # Keys can be Hashable, values are numpy dtypes
+    _target_dtypes: Dict[Any, Any]  # Keys can be Hashable, values are numpy dtypes
+    _name: str
+    _use_rfecv: bool  # Used by some regression models
+
     @abstractmethod
     def __init__(self):
         pass
@@ -63,6 +73,10 @@ class BlueMLModel(ABC, MLUtilsMixin):
         ts: Timeseries,
     ):
         self.train_test_split(ts)
+
+        # Ensure _train_ts is not None after splitting
+        if self._train_ts is None:
+            raise ValueError("Training data is None after train_test_split")
 
         self._target_names = self._train_ts.targets.names
         self._feature_names = self._train_ts.features.names
@@ -79,11 +93,11 @@ class BlueMLModel(ABC, MLUtilsMixin):
         if y_.shape[1] == 1:
             y_ = y_.ravel()
 
-        self.model.fit(X=X_, y=y_)
+        self.model.fit(X=X_, y=y_)  # type: ignore[attr-defined]
 
     def _set_ts_for_prediction(
         self, ts: None | Timeseries, use_test: bool
-    ) -> Timeseries:
+    ) -> TimeseriesData:
         passed_ts = ts is not None
         if (not passed_ts) and (not use_test):
             raise ValueError("No series was passed.")
@@ -97,12 +111,16 @@ class BlueMLModel(ABC, MLUtilsMixin):
             else:
                 raise ValueError("'_test_ts' is None")
         else:
+            if ts is None:
+                raise ValueError("No series was passed.")
             return_ts = ts
 
         if isinstance(return_ts, Timeseries):
             return return_ts.features
         else:
-            return return_ts
+            # This shouldn't happen in practice given the logic above,
+            # but we need to handle this case for the type checker
+            raise ValueError("Expected Timeseries object")
 
     def predict(
         self, ts: Optional[Timeseries] = None, *, use_test: bool = False
@@ -115,12 +133,12 @@ class BlueMLModel(ABC, MLUtilsMixin):
         # our implementation. Then, sklearn require a specific formatting
         # that X_ is not following. We should look into how: TransformerMixin and
         # _SetOutputMixin are being used.
-        if self._use_rfecv:
-            estimator_ = self.model.estimator_
-            transform = self.model._transform
+        if self._use_rfecv:  # type: ignore[attr-defined]
+            estimator_ = self.model.estimator_  # type: ignore[attr-defined]
+            transform = self.model._transform  # type: ignore[attr-defined]
             pred_values = estimator_.predict(transform(X_))
         else:
-            pred_values = self.model.predict(X_)
+            pred_values = self.model.predict(X_)  # type: ignore[attr-defined]
 
         pred_as_da = self._convert_numpy_to_dataarray(pred_values, ts_features.time)
 
@@ -153,9 +171,9 @@ class BlueMLModel(ABC, MLUtilsMixin):
         output_shape = x.shape
         is_multioutput = len(output_shape) > 1
         if is_multioutput:
-            dims = (dim0, dim1)
+            dims: Union[str, tuple[str, str]] = (dim0, dim1)
             n_output = output_shape[1]
-            coords[dim1] = list(range(n_output))
+            coords[dim1] = pd.Index(range(n_output))
         else:
             dims = dim0
         return xr.DataArray(x, dims=dims, coords=coords)
@@ -208,9 +226,9 @@ class BlueMLModel(ABC, MLUtilsMixin):
         return len(self._feature_names)
 
     @property
-    def target_names(self) -> int:
+    def target_names(self) -> list[str]:
         return self._target_names
 
     @property
-    def feature_names(self) -> int:
+    def feature_names(self) -> list[str]:
         return self._feature_names

@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Dict, List, Self, Tuple
+from typing import Any, Dict, List, Optional, Self, Tuple, cast
 
 from tensorflow.keras import Input, Model, Sequential  # type: ignore
 from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
@@ -21,13 +21,17 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
         return EdgeType.One
     elif edge in ["n", "N"]:
         return EdgeType.N
-    elif edge in [EdgeType.N, EdgeType.One]:
-        return edge
+    elif edge == EdgeType.N:
+        return EdgeType.N
+    elif edge == EdgeType.One:
+        return EdgeType.One
     else:
         raise ValueError(f"Invalid edge element '{edge}', should be one of ['1', 'N']")
 
 
-def _process_kwargs(units: List[int] | Tuple[int] | int, **kwargs):
+def _process_kwargs(
+    units: List[int] | Tuple[int] | int, **kwargs
+) -> List[Dict[str, Any]]:
     """Converts kwargs to a list of dicts with the same length as `units`
 
     Parameters
@@ -91,7 +95,7 @@ def _sequence_model(
 
 def _functional_model(
     list_of_kwargs: List[Dict],
-    edges: List[str],
+    edges: List[EdgeType],
     n_targets: int,
     n_features: int,
 ) -> Model:
@@ -129,10 +133,12 @@ def _functional_model(
                 Input(shape=(n_features,), name="input_{0}".format(i))
                 for i in range(n_targets)
             ]
+        else:
+            raise ValueError(f"Unsupported edge type: {edge}")
 
     def intermediate_step(
         previous_edges, edge, n_targets, layer_args, step_no
-    ) -> List[Layer]:
+    ) -> List[Any]:
         """
         Intermediate layers - there are four paths ([previous step] to [current step])
         - one (1) to many (N) --<==
@@ -153,16 +159,16 @@ def _functional_model(
                     next_edges.append(Dense(name=name, **layer_args)(previous_edges[0]))
         elif edge == EdgeType.One:  # _ to one (1)
             if len(previous_edges) > 1:  # many (N) to one (1)
-                next_edges = Concatenate(axis=1, name=f"step{step_no}_concat")(
+                concatenated = Concatenate(axis=1, name=f"step{step_no}_concat")(
                     [previous_edges[j] for j in range(n_targets)]
                 )
-                next_edges = [Dense(name=basename, **layer_args)(next_edges)]
+                next_edges = [Dense(name=basename, **layer_args)(concatenated)]
             else:  # one (1) to one (1)
                 next_edges = [Dense(name=basename, **layer_args)(previous_edges[0])]
 
         return next_edges
 
-    def final_step(edge, n_targets) -> List[Layer]:
+    def final_step(edge, n_targets) -> List[Any]:
         """
         Final step; will always have N outputs of shape (None, 1)
         """
@@ -255,7 +261,7 @@ class BlueDense(BlueKerasFunctional):
     def __init__(
         self,
         units_per_layer: List[int] = [],
-        edges: List[str] = None,
+        edges: Optional[List[EdgeType]] = None,
         activation: str = "relu",
         **kwargs,
     ):
@@ -265,16 +271,17 @@ class BlueDense(BlueKerasFunctional):
             **kwargs,
         )
 
-        self.tree = self._parse_tree(edges)
         super().__init__()
+
+        self.tree = [edge.name for edge in self._parse_tree(edges)]
 
     def _parse_tree(
         self,
-        edges: List[str] | List[EdgeType],
+        edges: Optional[List[str] | List[EdgeType]],
     ) -> List[EdgeType]:
         n_layers = len(self.seq_model_kwargs)
         if edges is None:
-            return [EdgeType.N] * n_layers
+            return [EdgeType.N] * (n_layers + 1)
         else:
             if len(edges) != n_layers + 1:
                 raise ValueError(
@@ -282,14 +289,14 @@ class BlueDense(BlueKerasFunctional):
                 )
             return [parse_edge_type(edge) for edge in edges]
 
-    def compile(self, series: Timeseries) -> None:
+    def compile_from_series(self, series: Timeseries) -> None:
         # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
         self._target_names = series.targets.names
         self._feature_names = series.features.names
 
         func_model = _functional_model(
             list_of_kwargs=self.seq_model_kwargs,
-            edges=self.tree,
+            edges=cast(List[EdgeType], [parse_edge_type(edge) for edge in self.tree]),
             n_targets=self.n_targets,
             n_features=self.n_features,
         )
@@ -299,14 +306,14 @@ class BlueDense(BlueKerasFunctional):
     def fit(
         self,
         ts: Timeseries,
-        ts_val: Timeseries = None,
+        ts_val: Optional[Timeseries] = None,
         batch_size=32,
         epochs=20,
         callbacks=None,
         early_stopping_patience=2,
     ):
         self.train_test_split(ts)
-        self.compile(ts)
+        self.compile_from_series(ts)
 
         super().fit(
             ts=ts,
@@ -317,7 +324,7 @@ class BlueDense(BlueKerasFunctional):
             early_stopping_patience=early_stopping_patience,
         )
 
-    def _add(self, edge_type: str, units: int, activation: str) -> Self:
+    def _add(self, edge_type: EdgeType, units: int, activation: str) -> Self:
         """Add a layer to the model
 
         Parameters
@@ -335,7 +342,7 @@ class BlueDense(BlueKerasFunctional):
             New instance of BlueDense with the added layer
         """
 
-        self.tree.append(edge_type)
+        self.tree.append(edge_type.name)
         self.seq_model_kwargs.append(
             {
                 "units": units,

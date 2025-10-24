@@ -1,7 +1,7 @@
 LIB = blue_ml
 
 dev-install:
-	uv sync --group dev --group test --group notebooks
+	uv sync --all-groups
 
 test-install:
 	uv sync --group test --no-dev

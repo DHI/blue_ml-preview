@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Union
 
 import pandas as pd
-from sklearn.base import (
+from sklearn.base import (  # type: ignore[import-untyped]
     BaseEstimator,
     OneToOneFeatureMixin,
     TransformerMixin,
@@ -76,12 +76,12 @@ class _VariableTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, Transformer
         return self
 
     @abstractmethod
-    def transform(self, x, **params):
+    def transform(self, x, **params) -> Any:
         pass
 
     def _check_features_format_(self, x: Union[pd.DataFrame, Timeseries]):
         if isinstance(x, pd.DataFrame):
-            self.feature_names_in_ = x.columns
+            self.feature_names_in_ = x.columns.tolist()
         elif isinstance(x, Timeseries) | isinstance(x, TimeseriesData):
             self.feature_names_in_ = x.names
         else:
@@ -150,6 +150,7 @@ class GenericVariableTransformer(_VariableTransformer):
 
         if items_is_not_none or attr_equals_is_not_none:
             if attr_equals_is_not_none:
+                assert self.attr_equals is not None  # Type guard
                 items = select_items_from_attrs(x, self.attr_equals)
             else:
                 items = self.items
@@ -205,6 +206,7 @@ class LimitedVariableTransformer(_VariableTransformer):
             items_is_none = len(self.items) == 0
 
         if items_is_none:
+            assert self.attr_equals is not None  # Type guard
             items = select_items_from_attrs(x, self.attr_equals)
         else:
             items = self.items

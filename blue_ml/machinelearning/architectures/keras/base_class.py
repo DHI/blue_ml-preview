@@ -1,7 +1,7 @@
-from typing import Optional
+from typing import Optional, Union
 
+import keras  # type: ignore
 import numpy as np
-import tensorflow as tf
 from xarray import Dataset
 
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel
@@ -16,9 +16,9 @@ class BlueKerasSequential(BlueMLModel):
         self.window = WindowGenerator(
             timesteps_input=timesteps_width, timesteps_output=1, shift=0
         )
-        loss = [tf.losses.MeanSquaredError()]
-        optimizer = tf.optimizers.Adam()
-        metrics = [tf.metrics.MeanAbsoluteError()]
+        loss = [keras.losses.MeanSquaredError()]
+        optimizer = keras.optimizers.Adam()
+        metrics = [keras.metrics.MeanAbsoluteError()]
 
         self.model.compile(loss=loss, optimizer=optimizer, metrics=metrics)
 
@@ -32,6 +32,11 @@ class BlueKerasSequential(BlueMLModel):
         early_stopping_patience: int = 2,
     ):
         self.train_test_split(ts)
+
+        # Ensure _train_ts is not None after splitting
+        if self._train_ts is None:
+            raise ValueError("Training data is None after train_test_split")
+
         train_features = self._train_ts.features
         train_targets = self._train_ts.targets
 
@@ -41,11 +46,10 @@ class BlueKerasSequential(BlueMLModel):
         if callbacks is None:
             monitor = "loss"
             if ts_val is not None:
-                monitor = "val_loss"
-            early_stopping = tf.keras.callbacks.EarlyStopping(
-                monitor=monitor, patience=early_stopping_patience, mode="min"
-            )
-            callbacks = [early_stopping]
+                early_stopping = keras.callbacks.EarlyStopping(
+                    monitor=monitor, patience=early_stopping_patience, mode="min"
+                )
+                callbacks = [early_stopping]
 
         xy_train = self.window(
             train_features.values,
@@ -100,70 +104,97 @@ class BlueKerasSequential(BlueMLModel):
 
 
 class BlueKerasFunctional(BlueMLModel):
-    def __init__(self):
+    def __init__(self) -> None:
         self._initialize_train_test_slices()
+        self.tree: list[str] = ["1"]  # Default configuration
+        self.output_names: list[str] = []
         print(1)
 
-    def compile(self, func_model):
+    def compile(self, func_model) -> None:
         self.model = func_model
         self.n_outputs = len(self.model.outputs)
-        self.output_names = self.model.output_names
-        # loss = {n: tf.losses.MeanSquaredError() for n in self.output_names}
-        loss = [tf.losses.MeanSquaredError()] * self.n_outputs
-        optimizer = tf.optimizers.Adam()
-        # metrics = {n: tf.metrics.MeanAbsoluteError() for n in self.output_names}
-        metrics = [tf.metrics.MeanAbsoluteError()] * self.n_outputs
+
+        # Initialize output names based on model outputs
+        self.output_names = [f"output_{i}" for i in range(self.n_outputs)]
+
+        # loss = {n: keras.losses.MeanSquaredError() for n in self.output_names}
+        loss = [keras.losses.MeanSquaredError()] * self.n_outputs
+        optimizer = keras.optimizers.Adam()
+        # metrics = {n: keras.metrics.MeanAbsoluteError() for n in self.output_names}
+        metrics = [keras.metrics.MeanAbsoluteError()] * self.n_outputs
 
         self.model.compile(loss=loss, optimizer=optimizer, metrics=metrics)
 
     def fit(
         self,
         ts: Timeseries,
-        ts_val: Timeseries = None,
+        ts_val: Optional[Timeseries] = None,
         batch_size=32,
         epochs=20,
         callbacks=None,
         early_stopping_patience=2,
     ):
         self.train_test_split(ts)
+
+        # Ensure _train_ts is not None after splitting
+        if self._train_ts is None:
+            raise ValueError("Training data is None after train_test_split")
+
         train_features = self._train_ts.features
         train_targets = self._train_ts.targets
 
         self._target_names = train_targets.names
         self._feature_names = train_features.names
-        # TODO: Implement callbacks
-        # if callbacks is None:
-        #     monitor = "loss"
-        #     if series_val is not None:
-        #         monitor = "val_loss"
-        #     early_stopping = tf.keras.callbacks.EarlyStopping(
-        #         monitor=monitor, patience=early_stopping_patience, mode="min"
-        #     )
-        #     callbacks = [early_stopping]
+
+        if callbacks is None:
+            monitor = "loss"
+            if ts_val is not None:
+                monitor = "val_loss"
+            early_stopping = keras.callbacks.EarlyStopping(
+                monitor=monitor, patience=early_stopping_patience, mode="min"
+            )
+            callbacks = [early_stopping]
+
         if self.tree[0] == "1":
             x_train = [train_features.values]
         else:
             x_train = [train_features.values] * self.n_targets
 
-        y_train = {
+        y_train_dict = {
             self.output_names[i]: train_targets.values[:, i]
             for i in range(self.n_outputs)
         }
-        if self.n_targets == 1:
-            y_train = list(y_train.values())
+        # Use appropriate format for Keras training
+        y_train: Union[dict, list] = (
+            list(y_train_dict.values()) if self.n_targets == 1 else y_train_dict
+        )
 
+        validation_data = None
         if ts_val is not None:
-            raise NotImplementedError(
-                "Validation data not implemented for multi-output models"
+            val_features = ts_val.features
+            val_targets = ts_val.targets
+
+            if self.tree[0] == "1":
+                x_val = [val_features.values]
+            else:
+                x_val = [val_features.values] * self.n_targets
+
+            y_val_dict = {
+                self.output_names[i]: val_targets.values[:, i]
+                for i in range(self.n_outputs)
+            }
+            y_val: Union[dict, list] = (
+                list(y_val_dict.values()) if self.n_targets == 1 else y_val_dict
             )
+            validation_data = (x_val, y_val)
 
         self.model.fit(
             x_train,
             y_train,
             batch_size=batch_size,
             epochs=epochs,
-            # callbacks=callbacks,
-            # validation_data=ts_val,
+            callbacks=callbacks,
+            validation_data=validation_data,
         )
 
     def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False):
@@ -197,6 +228,6 @@ class BlueKerasFunctional(BlueMLModel):
         return ts_out
 
     def plot_model(self):
-        return tf.keras.utils.plot_model(
+        return keras.utils.plot_model(
             self.model, show_shapes=True, show_layer_names=True, rankdir="TB"
         )

@@ -13,6 +13,8 @@ class NumericalModelResults(BlueMLModel):
         reference_model: Optional[str] = None,
         variable: Optional[str] = None,
     ):
+        self._initialize_train_test_slices()
+        
         if item is None:
             assert (
                 variable and reference_model
@@ -21,19 +23,50 @@ class NumericalModelResults(BlueMLModel):
         else:
             self._reference_item = item
 
-    def fit(self, series: Timeseries):
-        pass
+    def fit(self, ts: Timeseries):
+        self.train_test_split(ts)
 
-    def predict(self, series: Timeseries) -> Timeseries:
+    def predict(
+        self, ts: Optional[Timeseries] = None, *, use_test: bool = False
+    ) -> Timeseries:
+        # Use the helper method from parent class to handle ts and use_test properly
+        passed_ts = ts is not None
+        if (not passed_ts) and (not use_test):
+            raise ValueError("No series was passed.")
+        
+        if use_test:
+            if self._test_ts is not None:
+                if passed_ts:
+                    import warnings
+                    warnings.warn(
+                        "A series was passed with 'use_test = True' so the series will be ignored and the test series will be used instead."
+                    )
+                series = self._test_ts
+            else:
+                raise ValueError("'_test_ts' is None. Call fit() first to initialize test data.")
+        else:
+            if ts is None:
+                raise ValueError("No series was passed.")
+            series = ts
+
         if self._reference_item in series.names:
-            ts = series.copy()
-            prediction = ts[self._reference_item]
-            prediction.name = series.targets.names[0]
-            ts = ts.drop(series.targets.names)
-            ts.add_targets(prediction)
+            result_ts = series.copy()
+            target_name = series.targets.names[0]
+            
+            # Get the reference item as xarray DataArray
+            prediction_data = result_ts[self._reference_item].as_xarray()
+            
+            # Drop existing targets
+            result_ts = result_ts.drop(series.targets.names)
+            
+            # Add the prediction as a target with the correct name
+            result_ts.add_targets(prediction_data, names=[target_name])
+            
+            # Set multihorizon target if needed
             horizon = len(series.targets.names) - 1
             if horizon > 0:
-                ts = ts.set_multihorizon_target(horizon)
-            return ts
+                result_ts = result_ts.set_multihorizon_target(horizon)
+            
+            return result_ts
         else:
             raise ValueError("Reference variable not found")

@@ -5,12 +5,15 @@ class _CONFIG:
     # Defaults
     __conf = {
         "variable_source_separator": " @ ",
-        "strict_source_seperator": True,
+        "strict_source_separator": True,  # Fixed typo: seperator -> separator
         "allow_invalid_timeseries": True,
         "supress_warnings": False,
     }
     # Only these can be set
-    __setters = ["variable_source_separator", "strict_source_seperator"]
+    __setters = [
+        "variable_source_separator",
+        "strict_source_separator",
+    ]  # Fixed typo here too
 
     def __init__(self):
         for key in self.__conf.keys():
@@ -30,6 +33,13 @@ class _CONFIG:
 
     def __setattr__(self, name: str, value: Any) -> None:
         super().__setattr__(name, value)
+
+    # Add explicit type annotations for the dynamic attributes
+    # This helps type checkers understand what attributes exist
+    variable_source_separator: str
+    strict_source_separator: bool
+    allow_invalid_timeseries: bool
+    supress_warnings: bool
 
 
 CONFIG = _CONFIG()

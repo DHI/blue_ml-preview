@@ -16,8 +16,8 @@ class Dfs0Dataset:
         else:
             self.alias = filename
 
-        self.data: mikeio.Dataset = None
-        self.coords: Tuple[float, float] = None
+        self.data: Optional[mikeio.Dataset] = None
+        self.coords: Optional[Tuple[float, float]] = None
 
     def read(self):
         self.data = mikeio.read(self._filepath)
@@ -57,13 +57,18 @@ class Dfs0Dataset:
                 lon_lat.append(float(parts[i + 1]))
                 break
 
-        return tuple(lon_lat)
+        if len(lon_lat) != 2:
+            raise ValueError(
+                f"Could not find exactly two coordinates in filename: {dfs0_filename}"
+            )
+
+        return (lon_lat[0], lon_lat[1])
 
 
 class DatasetCollection:
     def __init__(self, varname_generator: Optional[Callable] = None):
         self.varname_generator = varname_generator
-        self.datasets = []
+        self.datasets: List[Dfs0Dataset] = []
 
     def read_from_directory(
         self,
@@ -75,7 +80,7 @@ class DatasetCollection:
         for filename in dfs0_filenames:
             mdi = Dfs0Dataset(
                 filename=filename,
-                filedir=datapath,
+                filedir=str(datapath),
                 varname_generator=self.varname_generator,
             )
             mdi.read()

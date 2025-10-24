@@ -5,13 +5,41 @@ from typing import Any, Dict, List, Literal, Optional, Union
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
+import pandas as pd  # type: ignore[import-untyped]
 import xarray as xr
-from darts import TimeSeries as DartsTimeSeries
-from sklearn.decomposition import PCA
+from darts import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
+from sklearn.decomposition import PCA  # type: ignore[import-untyped]
 
 from blue_ml._utils import warn
 from blue_ml.dataprocessing.variables import variable_dictionary
+
+
+def create_column_shorthand(variable_name: str) -> str:
+    """Create a shortened version of variable names by extracting content from parentheses
+    or creating abbreviations from the full name.
+
+    Parameters
+    ----------
+    variable_name : str
+        Full variable name
+
+    Returns
+    -------
+    str
+        Shortened variable name
+    """
+    # First try to extract from parentheses
+    parentheses_content = extract_parentheses(variable_name)
+    if parentheses_content:
+        return parentheses_content[0]
+
+    # If no parentheses, create abbreviation from first letters of words
+    words = variable_name.split()
+    if len(words) > 1:
+        return "".join(word[0].upper() for word in words if word)
+
+    # If single word, return first 3-4 characters
+    return variable_name[:4].upper()
 
 
 def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):
@@ -39,9 +67,9 @@ def select_variable_names(**kwargs) -> List[str]:
         for varname, vardict in variable_dictionary.items()
         if all(
             (
-                vardict[arg] == value
+                vardict[arg] == value  # type: ignore[index]
                 if not isinstance(value, list)
-                else vardict[arg] in value
+                else vardict[arg] in value  # type: ignore[index]
             )
             for arg, value in kwargs.items()
         )
@@ -115,22 +143,12 @@ def write_dataset_as_dataframe(
     )
     if short_varname:
         df.columns = pd.MultiIndex.from_tuples(
-            [
-                (model_alias, create_column_shorthand(variable_name))
-                for model_alias, variable_name in df.columns
-            ]
+            [(col[0], create_column_shorthand(col[1])) for col in df.columns]
         )
 
     df.columns.names = ["model", "variable"]
 
     return df.dropna(axis=1, how="all")
-
-
-def create_column_shorthand(text: str) -> str:
-    # Use regex to find all substrings within parentheses and following optional characters
-    matches = extract_parentheses(text)
-    substring = ["".join(match) for match in matches][0]
-    return substring.replace("{", "").replace("}", "")
 
 
 def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
@@ -142,7 +160,11 @@ def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
         .dropna()
     )
     melted_data["magnitude"] = melted_data["variable"].apply(
-        lambda x: variable_dictionary[x]["magnitude"].name
+        lambda x: (
+            mag.name
+            if (mag := variable_dictionary.get(x, {}).get("magnitude")) is not None
+            else "Unknown"
+        )
     )
 
     return melted_data
@@ -186,7 +208,7 @@ def prune_variables(
     """
 
     if not isinstance(priority_models, list):
-        priority_models = [priority_models]
+        priority_models = [priority_models] if priority_models is not None else []
 
     def choose_model(variable, models):
         assert len(models) > 0, "Empty list of models!"
@@ -224,10 +246,10 @@ def filter_important_variables_by_pca(
     verbose: Optional[bool] = False,
 ):
     if isinstance(X, DartsTimeSeries):
-        X = X.pd_dataframe()
+        X = X.pd_dataframe()  # type: ignore[attr-defined]
 
     pca = PCA(n_components=n_pca_components)
-    pca.fit(X)
+    pca.fit(X)  # type: ignore[arg-type]
 
     if verbose:
         print("\n> PC explained variance ratio:")
@@ -240,7 +262,7 @@ def filter_important_variables_by_pca(
 
     # Next, I filter the components that have a loading lower than 0.05 (absolute)
     # in their principal component
-    components.index = [f"PC{i}" for i in range(1, components.shape[0] + 1)]
+    components.index = pd.Index([f"PC{i}" for i in range(1, components.shape[0] + 1)])
     components.index.name = "pc"
     components.columns.name = "variable"
 
@@ -323,6 +345,9 @@ def replace_short_sequences(
 
 
 def plot_variables_by_model(df: pd.DataFrame):
+    if not isinstance(df.columns, pd.MultiIndex):
+        raise ValueError("DataFrame must have MultiIndex columns")
+
     models, variables = df.columns.levels
 
     fig, axes = plt.subplots(
@@ -352,7 +377,7 @@ def match_attrs_wildcard(attrs: Dict[str, Any], item_names: List[str]) -> Dict:
     Dict(str,Any)
         Dictionary with the matched items and their corresponding attributes
     """
-    matched_attrs = {}
+    matched_attrs: Dict[str, Any] = {}
     for item_name_i, attrs_i in attrs.items():
         if "*" in item_name_i:
             items_found = [

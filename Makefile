@@ -18,7 +18,7 @@ lint:
 	uv run ruff check $(LIB)
 
 format:
-	uv run ruff check $(LIB) --select I --fix # Sort imports
+	uv run ruff check $(LIB) --fix
 	uv run ruff format $(LIB)
 
 test:

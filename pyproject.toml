@@ -73,3 +73,17 @@ notebooks = ["jupyter"]
 [project.urls]
 "Homepage" = "https://github.com/DHI/blue.ml"
 "Bug Tracker" = "https://github.com/DHI/blue.ml/issues"
+
+[tool.ruff]
+lint.select = ["F", "E4", "E7", "E9"]
+# Select default and all Docstring checks (D)
+# E4: Checks for issues related to imports and code layout. (e.g., E402 for imports not at the top of the file).
+# E7: Checks for runtime errors and dubious code. (e.g., E712 for comparing a variable directly to True or False).
+# E9: Checks for syntax errors (e.g., syntax errors that prevent compilation).
+
+# lint.ignore = ["D105", "D107", "D211", "D213", "D203"]
+# D105 ignore magic methods such as __init__ and __str__ 
+# D107 ignore constructor methods __init__
+# D211 ignore no black line before class (duplicate issue with D211)
+# D213 ignore multi line summary second line (duplicate with D212)
+# D203 because it was complaining "incorrect-blank-line-before-class"

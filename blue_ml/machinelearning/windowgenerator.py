@@ -43,9 +43,7 @@ class WindowGenerator:
         )
 
     def summary(self):
-        """
-        Print a summary of the window configuration.
-        """
+        """Print a summary of the window configuration."""
         print(
             "; ".join(
                 [

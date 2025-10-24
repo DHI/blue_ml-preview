@@ -2,7 +2,7 @@ from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 
 
 def read(filename: str) -> BlueMLModel:
-    """Read a `BlueMLModel` from a file
+    """Read a `BlueMLModel` from a file.
 
     Parameters
     ----------

@@ -16,7 +16,7 @@ from blue_ml.timeseries.timeseries_item import ItemAlias
 
 
 class _Plotter:
-    """Plotter class for Timeseries"""
+    """Plotter class for Timeseries."""
 
     def __init__(self, ts: Timeseries):
         self.ts = ts
@@ -25,7 +25,7 @@ class _Plotter:
         self.plot(group_by_attr=group_by_attr, figsize=figsize)
 
     def plot(self, group_by_attr=None, figsize=None, include_empties=True):
-        """Plotting all items as timeseries"""
+        """Plotting all items as timeseries."""
         ts = self.ts
 
         if group_by_attr is None:

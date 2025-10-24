@@ -59,7 +59,7 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
 def _process_kwargs(
     units: List[int] | Tuple[int] | int, **kwargs
 ) -> List[Dict[str, Any]]:
-    """Converts kwargs to a list of dicts with the same length as `units`
+    """Converts kwargs to a list of dicts with the same length as `units`.
 
     Parameters
     ----------
@@ -97,7 +97,7 @@ def _process_kwargs(
 def _sequence_model(
     layer_type: Layer, list_of_kwargs: List[Dict], add_final_dense: bool = True
 ) -> Sequential:
-    """Create a sequence of keras layers of a given type
+    """Create a sequence of keras layers of a given type.
 
     Parameters
     ----------
@@ -156,7 +156,7 @@ def _functional_model(
         """
         Create inputs with shape of (None, n_features).
         Number of inputs can be 1 shared by all targets (dependant input layer, edge = "1") or
-            one for every target (independant input layers, edge = "N")
+            one for every target (independant input layers, edge = "N").
         """
         # one (1) to many (N)
         edge = parse_edge_type(edge)
@@ -179,7 +179,7 @@ def _functional_model(
         - one (1) to many (N) --<==
         - one (1) to one (1) -----
         - many (N) to many (N) =====
-        - many (N) to one (1)  ==>--
+        - many (N) to one (1)  ==>--.
         """
         next_edges = []
         basename = f"step{step_no}_layer"
@@ -204,9 +204,7 @@ def _functional_model(
         return next_edges
 
     def final_step(edge, n_targets) -> List[Any]:
-        """
-        Final step; will always have N outputs of shape (None, 1)
-        """
+        """Final step; will always have N outputs of shape (None, 1)."""
         final_edges = []
         for i in range(n_targets):
             name = f"ouput_{i}"
@@ -235,7 +233,7 @@ def _functional_model(
 
 
 class BlueLSTM(BlueKerasSequential):
-    """LSTM neural network model
+    """LSTM neural network model.
 
     Parameters
     ----------
@@ -272,7 +270,7 @@ class BlueLSTM(BlueKerasSequential):
 
 
 class BlueDense(BlueKerasFunctional):
-    """Dense neural network model
+    """Dense neural network model.
 
     Parameters
     ----------
@@ -389,7 +387,7 @@ class BlueDense(BlueKerasFunctional):
         )
 
     def _add(self, edge_type: EdgeType, units: int, activation: str) -> Self:
-        """Add a layer to the model
+        """Add a layer to the model.
 
         Parameters
         ----------
@@ -417,7 +415,7 @@ class BlueDense(BlueKerasFunctional):
         return self
 
     def add_multi(self, units: int = 64, activation: str = "relu") -> Self:
-        """Add a multi-output layer to the model
+        """Add a multi-output layer to the model.
 
         Parameters
         ----------
@@ -434,7 +432,7 @@ class BlueDense(BlueKerasFunctional):
         return self._add(EdgeType.N, units, activation)
 
     def add_uni(self, units: int = 64, activation: str = "relu") -> Self:
-        """Add a single-output layer to the model
+        """Add a single-output layer to the model.
 
         Parameters
         ----------

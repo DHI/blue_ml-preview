@@ -15,8 +15,7 @@ from blue_ml.dataprocessing.variables import variable_dictionary
 
 
 def create_column_shorthand(variable_name: str) -> str:
-    """Create a shortened version of variable names by extracting content from parentheses
-    or creating abbreviations from the full name.
+    """Create a shortened version of variable names by extracting content from parentheses or creating abbreviations from the full name.
 
     Parameters
     ----------
@@ -84,7 +83,8 @@ def extract_parentheses(text):
 
 
 def select_variable_names(**kwargs) -> List[str]:
-    """Select variables from ds based on predefined variable categories defined in variable_dictionary.
+    """Select variables from ds based on predefined variable categories.
+
     Accepts kwargs {"scope", "magnitude", "source", "feature"} of type ModelScope, Magnitude or WindSource, WaveFeature. See variables.py for more info.
 
     Returns
@@ -113,7 +113,8 @@ def select_from_dataset(
     tslice: Optional[slice] = None,
     **kwargs,
 ) -> xr.Dataset:
-    """Select variables from ds based on predefined variable categories defined in variable_dictionary.
+    """Select variables from ds based on predefined variable categories.
+
     Accepts kwargs {"scope", "magnitude", "source", "feature"} of type ModelScope, Magnitude or WindSource, WaveFeature. See variables.py for more info.
 
     Parameters
@@ -263,7 +264,9 @@ def prune_variables(
     priority_models: Optional[Union[str, List[str]]] = [],
     models_to_drop: List[str] = [],
 ) -> pd.DataFrame:
-    """Selects the final variables to use during the modelling. Drops the model colum row.
+    """Select the final variables to use during the modelling.
+
+    Drops the model column row.
 
     Parameters
     ----------
@@ -371,7 +374,9 @@ def filter_important_variables_by_pca(
 def replace_short_sequences(
     regime_list: Union[List, np.ndarray], minimum_sequence_length: int = 1
 ) -> np.ndarray:
-    """Given an array of integers which represent categories, it looks for sequences
+    """Replace short sequences in an array of category integers.
+
+    Given an array of integers which represent categories, it looks for sequences
     of integers that are shorter than minimum_sequence_length and fills such sequences
     with the value of the previous sequence.
 
@@ -456,7 +461,8 @@ def plot_variables_by_model(df: pd.DataFrame):
 
 
 def match_attrs_wildcard(attrs: Dict[str, Any], item_names: List[str]) -> Dict:
-    """Compares dictionary keys to list of item names
+    """Match dictionary keys to list of item names with wildcard support.
+
     Where entries are matched, the list name is returned with the corresponding key value.
 
     e.g. keys{"a*":"foo", "c":"bar"} on list["a1", "a2", "b", "c"] will

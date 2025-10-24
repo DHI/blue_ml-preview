@@ -22,7 +22,7 @@ from blue_ml.timeseries.transforms._base_class import (
 
 
 class AppliedFunction(GenericVariableTransformer):
-    """Apply a function to each data variable in this dataset
+    """Apply a function to each data variable in this dataset.
 
     Parameters
     ----------
@@ -62,7 +62,7 @@ class AppliedFunction(GenericVariableTransformer):
 
 
 class IncludeTemporalDifference(GenericVariableTransformer):
-    """Transformer that adds the temporal differences of the passed features
+    """Transformer that adds the temporal differences of the passed features.
 
     Parameters
     ----------
@@ -94,7 +94,7 @@ class IncludeTemporalDifference(GenericVariableTransformer):
 
 class CrossCorrelatedFeatures(GenericVariableTransformer):
     """Transformer that finds relevant cross correlations and include
-    lagged variables accordingly
+    lagged variables accordingly.
 
     Parameters
     ----------
@@ -219,7 +219,7 @@ class CrossCorrelatedFeatures(GenericVariableTransformer):
 
 
 class IncludeLaggedFeatures(LimitedVariableTransformer):
-    """Transformer that lags passed features
+    """Transformer that lags passed features.
 
     Parameters
     ----------
@@ -295,7 +295,7 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
 
 
 class DeLagTargets(LimitedVariableTransformer):
-    """Transformer that inverse lags of targets
+    """Transformer that inverse lags of targets.
 
     Parameters
     ----------
@@ -320,7 +320,7 @@ class DeLagTargets(LimitedVariableTransformer):
         raise NotImplementedError("DeLagTargets does not support fit_transform")
 
     def _to_forecast_dataframe(self, ts_pred_T):
-        """Convert the forecasted targets to a dataframe with the time axis extended"""
+        """Convert the forecasted targets to a dataframe with the time axis extended."""
         # Prelim
         n_targets = ts_pred_T.n_items
         split_item = self.target_base_name + self.suffix
@@ -365,13 +365,13 @@ class DeLagTargets(LimitedVariableTransformer):
         return df_forecast
 
     def _forescast_dataframe_besttime(self, df_targets_aligned):
-        """Get the best time for the forecasted targets. Prioritieses nowcast, then forecast"""
+        """Get the best time for the forecasted targets. Prioritieses nowcast, then forecast."""
         ds = df_targets_aligned.bfill(axis=1).ffill(axis=1).loc[:, 0]
         ds.name = self.target_base_name
         return ds
 
     def _get_forecast_ts(self, ts_pred_T):
-        """Get the forecasted targets from the forecasted timeseries"""
+        """Get the forecasted targets from the forecasted timeseries."""
         df_targets_aligned = self._to_forecast_dataframe(ts_pred_T)
         df_forecast = self._forescast_dataframe_besttime(df_targets_aligned)
         return df_forecast
@@ -379,7 +379,7 @@ class DeLagTargets(LimitedVariableTransformer):
 
 class ReplaceZerosWithValue(GenericVariableTransformer):
     """Replace exact zeros with a value. By default, zeros will
-    be replaced by a small positive number
+    be replaced by a small positive number.
 
     Parameters
     ----------
@@ -411,7 +411,7 @@ class ReplaceZerosWithValue(GenericVariableTransformer):
 
 
 class FFTHarmonics(LimitedVariableTransformer):
-    """Extract peak oscilating signals from signal
+    """Extract peak oscilating signals from signal.
 
     Parameters
     ----------
@@ -524,7 +524,7 @@ class FFTHarmonics(LimitedVariableTransformer):
 
 
 class DecomposeDirections(LimitedVariableTransformer):
-    """Transformer to convert a direction to vector components (x and y vectors)
+    """Transformer to convert a direction to vector components (x and y vectors).
 
     Parameters
     ----------
@@ -587,7 +587,7 @@ class DecomposeDirections(LimitedVariableTransformer):
 
 
 class ComposeDirections(LimitedVariableTransformer):
-    """Transformer to convert vector components magnitude and direction
+    """Transformer to convert vector components magnitude and direction.
 
     Parameters
     ----------
@@ -674,7 +674,7 @@ class ComposeDirections(LimitedVariableTransformer):
 
 # TODO: Delete? It looks redundant with MinMaxScaler
 class Scale(GenericVariableTransformer):
-    """Transformer to scale data
+    """Transformer to scale data.
 
     Parameters
     ----------
@@ -715,7 +715,7 @@ class Scale(GenericVariableTransformer):
 
 
 class Rename(GenericVariableTransformer):
-    """Transformer to rename items in the data
+    """Transformer to rename items in the data.
 
     Parameters
     ----------
@@ -734,7 +734,7 @@ class Rename(GenericVariableTransformer):
 
 
 class AssertNames(GenericVariableTransformer):
-    """Component to assert that the input and output names are the same
+    """Component to assert that the input and output names are the same.
 
     Parameters
     ----------
@@ -767,7 +767,7 @@ class AssertNames(GenericVariableTransformer):
 
 
 class Resample(_SampleTransformer):
-    """Transformer to resample the time axis of the data
+    """Transformer to resample the time axis of the data.
 
     Parameters
     ----------
@@ -813,7 +813,7 @@ class FillMissing(GenericVariableTransformer):
 
 
 class TimeAsFeature(GenericVariableTransformer):
-    """Creates sin/cos features based on the time of the day
+    """Creates sin/cos features based on the time of the day.
 
     Parameters
     ----------
@@ -1342,9 +1342,7 @@ class CastTransformer(GenericVariableTransformer):
         return a2
 
     def transform(self, x, **params) -> Timeseries:
-        """
-        Casts array X.
-        """
+        """Casts array X."""
         X_out = self._cast(x, "X")
         return Timeseries(X_out, features=x.features.names, targets=x.targets.names)
 
@@ -1366,9 +1364,7 @@ class DropEmptyAttrs(GenericVariableTransformer):
 
     # TODO: remove _ds calls
     def transform(self, x, y=None, **params):
-        """
-        Casts array X.
-        """
+        """Casts array X."""
         raise NotImplementedError("Need to remove '_ds' calls from this transformation")
         # ts_out = X.copy()
         # for data_var in ts_out._ds.data_vars:

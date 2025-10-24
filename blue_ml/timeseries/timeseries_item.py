@@ -74,7 +74,7 @@ class ItemAlias:
         return cls(variable, source)
 
     def _generate_name(self, variable: str, source: str) -> str:
-        """Generates a variable name for the Timeseries object"""
+        """Generates a variable name for the Timeseries object."""
         if CONFIG.strict_source_separator:
             return f"{variable}{CONFIG.variable_source_separator}{source}"
         else:

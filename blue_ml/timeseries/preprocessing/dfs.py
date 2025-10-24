@@ -35,7 +35,7 @@ class Dfs0Dataset:
     def find_coords(dfs0_filename: str) -> Tuple[float, float]:
         """Function that returns the coordinates included in a dfs0 file name.
         The function assumes that the coordinates are the first two consecutive float numbers
-        (separated by an "_") that are found on the title. The order is (longitude, latitude)
+        (separated by an "_") that are found on the title. The order is (longitude, latitude).
 
         Parameters
         ----------

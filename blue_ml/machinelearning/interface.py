@@ -42,7 +42,5 @@ class Interface:
         return getattr(architectures, blue_model_name)
 
     def print_model_options(self):
-        """
-        Print available model architecture options.
-        """
+        """Print available model architecture options."""
         print(list(self._architecture_map.keys()))

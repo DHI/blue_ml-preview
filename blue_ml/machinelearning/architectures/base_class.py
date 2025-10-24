@@ -15,9 +15,7 @@ ONNX_FLOAT_FORMAT = np.float32
 
 
 class MLUtilsMixin:
-    """
-    Mixin class providing train/test splitting utilities for ML models.
-    """
+    """Mixin class providing train/test splitting utilities for ML models."""
 
     def _initialize_train_test_slices(self, train_pct: float = 0.75):
         """
@@ -64,9 +62,7 @@ class MLUtilsMixin:
         self,
         ts: Timeseries,
     ):
-        """
-        Split data into subsets, e.g. train, val and test
-        """
+        """Split data into subsets, e.g. train, val and test."""
         i_cut = int(self.train_pct * ts.n_time)
         train_slice = ts.sel(time=ts.time[:i_cut])
         test_slice = ts.sel(time=ts.time[i_cut:])
@@ -250,7 +246,7 @@ class BlueMLModel(ABC, MLUtilsMixin):
 
     @staticmethod
     def read(filename: str) -> "BlueMLModel":
-        """Read a `BlueMLModel` from a file
+        """Read a `BlueMLModel` from a file.
 
         Parameters
         ----------

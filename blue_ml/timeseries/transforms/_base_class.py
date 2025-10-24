@@ -13,7 +13,7 @@ from blue_ml.timeseries.timeseries import Timeseries, TimeseriesData
 
 
 def read(filename: str):
-    """Read a transformer from a file"""
+    """Read a transformer from a file."""
     obj = ZipIO.read_zip(filename)
     return obj["blue_ml_transformer"]
 
@@ -21,7 +21,7 @@ def read(filename: str):
 # Since all our methods inherit from BaseEstimator, we can add a write method to it
 # This also makes it simpler to export stock SkLearn transforms
 def write(cls, filename: str):
-    """Write a transformer to a file
+    """Write a transformer to a file.
 
     Parameters
     ----------
@@ -39,7 +39,7 @@ setattr(BaseEstimator, "write", write)
 def select_items_from_attrs(
     x: Timeseries, attr_equals: Dict[str, Union[str, List]]
 ) -> List[str]:
-    """For a given Timeseries object, select the items that have the specified attributes
+    """For a given Timeseries object, select the items that have the specified attributes.
 
     Parameters
     ----------
@@ -69,7 +69,7 @@ def select_items_from_attrs(
 
 
 class _VariableTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
-    """Transformer class to be used in the pipeline"""
+    """Transformer class to be used in the pipeline."""
 
     def fit(self, x: Any = None, y: Any = None):
         self._is_fitted = True
@@ -92,9 +92,7 @@ class _VariableTransformer(ABC, BaseEstimator, OneToOneFeatureMixin, Transformer
         self.feature_names_out_ = self.feature_names_in_
 
     def __sklearn_is_fitted__(self):
-        """
-        Check fitted status and return a Boolean value.
-        """
+        """Check fitted status and return a Boolean value."""
         return hasattr(self, "_is_fitted") and self._is_fitted
 
 

@@ -91,7 +91,7 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
 def _find_names_by_attr(
     ds: xr.Dataset | xr.DataArray, attrs: dict[str, str]
 ) -> List[str]:
-    """For a given ds object, select the items that have the specified attributes
+    """For a given ds object, select the items that have the specified attributes.
 
     Parameters
     ----------
@@ -118,7 +118,7 @@ def _find_names_by_attr(
 
 
 class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin):
-    """Xarray based timeseries data structure with features and targets
+    """Xarray based timeseries data structure with features and targets.
 
     Parameters
     ----------
@@ -198,7 +198,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         def _get_item_names(
             match: Optional[Union[str, List[str], Dict[str, Any]]],
         ) -> List[str]:
-            """Function to retrieve names based on either a list of strings or attrs"""
+            """Function to retrieve names based on either a list of strings or attrs."""
             if data is None:
                 raise ValueError("'data' should not be empty.")
 
@@ -545,7 +545,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         return "\n".join(summary)
 
     def _repr_html_(self) -> str:
-        """xr.core.formatting_html"""
+        """xr.core.formatting_html."""
         ds = self.as_xarray()
 
         obj_type = "blue_ml.Timeseries"
@@ -562,7 +562,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     @property
     def is_valid_for_ml(self) -> bool:
-        """Check if the dataset is valid for ML use
+        """Check if the dataset is valid for ML use.
 
         see `self.report` for details
 
@@ -831,7 +831,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         force_unspecified: Literal["target", "feature"],
         drop_tags: bool = True,
     ) -> Self:
-        """Convert xarray.Dataset to Timeseries
+        """Convert xarray.Dataset to Timeseries.
 
         Will infer target/feature from tags as a _vartype attribute.
 
@@ -1018,7 +1018,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self, fill: Union[str, float] = "auto", **interpolate_kwargs
     ):
         """
-        Fills missing values in the provided time series
+        Fills missing values in the provided time series.
 
         wraps the `darts.utils.missing_values.fill_missing_values` method
 
@@ -1059,7 +1059,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     def dropna(self, how: Literal["any", "all"] = "any", thresh: "int | None" = None):
         """
-        Drop missing values
+        Drop missing values.
 
         Parameters
         ----------
@@ -1091,10 +1091,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
     ):
-        """Non-public method to add features or targets to the dataset"""
+        """Non-public method to add features or targets to the dataset."""
 
         def create_item_lists():
-            """Important to preserve order of names"""
+            """Important to preserve order of names."""
             incoming_item_names = list(data.data_vars)
             names_already_present = [
                 name for name in self.names if name in incoming_item_names

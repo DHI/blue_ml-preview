@@ -4,7 +4,7 @@ import xarray as xr
 
 
 def write_ds(ds: xr.Dataset, filename, features, targets, **kwargs):
-    """Write a xarray dataset to a file
+    """Write a xarray dataset to a file.
 
     Parameters
     ----------
@@ -37,7 +37,7 @@ def write_ds(ds: xr.Dataset, filename, features, targets, **kwargs):
 
 
 def read_ds(filename, force_unspecified=None, drop_tags=True, **kwargs):
-    """Read a xarray dataset from a file
+    """Read a xarray dataset from a file.
 
     Parameters
     ----------

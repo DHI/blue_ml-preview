@@ -15,7 +15,24 @@ ONNX_FLOAT_FORMAT = np.float32
 
 
 class MLUtilsMixin:
+    """
+    Mixin class providing train/test splitting utilities for ML models.
+    """
+
     def _initialize_train_test_slices(self, train_pct: float = 0.75):
+        """
+        Initialize train/test split parameters.
+
+        Parameters
+        ----------
+        train_pct : float, optional
+            Percentage of data to use for training (0, 1]. Default is 0.75.
+
+        Raises
+        ------
+        ValueError
+            If train_pct is not in range (0, 1].
+        """
         if 0 < train_pct <= 1:
             self._train_pct = train_pct
             self._train_ts: Optional[Timeseries] = None
@@ -25,6 +42,14 @@ class MLUtilsMixin:
 
     @property
     def is_fit(self) -> bool:
+        """
+        Check if the model has been fitted.
+
+        Returns
+        -------
+        bool
+            True if model has been fitted, False otherwise.
+        """
         return self._train_ts is not None
 
     @property
@@ -52,6 +77,30 @@ class MLUtilsMixin:
 
 
 class BlueMLModel(ABC, MLUtilsMixin):
+    """
+    Abstract base class for Blue ML machine learning models.
+
+    This class defines the interface for all machine learning models in the blue_ml
+    package, providing common functionality for fitting, prediction, and serialization.
+
+    Attributes
+    ----------
+    model : Any
+        The underlying machine learning model.
+    _feature_names : list of str
+        Names of feature variables.
+    _target_names : list of str
+        Names of target variables.
+    _feature_dtypes : dict
+        Data types of features.
+    _target_dtypes : dict
+        Data types of targets.
+    _name : str
+        Model name.
+    _use_rfecv : bool
+        Whether to use recursive feature elimination with cross-validation.
+    """
+
     # Define expected attributes that subclasses should implement
     model: Any  # This will be set by subclasses
     _feature_names: List[str]
@@ -66,12 +115,33 @@ class BlueMLModel(ABC, MLUtilsMixin):
         pass
 
     def copy(self):
+        """
+        Create a deep copy of the model.
+
+        Returns
+        -------
+        BlueMLModel
+            Deep copy of the model.
+        """
         return deepcopy(self)
 
     def fit(
         self,
         ts: Timeseries,
     ):
+        """
+        Fit the model to training data.
+
+        Parameters
+        ----------
+        ts : Timeseries
+            Timeseries object containing features and targets.
+
+        Raises
+        ------
+        ValueError
+            If training data is None after train_test_split.
+        """
         self.train_test_split(ts)
 
         # Ensure _train_ts is not None after splitting

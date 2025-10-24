@@ -35,6 +35,17 @@ from blue_ml.timeseries._mixins import (
 
 
 class ItemAlias:
+    """
+    Class representing an alias for a timeseries item with variable and source.
+
+    Parameters
+    ----------
+    variable : str
+        Variable name.
+    source : str
+        Source identifier.
+    """
+
     def __init__(self, variable: str, source: str):
         self.variable = variable
         self.source = source
@@ -42,6 +53,19 @@ class ItemAlias:
 
     @classmethod
     def from_variable_name(cls, name: str) -> Self:
+        """
+        Create ItemAlias from a variable name string.
+
+        Parameters
+        ----------
+        name : str
+            Variable name, potentially containing source separator.
+
+        Returns
+        -------
+        ItemAlias
+            New ItemAlias instance.
+        """
         if CONFIG.strict_source_separator:
             variable, source = tuple(name.split(CONFIG.variable_source_separator))
         else:
@@ -62,6 +86,23 @@ class ItemAlias:
         preffix: Optional[str] = None,
         appendix_sep: str = "_",
     ) -> str:
+        """
+        Update item name with prefix and/or suffix.
+
+        Parameters
+        ----------
+        suffix : str or None, optional
+            Suffix to append to variable name. Default is None.
+        preffix : str or None, optional
+            Prefix to prepend to variable name. Default is None.
+        appendix_sep : str, optional
+            Separator between name parts. Default is "_".
+
+        Returns
+        -------
+        str
+            Updated name.
+        """
         variable, source = self.get_variable_and_source()
 
         if preffix:
@@ -72,6 +113,19 @@ class ItemAlias:
         return self._generate_name(variable, source)
 
     def get_variable_and_source(self) -> Tuple[str, str]:
+        """
+        Extract variable and source from the name.
+
+        Returns
+        -------
+        tuple of str
+            (variable, source) pair.
+
+        Raises
+        ------
+        ValueError
+            If name doesn't contain exactly 2 parts when using strict separator.
+        """
         if CONFIG.strict_source_separator:
             parts = self.name.split(CONFIG.variable_source_separator)
             if len(parts) == 2:
@@ -104,7 +158,18 @@ class ItemClass(Enum):
 class TimeseriesItem(
     _BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin
 ):
-    """Non-public xr.DataArray view class for item based operations"""
+    """
+    Non-public xr.DataArray view class for item-based operations.
+
+    Represents a single item (feature or target) in a timeseries.
+
+    Parameters
+    ----------
+    data : pd.DataFrame or pd.Series or xr.DataArray or mikeio.DataArray
+        Input data for the item.
+    name : str
+        Name of the item.
+    """
 
     def __init__(
         self,

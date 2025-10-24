@@ -43,11 +43,41 @@ def create_column_shorthand(variable_name: str) -> str:
 
 
 def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):
+    """
+    Check if a pickle file exists.
+
+    Parameters
+    ----------
+    filename : str
+        Name of the file without extension.
+    folder : str
+        Folder path where the file is located.
+    format : str or None, optional
+        File extension. Default is "pkl".
+
+    Returns
+    -------
+    bool
+        True if file exists, False otherwise.
+    """
     path_to_file = f"{folder}{filename}.{format}"
     return os.path.isfile(path_to_file)
 
 
 def extract_parentheses(text):
+    """
+    Extract text within parentheses from a string.
+
+    Parameters
+    ----------
+    text : str
+        Input text containing parentheses.
+
+    Returns
+    -------
+    list of str
+        List of strings found within parentheses.
+    """
     pattern = r"\((.*?)\)"
     # Use regex to find all text within parentheses
     return re.findall(pattern, text)
@@ -135,6 +165,21 @@ def select_from_dataset(
 def write_dataset_as_dataframe(
     ds: xr.Dataset, short_varname: bool = False
 ) -> pd.DataFrame:
+    """
+    Convert xarray Dataset to pandas DataFrame with proper indexing.
+
+    Parameters
+    ----------
+    ds : xr.Dataset
+        Dataset to convert.
+    short_varname : bool, optional
+        If True, use shortened variable names. Default is False.
+
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with MultiIndex columns (model, variable).
+    """
     df = (
         ds.to_dataframe()
         .reorder_levels(["variable", "time"])
@@ -152,6 +197,19 @@ def write_dataset_as_dataframe(
 
 
 def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Melt DataFrame and add magnitude filtering columns.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame with MultiIndex columns to melt.
+
+    Returns
+    -------
+    pd.DataFrame
+        Melted DataFrame with added magnitude column.
+    """
     melted_data = (
         pd.DataFrame(df.unstack())
         .reset_index()
@@ -161,7 +219,9 @@ def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
     )
     melted_data["magnitude"] = melted_data["variable"].apply(
         lambda x: (
-            mag.name if (mag := variable_dictionary.get(x, {}).get("magnitude")) is not None else "Unknown"
+            mag.name
+            if (mag := variable_dictionary.get(x, {}).get("magnitude")) is not None
+            else "Unknown"
         )
     )
 
@@ -169,6 +229,26 @@ def melt_and_create_filtering_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def column_levels_map(df: pd.DataFrame, how: Literal["var2mod", "mod2var"] = "mod2var"):
+    """
+    Create a mapping of column levels in MultiIndex DataFrame.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame with MultiIndex columns.
+    how : {'var2mod', 'mod2var'}, optional
+        Direction of mapping. Default is "mod2var".
+
+    Returns
+    -------
+    dict
+        Dictionary mapping between column levels.
+
+    Raises
+    ------
+    AssertionError
+        If DataFrame does not have MultiIndex columns.
+    """
     assert isinstance(df.columns, pd.MultiIndex), "Only valid for Multiindex Dataframes"
     if how == "var2mod":
         df = df.reorder_levels(order=["variable", "model"], axis=1).sort_index(axis=1)
@@ -243,6 +323,26 @@ def filter_important_variables_by_pca(
     loading_threshold: Optional[float] = 0.05,
     verbose: Optional[bool] = False,
 ):
+    """
+    Filter important variables using PCA loadings.
+
+    Parameters
+    ----------
+    X : pd.DataFrame or DartsTimeSeries
+        Input data for PCA analysis.
+    n_pca_components : int or None, optional
+        Number of principal components to compute. Default is 8.
+    loading_threshold : float or None, optional
+        Minimum absolute loading value to consider a variable important.
+        Default is 0.05.
+    verbose : bool or None, optional
+        If True, print explained variance ratios. Default is False.
+
+    Returns
+    -------
+    np.ndarray
+        Array of variable names with loadings above threshold.
+    """
     if isinstance(X, DartsTimeSeries):
         X = X.pd_dataframe()  # type: ignore[attr-defined]
 

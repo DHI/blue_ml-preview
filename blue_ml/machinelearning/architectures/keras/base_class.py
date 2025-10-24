@@ -10,6 +10,27 @@ from blue_ml.timeseries import Timeseries
 
 
 class BlueKerasSequential(BlueMLModel):
+    """Base class for sequential Keras neural network models.
+
+    This class provides a wrapper for Keras sequential models with windowed
+    time series data support. It handles train/test splitting, windowing,
+    and prediction for sequential architectures like LSTM and GRU.
+
+    Parameters
+    ----------
+    seq_model : keras.Sequential
+        Compiled sequential Keras model
+    timesteps_width : int, optional
+        Number of timesteps to use as input window, by default 1
+
+    Attributes
+    ----------
+    model : keras.Sequential
+        The underlying Keras sequential model
+    window : WindowGenerator
+        Window generator for creating time series batches
+    """
+
     def __init__(self, seq_model, timesteps_width=1):
         self._initialize_train_test_slices()
         self.model = seq_model
@@ -31,6 +52,33 @@ class BlueKerasSequential(BlueMLModel):
         callbacks=None,
         early_stopping_patience: int = 2,
     ):
+        """Train the sequential model on time series data.
+
+        Automatically applies train/test splitting, creates windowed batches,
+        and trains the model with optional validation data and early stopping.
+
+        Parameters
+        ----------
+        ts : Timeseries
+            Training time series data with features and targets
+        ts_val : Timeseries, optional
+            Validation time series data, by default None
+        batch_size : int, optional
+            Number of samples per batch, by default 32
+        epochs : int, optional
+            Number of training epochs, by default 20
+        callbacks : list, optional
+            Keras callbacks to use during training, by default None
+            If None and ts_val is provided, adds EarlyStopping callback
+        early_stopping_patience : int, optional
+            Number of epochs with no improvement before stopping, by default 2
+
+        Raises
+        ------
+        ValueError
+            If training data is None after train_test_split
+        """
+
         self.train_test_split(ts)
 
         # Ensure _train_ts is not None after splitting
@@ -72,6 +120,25 @@ class BlueKerasSequential(BlueMLModel):
         )
 
     def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False):
+        """Generate predictions using the trained sequential model.
+
+        Creates windowed batches from input data and generates predictions,
+        trimming the output to match the window size constraints.
+
+        Parameters
+        ----------
+        ts : Timeseries, optional
+            Input time series data, by default None
+            If None, uses test data from train_test_split
+        use_test : bool, optional
+            Whether to use test data for prediction, by default False
+
+        Returns
+        -------
+        Timeseries
+            Time series with features and predicted targets
+        """
+
         ts_feat = self._set_ts_for_prediction(ts, use_test)
         # Create windowed dataset
         ts_window = self.window.make_dataset(ts_feat.values, shuffle=False)
@@ -104,6 +171,25 @@ class BlueKerasSequential(BlueMLModel):
 
 
 class BlueKerasFunctional(BlueMLModel):
+    """Base class for functional Keras neural network models.
+
+    This class provides a wrapper for Keras functional API models with support
+    for multiple input/output configurations. It handles complex network topologies
+    including shared vs independent inputs and outputs.
+
+    Attributes
+    ----------
+    tree : list of str
+        Edge configuration defining input/output structure
+        Each element is either "1" (shared) or "N" (independent per target)
+    output_names : list of str
+        Names for each output layer
+    model : keras.Model
+        The underlying Keras functional model
+    n_outputs : int
+        Number of output layers in the model
+    """
+
     def __init__(self) -> None:
         self._initialize_train_test_slices()
         self.tree: list[str] = ["1"]  # Default configuration
@@ -111,6 +197,17 @@ class BlueKerasFunctional(BlueMLModel):
         print(1)
 
     def compile(self, func_model) -> None:
+        """Compile the functional model with loss, optimizer, and metrics.
+
+        Sets up the model for training with mean squared error loss and
+        Adam optimizer.
+
+        Parameters
+        ----------
+        func_model : keras.Model
+            Functional Keras model to compile
+        """
+
         self.model = func_model
         self.n_outputs = len(self.model.outputs)
 
@@ -134,6 +231,33 @@ class BlueKerasFunctional(BlueMLModel):
         callbacks=None,
         early_stopping_patience=2,
     ):
+        """Train the functional model on time series data.
+
+        Automatically applies train/test splitting and configures inputs/outputs
+        based on the model's edge structure (tree).
+
+        Parameters
+        ----------
+        ts : Timeseries
+            Training time series data with features and targets
+        ts_val : Timeseries, optional
+            Validation time series data, by default None
+        batch_size : int, optional
+            Number of samples per batch, by default 32
+        epochs : int, optional
+            Number of training epochs, by default 20
+        callbacks : list, optional
+            Keras callbacks to use during training, by default None
+            If None, adds EarlyStopping callback
+        early_stopping_patience : int, optional
+            Number of epochs with no improvement before stopping, by default 2
+
+        Raises
+        ------
+        ValueError
+            If training data is None after train_test_split
+        """
+
         self.train_test_split(ts)
 
         # Ensure _train_ts is not None after splitting
@@ -145,7 +269,7 @@ class BlueKerasFunctional(BlueMLModel):
 
         self._target_names = train_targets.names
         self._feature_names = train_features.names
-        
+
         if callbacks is None:
             monitor = "loss"
             if ts_val is not None:
@@ -154,7 +278,7 @@ class BlueKerasFunctional(BlueMLModel):
                 monitor=monitor, patience=early_stopping_patience, mode="min"
             )
             callbacks = [early_stopping]
-        
+
         if self.tree[0] == "1":
             x_train = [train_features.values]
         else:
@@ -173,12 +297,12 @@ class BlueKerasFunctional(BlueMLModel):
         if ts_val is not None:
             val_features = ts_val.features
             val_targets = ts_val.targets
-            
+
             if self.tree[0] == "1":
                 x_val = [val_features.values]
             else:
                 x_val = [val_features.values] * self.n_targets
-            
+
             y_val_dict = {
                 self.output_names[i]: val_targets.values[:, i]
                 for i in range(self.n_outputs)
@@ -198,6 +322,25 @@ class BlueKerasFunctional(BlueMLModel):
         )
 
     def predict(self, ts: Optional[Timeseries] = None, *, use_test: bool = False):
+        """Generate predictions using the trained functional model.
+
+        Configures inputs based on the model's edge structure and generates
+        predictions for all outputs.
+
+        Parameters
+        ----------
+        ts : Timeseries, optional
+            Input time series data, by default None
+            If None, uses test data from train_test_split
+        use_test : bool, optional
+            Whether to use test data for prediction, by default False
+
+        Returns
+        -------
+        Timeseries
+            Time series with features and predicted targets
+        """
+
         ts_feat = self._set_ts_for_prediction(ts, use_test)
 
         X_ = ts_feat.values
@@ -228,6 +371,14 @@ class BlueKerasFunctional(BlueMLModel):
         return ts_out
 
     def plot_model(self):
+        """Generate a visualization of the model architecture.
+
+        Returns
+        -------
+        Image
+            Keras model plot showing layer structure and connections
+        """
+
         return keras.utils.plot_model(
             self.model, show_shapes=True, show_layer_names=True, rankdir="TB"
         )

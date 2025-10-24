@@ -9,6 +9,24 @@ from blue_ml.machinelearning.architectures.regression.base_class import (
 
 
 class BlueForest(BlueRegressionModel):
+    """Random forest regression model with optional feature selection.
+
+    This class provides a wrapper around scikit-learn's RandomForestRegressor
+    with support for recursive feature elimination using cross-validation (RFECV)
+    to automatically select the most important features.
+
+    Parameters
+    ----------
+    params : dict, optional
+        Model configuration parameters. Expected keys:
+        - rf_params : dict, optional
+            Parameters to pass to sklearn.ensemble.RandomForestRegressor
+        - use_rfecv : bool, optional
+            Whether to use recursive feature elimination with cross-validation
+        - rfecv_params : dict, optional
+            Parameters to pass to sklearn.feature_selection.RFECV
+    """
+
     def _initialize_model(self, params: Optional[dict] = None):
         # Extract parameters with defaults
         all_params = params or {}

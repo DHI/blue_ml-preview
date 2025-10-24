@@ -12,11 +12,39 @@ from blue_ml.timeseries.timeseries import Timeseries
 
 
 class EdgeType(Enum):
+    """Edge type for functional model topology.
+
+    Attributes
+    ----------
+    N : int
+        Independent edges, one per target
+    One : int
+        Shared edge across all targets
+    """
+
     N = 1
     One = 2
 
 
 def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
+    """Parse edge type from various input formats.
+
+    Parameters
+    ----------
+    edge : int, str, or EdgeType
+        Edge specification: 1 or "1" for One, "n" or "N" for N
+
+    Returns
+    -------
+    EdgeType
+        Parsed EdgeType enum value
+
+    Raises
+    ------
+    ValueError
+        If edge value is not valid
+    """
+
     if edge in [1, "1"]:
         return EdgeType.One
     elif edge in ["n", "N"]:
@@ -99,22 +127,30 @@ def _functional_model(
     n_targets: int,
     n_features: int,
 ) -> Model:
-    """
-    Simplified setup of functional model.
+    """Create a functional Keras model with custom topology.
 
-    INPUT (N | 1) -> OUTPUT [LAYER_0 (N | 1), LAYER_1 (N | 1), ... LAYER_final (N)]
+    Builds a functional model with configurable input/output structure based on
+    edge specifications. Supports various patterns:
+    - N,N,N: Completely independent parallel paths
+    - 1,N,1: Shared input, diverge to independent, converge, diverge to outputs
+    - 1,1,1: Single shared path throughout
 
-    Note only the inputs, and intermediate steps are defined. The final step is always a Dense layer with 1 unit.
+    Parameters
+    ----------
+    list_of_kwargs : List[Dict]
+        Layer configuration dictionaries for each intermediate layer
+    edges : List[EdgeType]
+        Edge structure for each step including input
+        Length should be len(list_of_kwargs) + 1
+    n_targets : int
+        Number of target outputs
+    n_features : int
+        Number of input features
 
-    For example
-    N,N,N
-    =======
-    4 steps, completely independant
-
-    1,N,1
-    -<=>-<=
-    4 steps, start from same input, diverge to independend edges, converge to single output before diverging to final outputs
-
+    Returns
+    -------
+    Model
+        Compiled Keras functional model
     """
 
     def initial_step(edge, n_targets, n_features) -> List[Input]:
@@ -290,6 +326,17 @@ class BlueDense(BlueKerasFunctional):
             return [parse_edge_type(edge) for edge in edges]
 
     def compile_from_series(self, series: Timeseries) -> None:
+        """Build and compile the functional model from time series data.
+
+        Extracts feature and target information from the series and constructs
+        the functional model based on the configured edge structure.
+
+        Parameters
+        ----------
+        series : Timeseries
+            Training time series containing features and targets
+        """
+
         # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
         self._target_names = series.targets.names
         self._feature_names = series.features.names
@@ -312,6 +359,26 @@ class BlueDense(BlueKerasFunctional):
         callbacks=None,
         early_stopping_patience=2,
     ):
+        """Train the dense neural network model.
+
+        Compiles the model from the series data structure and trains it.
+
+        Parameters
+        ----------
+        ts : Timeseries
+            Training time series data with features and targets
+        ts_val : Timeseries, optional
+            Validation time series data, by default None
+        batch_size : int, optional
+            Number of samples per batch, by default 32
+        epochs : int, optional
+            Number of training epochs, by default 20
+        callbacks : list, optional
+            Keras callbacks to use during training, by default None
+        early_stopping_patience : int, optional
+            Number of epochs with no improvement before stopping, by default 2
+        """
+
         self.train_test_split(ts)
         self.compile_from_series(ts)
 

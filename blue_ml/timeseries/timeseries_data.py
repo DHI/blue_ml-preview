@@ -25,7 +25,14 @@ from blue_ml.timeseries.timeseries_item import ItemAlias, ItemClass, TimeseriesI
 
 
 class ItemList:
-    """Helper class to store multiple items and access them"""
+    """
+    Helper class to store multiple timeseries items and provide access to them.
+
+    Parameters
+    ----------
+    data : xr.Dataset
+        Dataset containing the items.
+    """
 
     def __init__(self, data: xr.Dataset):
         self._items = {
@@ -33,12 +40,34 @@ class ItemList:
         }
 
     def add(self, data: xr.Dataset):
+        """
+        Add new items to the collection.
+
+        Parameters
+        ----------
+        data : xr.Dataset
+            Dataset containing new items to add.
+        """
         new_items = {
             name: TimeseriesItem(data[name], str(name)) for name in data.data_vars
         }
         self._items.update(new_items)
 
     def to_dataset(self, subset: Optional[Iterable] = None) -> xr.Dataset:
+        """
+        Convert items to xarray Dataset.
+
+        Parameters
+        ----------
+        subset : iterable or None, optional
+            Subset of item names to include. If None, includes all items.
+            Default is None.
+
+        Returns
+        -------
+        xr.Dataset
+            Dataset containing the selected items.
+        """
         if subset is None:
             subset = list(self._items.keys())
         items_as_ds = {
@@ -56,7 +85,19 @@ class ItemList:
 class TimeseriesData(
     _BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin
 ):
-    """Class for subset of timeseries data (targets or features)"""
+    """
+    Class for subset of timeseries data (targets or features).
+
+    This class provides a container for either features or targets in a timeseries,
+    with utilities for manipulation and format conversion.
+
+    Parameters
+    ----------
+    data : pd.DataFrame or pd.Series or xr.DataArray or xr.Dataset or mikeio.DataArray
+        Input timeseries data.
+    item_class : ItemClass
+        Class of items (FEATURE or TARGET).
+    """
 
     _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
 
@@ -72,6 +113,19 @@ class TimeseriesData(
         self.items = ItemList(ds)
 
     def contains_item(self, name: str) -> bool:
+        """
+        Check if an item with the given name exists.
+
+        Parameters
+        ----------
+        name : str
+            Name of the item to check.
+
+        Returns
+        -------
+        bool
+            True if item exists, False otherwise.
+        """
         return name in self.names
 
     def add_items(
@@ -84,6 +138,14 @@ class TimeseriesData(
             xr.Dataset,
         ],
     ):
+        """
+        Add new items to the timeseries data.
+
+        Parameters
+        ----------
+        data : np.ndarray or pd.DataFrame or pd.Series or xr.DataArray or xr.Dataset
+            Data to add as new items.
+        """
         data = self._type_to_ds(data)
         # _type_to_ds should always return xr.Dataset
         assert isinstance(data, xr.Dataset), "Expected _type_to_ds to return xr.Dataset"

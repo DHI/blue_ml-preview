@@ -719,6 +719,22 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         name: str,
         item_class: Optional[Union[ItemClass, Literal["target", "feature"]]] = None,
     ) -> bool:
+        """
+        Check if an item with the given name exists in the timeseries.
+
+        Parameters
+        ----------
+        name : str
+            Name of the item to check.
+        item_class : ItemClass or {'target', 'feature'} or None, optional
+            Limit search to specific item class. If None, search all items.
+            Default is None.
+
+        Returns
+        -------
+        bool
+            True if item exists, False otherwise.
+        """
         if item_class is None:
             return name in self.names
         else:
@@ -737,6 +753,32 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         column_names: List[str],
         attrs: Optional[Dict] = None,
     ) -> Self:
+        """
+        Create Timeseries from array values and index.
+
+        Parameters
+        ----------
+        values : np.ndarray
+            2D array of values with shape (time, columns).
+        index : pd.Index or pd.DatetimeIndex
+            Time index for the data.
+        target_names : str or list of str
+            Names of target variables (must be in column_names).
+        column_names : list of str
+            Names for all columns in values array.
+        attrs : dict or None, optional
+            Attributes for the items. Default is None.
+
+        Returns
+        -------
+        Timeseries
+            New Timeseries object.
+
+        Raises
+        ------
+        ValueError
+            If target_names is not a string or list of strings.
+        """
         if isinstance(target_names, str):
             target_names = [target_names]
         if not all([isinstance(s, str) for s in target_names]):
@@ -759,6 +801,23 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         target_names: Union[str, List[str]],
         attrs: Optional[Dict] = None,
     ) -> Self:
+        """
+        Create Timeseries from pandas DataFrame.
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            DataFrame with time index and feature/target columns.
+        target_names : str or list of str
+            Names of target columns.
+        attrs : dict or None, optional
+            Attributes for the items. Default is None.
+
+        Returns
+        -------
+        Timeseries
+            New Timeseries object.
+        """
         return cls.from_index_and_values(
             values=df.values,
             index=df.index,

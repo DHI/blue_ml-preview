@@ -13,6 +13,27 @@ def plot_smooth_curve(
     print_h: bool = False,
     return_fig: bool = False,
 ):
+    """
+    Plot smooth curves comparing model residuals with LOWESS smoothing.
+
+    Parameters
+    ----------
+    results : pd.DataFrame
+        DataFrame containing reference item and model results to compare.
+    ref_item_label : str
+        Column name of the reference item for comparison.
+    print_h : bool, optional
+        If True, print optimized bandwidth parameter h. Default is False.
+    return_fig : bool, optional
+        If True, return the figure object. If False, display the plot.
+        Default is False.
+
+    Returns
+    -------
+    matplotlib.figure.Figure or None
+        Figure object if return_fig=True, otherwise None.
+    """
+
     def rescolname(m):
         return f"residuals_{m}"
 

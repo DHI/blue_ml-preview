@@ -30,9 +30,28 @@ if TYPE_CHECKING:
 
 
 class _BaseFunctionsMixin:
+    """Mixin providing basic operations for time series data.
+
+    Implements arithmetic operations (+, -, *, /), equality comparison,
+    copying, and empty state checking for time series classes.
+
+    Attributes
+    ----------
+    _empty_ds : xr.Dataset
+        Empty dataset template for comparison
+    """
+
     _empty_ds = xr.Dataset(coords={"time": ("time", pd.to_datetime([]))})
 
     def copy(self):
+        """Create a deep copy of the time series object.
+
+        Returns
+        -------
+        Time series object
+            Deep copy of self
+        """
+
         return deepcopy(self)
 
     def __math_op__(self, other, op):
@@ -97,6 +116,14 @@ class _BaseFunctionsMixin:
 
     @property
     def is_empty(self) -> bool:
+        """Check if the time series contains no data.
+
+        Returns
+        -------
+        bool
+            True if the dataset is empty or has no variables
+        """
+
         self_protocol = cast("TimeSeriesProtocol", self)
         equals_default_empty_ds = self_protocol._ds.equals(self._empty_ds)
         has_no_variables = len(self_protocol._ds.data_vars) == 0
@@ -104,12 +131,45 @@ class _BaseFunctionsMixin:
 
 
 class _TSDataFormatMapperMixin:
+    """Mixin for converting various data formats to xarray Dataset.
+
+    Provides methods to convert numpy arrays, pandas DataFrames/Series,
+    xarray DataArray/Dataset, and mikeio DataArray/Dataset to a standard
+    xarray Dataset format with time dimension.
+
+    Attributes
+    ----------
+    _UNNAMED_TYPES : tuple
+        Data types that require explicit naming
+    _UNINDEXED_TYPES : type
+        Data types that require explicit time index
+    """
+
     _UNNAMED_TYPES = (np.ndarray, xr.DataArray, pd.Series)
     _UNINDEXED_TYPES = np.ndarray
 
     @staticmethod
     def _xa_to_ds(xa: xr.DataArray, name: Optional[str] = None):
-        """xr.DataArray to xr.Dataset"""
+        """Convert xarray DataArray to xarray Dataset.
+
+        Parameters
+        ----------
+        xa : xr.DataArray
+            Input data array with time dimension
+        name : str, optional
+            Variable name for the dataset, by default None
+
+        Returns
+        -------
+        xr.Dataset
+            Dataset containing the data array
+
+        Raises
+        ------
+        ValueError
+            If data is not 1D or missing time dimension
+        """
+
         if len(xa.dims) > 1:
             raise ValueError("Only 1D data is supported")
 
@@ -122,7 +182,24 @@ class _TSDataFormatMapperMixin:
 
     @staticmethod
     def _ds_to_ds(ds: xr.Dataset):
-        """xr.Dataset to xr.Dataset"""
+        """Validate and return xarray Dataset.
+
+        Parameters
+        ----------
+        ds : xr.Dataset
+            Input dataset
+
+        Returns
+        -------
+        xr.Dataset
+            Validated dataset
+
+        Raises
+        ------
+        ValueError
+            If dataset is not 1D or missing time dimension
+        """
+
         if len(ds.dims) > 1:
             raise ValueError("Only 1D data is supported")
 
@@ -131,18 +208,54 @@ class _TSDataFormatMapperMixin:
         return ds
 
     def _mikeiods_to_ds(self, mio_ds: mikeio.Dataset):
-        """mikeio.Dataset to xr.Dataset"""
+        """Convert mikeio Dataset to xarray Dataset.
+
+        Parameters
+        ----------
+        mio_ds : mikeio.Dataset
+            MIKE IO dataset
+
+        Returns
+        -------
+        xr.Dataset
+            Converted and validated dataset
+        """
+
         ds = mio_ds.to_xarray()
         return self._ds_to_ds(ds)
 
     def _mikeioda_to_ds(self, mio_da: mikeio.DataArray):
-        """mikeio.DataArray to xr.DataArray to xr.Dataset"""
+        """Convert mikeio DataArray to xarray Dataset.
+
+        Parameters
+        ----------
+        mio_da : mikeio.DataArray
+            MIKE IO data array
+
+        Returns
+        -------
+        xr.Dataset
+            Converted dataset
+        """
+
         xa = mio_da.to_xarray()
         return self._xa_to_ds(xa)
 
     @staticmethod
     def _df_to_ds(df: pd.DataFrame):
-        """pd.DataFrame to xr.Dataset"""
+        """Convert pandas DataFrame to xarray Dataset.
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            DataFrame with DatetimeIndex
+
+        Returns
+        -------
+        xr.Dataset
+            Converted dataset
+        """
+
         df.index.name = "time"
         return df.to_xarray()
 
@@ -152,12 +265,40 @@ class _TSDataFormatMapperMixin:
         index: Optional[pd.Index],
         names: Optional[List[str]] = None,
     ):
-        """np.ndarray to pd.DataFrame to xr.Dataset"""
+        """Convert numpy array to xarray Dataset via DataFrame.
+
+        Parameters
+        ----------
+        data : np.ndarray
+            Array of values
+        index : pd.Index, optional
+            Time index for the data
+        names : list of str, optional
+            Variable names, by default None
+
+        Returns
+        -------
+        xr.Dataset
+            Converted dataset
+        """
+
         df = pd.DataFrame(data, columns=names, index=index)
         return self._df_to_ds(df)
 
     def _pdseries_to_ds(self, pd_series: pd.Series):
-        """pd.Series to pd.DataFrame xr.Dataset"""
+        """Convert pandas Series to xarray Dataset via DataFrame.
+
+        Parameters
+        ----------
+        pd_series : pd.Series
+            Series with DatetimeIndex
+
+        Returns
+        -------
+        xr.Dataset
+            Converted dataset
+        """
+
         df = pd_series.to_frame()
         return self._df_to_ds(df)
 
@@ -175,7 +316,32 @@ class _TSDataFormatMapperMixin:
         names: Optional[List[str]] = None,
         time: Optional[pd.DatetimeIndex] = None,
     ):
-        """Accept multiple data types and convert to xr.Dataset"""
+        """Convert various data types to xarray Dataset.
+
+        Accepts multiple data formats and converts them to a standardized
+        xarray Dataset with time dimension.
+
+        Parameters
+        ----------
+        data : np.ndarray, pd.DataFrame, pd.Series, xr.DataArray, xr.Dataset, mikeio.DataArray, or mikeio.Dataset
+            Input data in any supported format
+        names : list of str, optional
+            Variable names (for unnamed types), by default None
+        time : pd.DatetimeIndex, optional
+            Time index (for unindexed types), by default None
+
+        Returns
+        -------
+        xr.Dataset
+            Standardized dataset with time dimension
+
+        Raises
+        ------
+        ValueError
+            If data type is not supported or required arguments are missing
+        UserWarning
+            If names or time are provided for already-named/indexed data
+        """
 
         if ((not isinstance(data, self._UNNAMED_TYPES)) and (names is not None)) or (
             isinstance(data, pd.Series) and data.name is not None and names is not None
@@ -240,6 +406,19 @@ class _TSDataFormatMapperMixin:
             mikeio.Dataset,
         ],
     ) -> List[str]:
+        """Extract variable names from data object.
+
+        Parameters
+        ----------
+        data : np.ndarray, pd.DataFrame, pd.Series, xr.DataArray, xr.Dataset, mikeio.DataArray, or mikeio.Dataset
+            Data object to extract names from
+
+        Returns
+        -------
+        list of str
+            Variable names, or ["unnamed"] if not available
+        """
+
         if isinstance(data, mikeio.Dataset):
             return data.names
         elif isinstance(data, mikeio.DataArray):
@@ -257,16 +436,47 @@ class _TSDataFormatMapperMixin:
 
 
 class _DataPropertiesMixin:
+    """Mixin providing data property accessors for time series.
+
+    Provides convenient properties for accessing time series dimensions,
+    values, time index, frequency, and shape. Also implements conversion
+    to pandas DataFrame.
+    """
+
     @property
     def n_items(self) -> int:
+        """Number of variables/items in the time series.
+
+        Returns
+        -------
+        int
+            Number of items
+        """
+
         return len(cast("TimeSeriesProtocol", self).names)  # type: ignore[attr-defined]
 
     @property
     def n_time(self) -> int:
+        """Number of time steps in the time series.
+
+        Returns
+        -------
+        int
+            Number of time steps
+        """
+
         return len(cast("TimeSeriesProtocol", self).time)  # type: ignore[attr-defined]
 
     @property
     def values(self) -> np.ndarray:
+        """Get values as numpy array.
+
+        Returns
+        -------
+        np.ndarray
+            Array of shape (n_time, n_items) containing all values
+        """
+
         ds = cast("TimeSeriesProtocol", self).as_xarray()  # type: ignore[attr-defined]
         if isinstance(ds, xr.DataArray):
             return ds.T.values
@@ -278,16 +488,45 @@ class _DataPropertiesMixin:
 
     @property
     def time(self) -> pd.DatetimeIndex:
+        """Get time index.
+
+        Returns
+        -------
+        pd.DatetimeIndex
+            Time index for the time series
+        """
+
         ds = cast("TimeSeriesProtocol", self).as_xarray()  # type: ignore[attr-defined]
         return pd.DatetimeIndex(ds.time)
 
     @property
     def freq(self) -> Optional[str]:
+        """Infer time series frequency.
+
+        Returns
+        -------
+        str or None
+            Inferred frequency string (e.g., 'H', 'D'), or None if irregular
+        """
+
         time_index = cast("TimeSeriesProtocol", self).time  # type: ignore[attr-defined]
         return pd.infer_freq(time_index)
 
     @property
     def shape(self) -> tuple[int, int]:
+        """Get shape of the time series.
+
+        Returns
+        -------
+        tuple of int
+            Shape as (n_time, n_items)
+
+        Raises
+        ------
+        ValueError
+            If data is not 2D
+        """
+
         values = cast("TimeSeriesProtocol", self).values  # type: ignore[attr-defined]
         shape = values.shape
         if len(shape) != 2:
@@ -298,5 +537,13 @@ class _DataPropertiesMixin:
         return len(cast("TimeSeriesProtocol", self).values)  # type: ignore[attr-defined]
 
     def to_dataframe(self) -> pd.DataFrame:
+        """Convert time series to pandas DataFrame.
+
+        Returns
+        -------
+        pd.DataFrame
+            DataFrame with DatetimeIndex and variable columns
+        """
+
         ds = cast("TimeSeriesProtocol", self).as_xarray()  # type: ignore[attr-defined]
         return ds.to_dataframe()

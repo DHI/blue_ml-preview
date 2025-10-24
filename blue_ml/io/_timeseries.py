@@ -93,6 +93,19 @@ def read_ds(filename, force_unspecified=None, drop_tags=True, **kwargs):
 
 
 def replace_bool_with_str(d):
+    """
+    Recursively replace boolean values with strings in a dictionary.
+
+    Parameters
+    ----------
+    d : dict
+        Dictionary potentially containing boolean values.
+
+    Returns
+    -------
+    dict
+        Dictionary with booleans converted to strings.
+    """
     d = d.copy()
     for k, v in d.items():
         if isinstance(v, bool):
@@ -103,6 +116,19 @@ def replace_bool_with_str(d):
 
 
 def replace_str_with_bool(d):
+    """
+    Recursively replace string 'true'/'false' with boolean values in a dictionary.
+
+    Parameters
+    ----------
+    d : dict
+        Dictionary potentially containing 'true'/'false' strings.
+
+    Returns
+    -------
+    dict
+        Dictionary with string booleans converted to bool type.
+    """
     d = d.copy()
     for k, v in d.items():
         if isinstance(v, str) and v.lower() in ["true", "false"]:

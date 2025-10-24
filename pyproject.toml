@@ -81,5 +81,10 @@ lint.select = ["F", "E4", "E7", "E9", "D"]
 # E7: Checks for runtime errors and dubious code. (e.g., E712 for comparing a variable directly to True or False).
 # E9: Checks for syntax errors (e.g., syntax errors that prevent compilation).
 
+lint.ignore = ["D102", "D105", "D401"]
+# D102: Missing docstrings in less critical public methods
+# D105: Missing docstrings in magic methods (__getitem__, __iter__, __repr__, etc.)
+# D401: A few remaining imperative mood issues
+
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"

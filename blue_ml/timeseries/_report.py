@@ -55,7 +55,7 @@ class _PrettyReport:
         return None
 
     def __call__(self) -> dict:
-        """Base implementation that should be overridden in subclasses."""
+        """Override this method in subclasses."""
         return {}
 
     def _init_css_(self) -> List[str]:
@@ -232,7 +232,7 @@ class _PrettyReport:
         report = self.__call__()
 
         def print_next(dct_, level=0):
-            """Iterative print of nested dictionaries."""
+            """Print nested dictionaries iteratively."""
             for key, value in dct_.items():
                 if isinstance(value, dict):
                     css_style = f"h{level + 3}"

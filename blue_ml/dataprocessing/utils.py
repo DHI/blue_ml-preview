@@ -448,6 +448,18 @@ def replace_short_sequences(
 
 
 def plot_variables_by_model(df: pd.DataFrame):
+    """Plot variables grouped by model from a MultiIndex DataFrame.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame with MultiIndex columns (model, variable)
+
+    Raises
+    ------
+    ValueError
+        If DataFrame does not have MultiIndex columns
+    """
     if not isinstance(df.columns, pd.MultiIndex):
         raise ValueError("DataFrame must have MultiIndex columns")
 

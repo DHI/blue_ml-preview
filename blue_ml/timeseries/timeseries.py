@@ -199,7 +199,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         def _get_item_names(
             match: Optional[Union[str, List[str], Dict[str, Any]]],
         ) -> List[str]:
-            """Function to retrieve names based on either a list of strings or attrs."""
+            """Retrieve names based on either a list of strings or attrs."""
             if data is None:
                 raise ValueError("'data' should not be empty.")
 

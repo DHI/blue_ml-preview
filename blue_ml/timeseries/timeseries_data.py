@@ -284,7 +284,7 @@ class TimeseriesData(
         self.update_item_attrs({to_item.name: new_attributes})
 
     def intersect_names(self, names: str | List[str]) -> List[str]:
-        """Returns the subset of names that is present in TimeseriesData object.
+        """Return the subset of names that is present in TimeseriesData object.
 
         Parameters
         ----------

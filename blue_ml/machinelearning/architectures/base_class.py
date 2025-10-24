@@ -273,7 +273,13 @@ class BlueMLModel(ABC, MLUtilsMixin):
 
     # Sort of duplicate for the above, but this isn't on the dictionary
     def write(self, filename: str):
-        """ """
+        """Write the model to a file.
+
+        Parameters
+        ----------
+        filename : str
+            Path to the output file
+        """
         ZipIO.write_zip(filename, {"blue_ml_model": self})
 
     @property

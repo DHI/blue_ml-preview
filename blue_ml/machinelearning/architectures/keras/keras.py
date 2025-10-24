@@ -60,7 +60,7 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
 def _process_kwargs(
     units: List[int] | Tuple[int] | int, **kwargs
 ) -> List[Dict[str, Any]]:
-    """Converts kwargs to a list of dicts with the same length as `units`.
+    """Convert kwargs to a list of dicts with the same length as `units`.
 
     Parameters
     ----------
@@ -206,7 +206,7 @@ def _functional_model(
         return next_edges
 
     def final_step(edge, n_targets) -> List[Any]:
-        """Final step; will always have N outputs of shape (None, 1)."""
+        """Create final output layers with N outputs of shape (None, 1)."""
         final_edges = []
         for i in range(n_targets):
             name = f"ouput_{i}"

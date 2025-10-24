@@ -9,6 +9,20 @@ from blue_ml.timeseries import Timeseries, TimeseriesData
 
 
 def fill_gaps_with_darts(ts: Timeseries, freq: str) -> Timeseries:
+    """Fill gaps in time series data using Darts library.
+
+    Parameters
+    ----------
+    ts : Timeseries
+        Time series data with potential gaps
+    freq : str
+        Frequency string for resampling (e.g., '1H', '1D')
+
+    Returns
+    -------
+    Timeseries
+        Time series with filled gaps
+    """
     def fill_gaps_of_view(ts: TimeseriesData) -> xr.Dataset:
         datavars = ts.names
         attributes = {var: ts[var].attrs for var in datavars}

@@ -75,7 +75,7 @@ class ItemAlias:
         return cls(variable, source)
 
     def _generate_name(self, variable: str, source: str) -> str:
-        """Generates a variable name for the Timeseries object."""
+        """Generate a variable name for the Timeseries object."""
         if CONFIG.strict_source_separator:
             return f"{variable}{CONFIG.variable_source_separator}{source}"
         else:
@@ -152,6 +152,8 @@ class ItemAlias:
 
 
 class ItemClass(Enum):
+    """Enumeration of time series item classification types."""
+
     TARGET = "target"
     FEATURE = "feature"
 
@@ -218,30 +220,91 @@ class TimeseriesItem(
 
     @property
     def name(self) -> str:
+        """Get the full name of the time series item.
+
+        Returns
+        -------
+        str
+            Full name combining variable and source
+        """
         return self._alias.name
 
     @property
     def variable(self) -> str:
+        """Get the variable name.
+
+        Returns
+        -------
+        str
+            Variable name
+        """
         return self._alias.variable
 
     @property
     def source(self) -> str:
+        """Get the source name.
+
+        Returns
+        -------
+        str
+            Source name
+        """
         return self._alias.source
 
     @property
     def attrs(self) -> dict[str, dict]:
+        """Get the attributes dictionary.
+
+        Returns
+        -------
+        dict[str, dict]
+            Attributes of the time series item
+        """
         return self._ds.attrs
 
     def update_attrs(self, new_attrs: dict):
+        """Update the attributes dictionary.
+
+        Parameters
+        ----------
+        new_attrs : dict
+            New attributes to add or update
+        """
         self._ds.attrs.update(new_attrs)
 
     def to_series(self) -> pd.Series:
+        """Convert to pandas Series.
+
+        Returns
+        -------
+        pd.Series
+            Time series as pandas Series
+        """
         return self.as_xarray().to_series()
 
     def as_xarray(self) -> xr.DataArray:
+        """Get the underlying xarray DataArray.
+
+        Returns
+        -------
+        xr.DataArray
+            The xarray DataArray representation
+        """
         return self._ds
 
     def __eq__(self, other) -> bool:
+        """Check equality with another TimeseriesItem.
+
+        Parameters
+        ----------
+        other : TimeseriesItem
+            Another TimeseriesItem to compare with
+
+        Returns
+        -------
+        bool
+            True if items are equal, False otherwise
+        """
         if not isinstance(other, TimeseriesItem):
             return False
         names_are_equal = self.name == other.name
@@ -254,4 +317,11 @@ class TimeseriesItem(
         )
 
     def __hash__(self):
+        """Return hash of the item based on its name.
+
+        Returns
+        -------
+        int
+            Hash value
+        """
         return hash(self.name)

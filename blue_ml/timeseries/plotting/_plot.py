@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Union
 
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
-import plotly.graph_objects as go
-import seaborn as sns
+import pandas as pd
+import plotly.graph_objects as go  # type: ignore
+import seaborn as sns  # type: ignore
+from matplotlib.figure import Figure
 
 if TYPE_CHECKING:
     from blue_ml.timeseries import Timeseries
@@ -49,7 +52,7 @@ class _Plotter:
                 unique_attrs = {}
                 ts_subset = getattr(ts, label)
                 for v in ts_subset.names:
-                    if group_by_attr in ts._attrs[v].keys():
+                    if group_by_attr in ts_subset._attrs[v].keys():
                         k = ts_subset._attrs[v][group_by_attr]
                         if k not in unique_attrs.keys():
                             unique_attrs[k] = [v]
@@ -81,12 +84,23 @@ class _Plotter:
                 for itm in items:
                     axs[j].plot(ts[itm].time, ts[itm].values, label=itm)
                 axs[j].legend()
-            unique_groups = ts.attrs_unique(group_by_attr)
+            # Get unique attribute values from both features and targets
+            unique_groups = set()
+            for tsi in ts.features:
+                if group_by_attr in tsi._attrs:
+                    unique_groups.add(tsi._attrs[group_by_attr])
+            for tsi in ts.targets:
+                if group_by_attr in tsi._attrs:
+                    unique_groups.add(tsi._attrs[group_by_attr])
+            unique_groups = list(unique_groups)
+
             valid_groups_features = [
-                ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups
+                ts.sel_from_attrs(**{group_by_attr: ug}).n_features != 0
+                for ug in unique_groups
             ]
             valid_group_targets = [
-                ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups
+                ts.sel_from_attrs(**{group_by_attr: ug}).n_targets != 0
+                for ug in unique_groups
             ]
             n_features = np.sum(valid_groups_features)
             n_targets = np.sum(valid_group_targets)
@@ -100,22 +114,22 @@ class _Plotter:
             c = 0
             for i, (g, cond) in enumerate(zip(unique_groups, valid_groups_features)):
                 if cond:
-                    ts_subset = ts.features.sel_attr({group_by_attr: g})
-                    for k, v in ts_subset._data_vars_features.items():
-                        x = v.time
-                        y = v.values[:, 0]
-                        axs[c].plot(x, y, target=k)
+                    ts_subset = ts.sel_from_attrs(**{group_by_attr: g})
+                    for tsi in ts_subset.features:
+                        x = tsi.time
+                        y = tsi.values
+                        axs[c].plot(x, y, label=tsi.name)
                     axs[c].legend()
                     axs[c].set_title("Features: " + str(g))
                     c += 1
 
             for i, (g, cond) in enumerate(zip(unique_groups, valid_group_targets)):
                 if cond:
-                    ts_subset = ts.targets.sel_attr({group_by_attr: g})
-                    for k, v in ts_subset._data_vars_targets.items():
-                        x = v.time
-                        y = v.values[:, 0]
-                        axs[c].plot(x, y, target=k)
+                    ts_subset = ts.sel_from_attrs(**{group_by_attr: g})
+                    for tsi in ts_subset.targets:
+                        x = tsi.time
+                        y = tsi.values
+                        axs[c].plot(x, y, label=tsi.name)
                     axs[c].legend()
                     axs[c].set_title("targets: " + str(g))
                     c += 1
@@ -135,24 +149,39 @@ class _Plotter:
             n_items = n_features + n_targets
             names = ts.features.names + ts.targets.names
 
-            for i, (k, v) in enumerate(ts.features.items()):
-                time = v.time
-                values = ~np.isnan(v.values)[:, 0] * i
+            c = 0
+            for i, tsi in enumerate(ts.features):
+                time = tsi.time
+                values = ~np.isnan(np.asarray(tsi.values)) * c
                 ax.plot(time, values, **plt_sts_features, **plt_sts)
+                c += 1
 
-            for i, (k, v) in enumerate(ts.targets.items()):
-                time = v.time
-                values = ~np.isnan(v.values)[:, 0] * (i + n_features)
+            for i, tsi in enumerate(ts.targets):
+                time = tsi.time
+                values = ~np.isnan(np.asarray(tsi.values)) * c
                 ax.plot(time, values, **plt_sts_targets, **plt_sts)
+                c += 1
 
         else:
-            unique_groups = ts.attrs_unique(group_by_attr)
+            # Get unique attribute values from both features and targets
+            unique_groups = set()
+            for tsi in ts.features:
+                if group_by_attr in tsi._attrs:
+                    unique_groups.add(tsi._attrs[group_by_attr])
+            for tsi in ts.targets:
+                if group_by_attr in tsi._attrs:
+                    unique_groups.add(tsi._attrs[group_by_attr])
+            unique_groups = list(unique_groups)
+
             valid_groups_features = [
-                ts.sel_attr({group_by_attr: ug}).n_features != 0 for ug in unique_groups
+                ts.sel_from_attrs(**{group_by_attr: ug}).n_features != 0
+                for ug in unique_groups
             ]
             valid_group_targets = [
-                ts.sel_attr({group_by_attr: ug}).n_targets != 0 for ug in unique_groups
+                ts.sel_from_attrs(**{group_by_attr: ug}).n_targets != 0
+                for ug in unique_groups
             ]
+
             n_features = np.sum(valid_groups_features)
             n_targets = np.sum(valid_group_targets)
             n_items = n_features + n_targets
@@ -163,17 +192,17 @@ class _Plotter:
             c = 0
             for i, (g, cond) in enumerate(zip(unique_groups, valid_groups_features)):
                 if cond:
-                    ts_subset = ts.features.sel_attr({group_by_attr: g})
-                    time = ts_subset.time
-                    values = ~np.isnan(ts_subset.values)[:, 0] * c
+                    ts_subset = ts.sel_from_attrs(**{group_by_attr: g})
+                    time = ts_subset.features.time
+                    values = ~np.isnan(np.asarray(ts_subset.features.values))[:, 0] * c
                     ax.plot(time, values, **plt_sts_features, **plt_sts)
                     c += 1
 
             for i, (g, cond) in enumerate(zip(unique_groups, valid_group_targets)):
                 if cond:
-                    ts_subset = ts.targets.sel_attr({group_by_attr: g})
-                    time = ts_subset.time
-                    values = ~np.isnan(ts_subset.values)[:, 0] * c
+                    ts_subset = ts.sel_from_attrs(**{group_by_attr: g})
+                    time = ts_subset.targets.time
+                    values = ~np.isnan(np.asarray(ts_subset.targets.values))[:, 0] * c
                     ax.plot(time, values, **plt_sts_targets, **plt_sts)
                     c += 1
 
@@ -193,24 +222,6 @@ class _Plotter:
 
         # Plot time available
         time_in = ts.time
-        if not ts.is_time_valid:
-            time_out = ts._time_all
-            ax.plot(
-                time_out,
-                [-1] * len(time_out),
-                c="k",
-                ls="--",
-                solid_capstyle="butt",
-                target="Time, all",
-            )
-            ax.fill_betweenx(
-                [-1.5, n_items + 0.5],
-                time_out[0],
-                time_out[-1],
-                facecolor="k",
-                alpha=0.1,
-                zorder=-1,
-            )
 
         ax.fill_betweenx(
             [-1.5, n_items + 0.5],
@@ -226,7 +237,7 @@ class _Plotter:
             c="k",
             lw=2,
             solid_capstyle="butt",
-            target="Time, joint",
+            label="Time, joint",
         )
 
         # Format plot
@@ -242,13 +253,15 @@ class _Plotter:
 
     def gaps(
         self, min_gap_size: int = 5, backend: Literal["plotly", "matplotlib"] = "plotly"
-    ) -> Union[go.Figure, plt.figure]:
+    ) -> Union[go.Figure, Figure]:
         color_gaps = "tomato"
         color_background = "seagreen"
         color_aux = "lightgrey"
 
         ini_time, end_time = self.ts.time.min(), self.ts.time.max()
-        gaps = self.ts.gaps()
+        features_gaps, targets_gaps = self.ts.gaps()
+        # Combine gaps from both features and targets
+        gaps = pd.concat([features_gaps, targets_gaps], ignore_index=True)
         gaps = gaps[gaps["gap_size"] >= min_gap_size].copy()
 
         if backend == "plotly":
@@ -306,7 +319,11 @@ class _Plotter:
             ini_year = self.ts.time[is_ini_year]
 
             fig, ax = plt.subplots(1, 1, figsize=(20, 2))
-            ax.axvspan(xmin=ini_time, xmax=end_time, facecolor=color_background)
+            ax.axvspan(
+                xmin=mdates.date2num(ini_time),
+                xmax=mdates.date2num(end_time),
+                facecolor=color_background,
+            )
             for i, gap in gaps.iterrows():
                 ax.axvspan(
                     xmin=gap["gap_start"], xmax=gap["gap_end"], facecolor=color_gaps
@@ -314,13 +331,17 @@ class _Plotter:
 
             ax.set_xticks(ini_year)
             ax.set_xticklabels(
-                ini_year.year, va="center", ha="right", y=0.5, color=color_aux
+                [str(year) for year in ini_year.year],
+                va="center",
+                ha="right",
+                y=0.5,
+                color=color_aux,
             )
             ax.tick_params(left=False, right=False, labelleft=False, rotation=90)
 
             ax.grid(visible=False, axis="y")
             ax.grid(which="major", axis="x", linestyle="--", color=color_aux)
-            ax.set_xlim(ini_time, end_time)
+            ax.set_xlim(mdates.date2num(ini_time), mdates.date2num(end_time))
             for pos in ["top", "bottom", "left", "right"]:
                 ax.spines[pos].set_visible(True)
 
@@ -344,9 +365,10 @@ class _Plotter:
 
                 features = self.ts.features.to_dataframe()
                 targets = self.ts.targets.to_dataframe()
-                df = features.merge(targets, left_index=True, right_index=True)[
-                    columns
-                ].rename(columns=lambda x: self.ts[x].source)
+                df = features.merge(targets, left_index=True, right_index=True)[columns]
+                # Rename columns to use source names
+                column_mapping = {col: self.ts[col].source for col in columns}
+                df = df.rename(columns=column_mapping)
 
                 fig, axes = plt.subplots(1, 2, figsize=(12, 4))
                 hp = sns.histplot(
@@ -370,7 +392,8 @@ class _Plotter:
                 axes[1].axline((0, 0), (1, 1), linestyle="--", c="black")
                 axes[1].set_xlabel(self.ts[target_name].source)
                 axes[1].set_ylabel(other_model)
-                axes[0].grid(False), axes[1].grid(False)
+                axes[0].grid(False)
+                axes[1].grid(False)
                 fig.suptitle(self.ts[target_name].variable)
 
                 plt.tight_layout()

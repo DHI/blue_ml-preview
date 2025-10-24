@@ -1,13 +1,17 @@
 from itertools import combinations
-from typing import List, Tuple, Union
+from typing import List, Optional, Tuple, Union, cast
 
 import numpy as np
 import optuna
-from darts import TimeSeries as DartsTimeSeries
-from darts.utils.model_selection import train_test_split
-from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingRegressor
-from sklearn.feature_selection import RFECV
-from sklearn.multioutput import MultiOutputRegressor
+from darts import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
+from darts.utils.model_selection import train_test_split  # type: ignore[import-untyped]
+from sklearn.ensemble import (  # type: ignore[import-untyped]
+    GradientBoostingRegressor,
+    HistGradientBoostingRegressor,
+)
+from sklearn.feature_selection import RFECV  # type: ignore[import-untyped]
+from sklearn.model_selection import TimeSeriesSplit  # type: ignore[import-untyped]
+from sklearn.multioutput import MultiOutputRegressor  # type: ignore[import-untyped]
 
 from blue_ml.machinelearning.architectures.regression.base_class import (
     BlueRegressionModel,
@@ -37,13 +41,13 @@ def get_index_tuples_for_training(
         _description_
     """
 
-    def get_all_combinations(lst: List[int]) -> List[Tuple[int]]:
+    def get_all_combinations(lst: List[int]) -> List[Tuple[int, ...]]:
         def values_are_consecutive(iterator_):
             return all([b - a == 1 for a, b in zip(iterator_[:-1], iterator_[1:])])
 
         lst.sort()
 
-        all_combinations = []
+        all_combinations: List[Tuple[int, ...]] = []
         for r in range(1, len(lst) + 1):
             # Generate combinations of length r and add them to the all_combinations list
             all_combinations.extend(combinations(lst, r))
@@ -53,7 +57,9 @@ def get_index_tuples_for_training(
         ]
         return consecutive_combinations
 
-    def filter_combinations(all_combinations: List[Tuple[int]]) -> List[Tuple[int]]:
+    def filter_combinations(
+        all_combinations: List[Tuple[int, ...]],
+    ) -> List[Tuple[int, ...]]:
         """Returns a list of tuples with the combinations of elements where each element appears the same number of times.
 
         Parameters
@@ -110,20 +116,21 @@ def get_index_tuples_for_training(
         else:
             j = i + 1
         slice_i = slice(i * chunk_size, j * chunk_size)
-        train_test_tuples.append(train_test_split(time_index[slice_i], val_size))
+        series_slice = series[slice_i]
+        train_test_tuples.append(train_test_split(series_slice, val_size))
 
     return train_test_tuples
 
 
 class BlueGBoost(BlueRegressionModel):
-    def _initialize_model(
-        self,
-        gb_params: dict = {},
-        *,
-        multi_output: bool = False,
-        use_rfecv: bool = False,
-        rfecv_params: dict = {},
-    ):
+    def _initialize_model(self, params: Optional[dict] = None):
+        # Extract parameters with defaults
+        all_params = params or {}
+        gb_params = all_params.get("gb_params", {})
+        multi_output = all_params.get("multi_output", False)
+        use_rfecv = all_params.get("use_rfecv", False)
+        rfecv_params = all_params.get("rfecv_params", {})
+
         self._use_rfecv = use_rfecv
         estimator = GradientBoostingRegressor(**gb_params)
         if multi_output:
@@ -141,8 +148,8 @@ class BlueGBoost(BlueRegressionModel):
     ) -> np.ndarray:
         if isinstance(estimator, MultiOutputRegressor):
             feature_importances = []
-            for estimator in estimator.estimators_:
-                feature_importances.append(estimator.feature_importances_)
+            for est in cast(list[GradientBoostingRegressor], estimator.estimators_):
+                feature_importances.append(est.feature_importances_)
 
             return np.mean(feature_importances, axis=0)
         elif isinstance(estimator, GradientBoostingRegressor):
@@ -161,18 +168,6 @@ class BlueGBoost(BlueRegressionModel):
             y_ = y_.ravel()
 
         def objective(trial):
-            # param_space = {
-            #     'n_estimators': [50, 100, 200],
-            #     'learning_rate': [0.01, 0.1, 0.2],
-            #     'max_depth': [3, 5, 7],
-            #     'min_child_weight': [1, 3, 5],
-            #     'subsample': [0.7, 0.8, 0.9],
-            #     'colsample_bytree': [0.7, 0.8, 0.9],
-            #     'gamma': [0, 0.1, 0.3],
-            #     'reg_alpha': [0, 0.1, 0.5],
-            #     'reg_lambda': [1, 1.5, 2],
-            # }
-
             # Define search space for hyperparameters
             learning_rate = trial.suggest_float("learning_rate", 0.1, 0.5)
             n_estimators = trial.suggest_int("n_estimators", 200, 500)
@@ -184,12 +179,11 @@ class BlueGBoost(BlueRegressionModel):
                 max_depth=max_depth,
             )
 
-            # TODO: adapt the following for loop to work with custom class Timeseries
-            train_index_tuples = get_index_tuples_for_training(y_)
+            tscv = TimeSeriesSplit(n_splits=5)
             rmses_ = []
-            for train_idx, val_idx in train_index_tuples:
-                y_i = y_[train_idx].values()
-                X_i = X_[train_idx].values()
+            for train_index, val_index in tscv.split(X_):
+                y_i = y_[train_index]
+                X_i = X_[train_index]
 
                 idx_fit = np.where(~np.isnan(y_i))[0]
                 y_i = np.ravel(y_i[idx_fit])
@@ -198,8 +192,8 @@ class BlueGBoost(BlueRegressionModel):
                 xgb_regressor.fit(X=X_i, y=y_i)
 
                 # Evaluate model accuracy on validation set
-                X_val_i = X_[val_idx].values()
-                y_val_i = y_[val_idx].values()
+                X_val_i = X_[val_index]
+                y_val_i = y_[val_index]
 
                 idx_fit = np.where(~np.isnan(y_val_i))[0]
                 y_val_i = y_val_i[idx_fit]
@@ -210,7 +204,7 @@ class BlueGBoost(BlueRegressionModel):
                 rmse_i = np.sqrt(np.mean((y_val_i_hat - y_val_i) ** 2))
                 rmses_.append(rmse_i)
 
-            return np.mean(rmses_)
+            return float(np.mean(rmses_))
 
         # Set up Optuna study and optimize
         study = optuna.create_study(direction="minimize")
@@ -221,16 +215,16 @@ class BlueGBoost(BlueRegressionModel):
 
 
 class BlueHGBoost(BlueRegressionModel):
-    def _initialize_model(
-        self,
-        gb_params: dict = {},
-        *,
-        multi_output: bool = False,
-        use_rfecv: bool = False,
-        rfecv_params: dict = {},
-    ):
+    def _initialize_model(self, params: Optional[dict] = None):
+        # Extract parameters with defaults
+        all_params = params or {}
+        gb_params = all_params.get("gb_params", {})
+        multi_output = all_params.get("multi_output", False)
+        use_rfecv = all_params.get("use_rfecv", False)
+        rfecv_params = all_params.get("rfecv_params", {})
+
         self._use_rfecv = use_rfecv
-        estimator = GradientBoostingRegressor(**gb_params)
+        estimator = HistGradientBoostingRegressor(**gb_params)
         if multi_output:
             estimator = MultiOutputRegressor(estimator)
 
@@ -246,12 +240,12 @@ class BlueHGBoost(BlueRegressionModel):
     ) -> np.ndarray:
         if isinstance(estimator, MultiOutputRegressor):
             feature_importances = []
-            for estimator in estimator.estimators_:
-                feature_importances.append(estimator.feature_importances_)
+            for est in cast(list[HistGradientBoostingRegressor], estimator.estimators_):
+                feature_importances.append(getattr(est, "feature_importances_"))
 
             return np.mean(feature_importances, axis=0)
         elif isinstance(estimator, HistGradientBoostingRegressor):
-            return estimator.feature_importances_
+            return getattr(estimator, "feature_importances_")
         else:
             raise ValueError("Invalid estimator type")
 
@@ -280,21 +274,20 @@ class BlueHGBoost(BlueRegressionModel):
 
             # Define search space for hyperparameters
             learning_rate = trial.suggest_float("learning_rate", 0.1, 0.5)
-            n_estimators = trial.suggest_int("n_estimators", 200, 500)
+            max_iter = trial.suggest_int("max_iter", 200, 500)
             max_depth = trial.suggest_int("max_depth", 4, 10)
 
-            xgb_regressor = GradientBoostingRegressor(
+            xgb_regressor = HistGradientBoostingRegressor(
                 learning_rate=learning_rate,
-                n_estimators=n_estimators,
+                max_iter=max_iter,
                 max_depth=max_depth,
             )
 
-            # TODO: adapt the following for loop to work with custom class Timeseries
-            train_index_tuples = get_index_tuples_for_training(y_)
+            tscv = TimeSeriesSplit(n_splits=5)
             rmses_ = []
-            for train_idx, val_idx in train_index_tuples:
-                y_i = y_[train_idx].values()
-                X_i = X_[train_idx].values()
+            for train_index, val_index in tscv.split(X_):
+                y_i = y_[train_index]
+                X_i = X_[train_index]
 
                 idx_fit = np.where(~np.isnan(y_i))[0]
                 y_i = np.ravel(y_i[idx_fit])
@@ -303,8 +296,8 @@ class BlueHGBoost(BlueRegressionModel):
                 xgb_regressor.fit(X=X_i, y=y_i)
 
                 # Evaluate model accuracy on validation set
-                X_val_i = X_[val_idx].values()
-                y_val_i = y_[val_idx].values()
+                X_val_i = X_[val_index]
+                y_val_i = y_[val_index]
 
                 idx_fit = np.where(~np.isnan(y_val_i))[0]
                 y_val_i = y_val_i[idx_fit]
@@ -315,7 +308,7 @@ class BlueHGBoost(BlueRegressionModel):
                 rmse_i = np.sqrt(np.mean((y_val_i_hat - y_val_i) ** 2))
                 rmses_.append(rmse_i)
 
-            return np.mean(rmses_)
+            return float(np.mean(rmses_))
 
         # Set up Optuna study and optimize
         study = optuna.create_study(direction="minimize")

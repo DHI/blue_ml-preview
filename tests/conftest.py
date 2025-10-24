@@ -6,7 +6,7 @@ from blue_ml import Timeseries
 from blue_ml.config import CONFIG
 from blue_ml.timeseries.transforms import CastTransformer
 
-CONFIG.strict_source_seperator = False
+CONFIG.strict_source_separator = False
 
 
 @fixture

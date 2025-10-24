@@ -11,7 +11,7 @@ _PrettyReport (css styling and ascii printing)
     |
     +--TimeseriesReport (collection of time, missing_values and warnings sub reports)
     |
-    \___
+
         |
         +-- TimeseriesWarningsReport (sub report for warnings, based on MissingV and Time report)
              |
@@ -24,11 +24,12 @@ _PrettyReport (css styling and ascii printing)
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Union
-from blue_ml._utils import warn
 
 import numpy as np
 import pandas as pd
 from dateutil.relativedelta import relativedelta
+
+from blue_ml._utils import warn
 
 if TYPE_CHECKING:
     from blue_ml.timeseries import Timeseries
@@ -49,8 +50,13 @@ class _PrettyReport:
         "h5": {"margin-top": "10px", "margin-bottom": "6px"},
     }
 
-    def __init__(self, name: str) -> _PrettyReport:
+    def __init__(self, name: str) -> None:
         self.name = name
+        return None
+
+    def __call__(self) -> dict:
+        """Base implementation that should be overridden in subclasses"""
+        return {}
 
     def _init_css_(self) -> List[str]:
         """Setup styling for html output
@@ -145,7 +151,7 @@ class _PrettyReport:
         if css:
             return f"<{css_style}>{value}</{css_style}>"
         else:
-            return str
+            return "Formatted String - idk what was supposed to be returned here lol, it just says that and was plain str type before, sorry /jannik"
 
     @staticmethod
     def print_key_value(
@@ -389,17 +395,17 @@ class TimeseriesMissingValuesReport(_PrettyReport):
                 report_missing[ft] = items_missing
 
         if len(report_missing) == 0:
-            report_missing["no_missing_values"] = "No missing values"
+            report_missing["no_missing_values"] = {"status": "No missing values"}
 
         return report_missing
 
-    def isna(self) -> pd.DataFrame:
+    def isna(self) -> dict:
         """Check for missing values
 
         Returns
         -------
-        Timeseries
-            Timeseries with boolean values for missing values
+        dict
+            Dictionary with boolean DataFrames for missing values
         """
         dct_na = {}
         for item_class in ["features", "targets"]:
@@ -407,7 +413,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
             dct_na[item_class] = df_na
         return dct_na
 
-    def count_na(self, axis=0) -> pd.Series:
+    def count_na(self, axis=0) -> dict:
         """Count missing values for each item
 
         Parameters
@@ -418,7 +424,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
 
         Returns
         -------
-        pd.Series
+        dict
             Count of missing values
         """
         dct_count = {}
@@ -508,7 +514,7 @@ class TimeseriesTimeReport(_PrettyReport):
         bool
             True if time steps are sorted
         """
-        return ~np.any(np.diff(self.ts.time) < pd.Timedelta(0))
+        return bool(~np.any(np.diff(self.ts.time) < pd.Timedelta(0)))
 
     @property
     def timestep(self) -> Union[pd.Timedelta, None]:

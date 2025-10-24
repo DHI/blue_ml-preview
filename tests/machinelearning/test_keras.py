@@ -21,7 +21,7 @@ def test_lstm_prediction_shape(fit_lstm_model, tstep_width):
 
 def test_dense_nn_alt_init():
     dense_nn_model = BlueDense.start_multi().add_uni(12).add_multi(24)
-    assert dense_nn_model.tree == [EdgeType.N, EdgeType.One, EdgeType.N]
+    assert dense_nn_model.tree == ['N', 'One', 'N']
     assert dense_nn_model.seq_model_kwargs[0] == {"units": 12, "activation": "relu"}
     assert dense_nn_model.seq_model_kwargs[1] == {"units": 24, "activation": "relu"}
     assert len(dense_nn_model.seq_model_kwargs) == 2

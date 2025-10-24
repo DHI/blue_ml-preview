@@ -5,7 +5,7 @@ import os
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 from copy import deepcopy
-from typing import List, Optional, Union
+from typing import TYPE_CHECKING, Any, List, Optional, Union, cast
 
 import mikeio
 import numpy as np
@@ -13,6 +13,20 @@ import pandas as pd
 import xarray as xr
 
 from blue_ml._utils import warn
+
+if TYPE_CHECKING:
+    # These attributes are expected to exist on classes that use these mixins
+    from typing import Protocol
+
+    class TimeSeriesProtocol(Protocol):
+        _ds: xr.Dataset
+        names: List[str]
+        values: np.ndarray
+        time: pd.DatetimeIndex
+        attrs: dict[str, Any]
+
+        def as_xarray(self) -> Union[xr.Dataset, xr.DataArray]: ...
+        def __getitem__(self, key: str) -> Any: ...
 
 
 class _BaseFunctionsMixin:
@@ -24,21 +38,21 @@ class _BaseFunctionsMixin:
     def __math_op__(self, other, op):
         # Parse other data
         other = self.__other_value__(other)
-        # Arthimetic
+        # Arithmetic
         ts = self.copy()
-        values = op(self.values, other)
-        ts._ds.values = values
+        values = op(cast("TimeSeriesProtocol", self).values, other)
+        cast("TimeSeriesProtocol", ts)._ds.values = values
         return ts
 
     def __other_value__(self, other):
         if isinstance(other, (int, float)):
-            return np.full(self.values.shape, other)
+            return np.full(cast("TimeSeriesProtocol", self).values.shape, other)
         elif isinstance(other, np.ndarray):
             return other
         elif isinstance(other, type(self)):
             # TODO: Improve. This workaround is used to be able to avoid
             # the circular import error
-            return other.values
+            return cast("TimeSeriesProtocol", other).values
 
         raise ValueError(f"Unsupported type {type(other)}")
 
@@ -55,30 +69,37 @@ class _BaseFunctionsMixin:
         return self.__math_op__(other, np.divide)
 
     def __eq__(self, other) -> bool:
+        self_protocol = cast("TimeSeriesProtocol", self)
+        other_protocol = cast("TimeSeriesProtocol", other)
+
         vars_are_equal = (
-            len(set(self.names).symmetric_difference(set(other.names))) == 0
+            len(
+                set(self_protocol.names).symmetric_difference(set(other_protocol.names))
+            )
+            == 0
         )
         try:
             values_are_equal = all(
                 [
-                    np.allclose(self[name].values, other[name].values)
-                    for name in self.names
+                    np.allclose(self_protocol[name].values, other_protocol[name].values)
+                    for name in self_protocol.names
                 ]
             )
         except TypeError:
             # 'TimeseriesItem' is not subscriptable so we include this
             # to compare only values
-            values_are_equal = np.allclose(self.values, other.values)
+            values_are_equal = np.allclose(self_protocol.values, other_protocol.values)
 
-        time_is_equal = all(self.time == other.time)
-        attrs_are_equal = self.attrs == other.attrs
+        time_is_equal = all(self_protocol.time == other_protocol.time)
+        attrs_are_equal = self_protocol.attrs == other_protocol.attrs
 
         return vars_are_equal and values_are_equal and time_is_equal and attrs_are_equal
 
     @property
     def is_empty(self) -> bool:
-        equals_default_empty_ds = self._ds.equals(self._empty_ds)
-        has_no_variables = len(self._ds.data_vars) == 0
+        self_protocol = cast("TimeSeriesProtocol", self)
+        equals_default_empty_ds = self_protocol._ds.equals(self._empty_ds)
+        has_no_variables = len(self_protocol._ds.data_vars) == 0
         return equals_default_empty_ds or has_no_variables
 
 
@@ -126,7 +147,10 @@ class _TSDataFormatMapperMixin:
         return df.to_xarray()
 
     def _nd_to_ds(
-        self, data: np.ndarray, index: pd.Index, names: Optional[List[str]] = None
+        self,
+        data: np.ndarray,
+        index: Optional[pd.Index],
+        names: Optional[List[str]] = None,
     ):
         """np.ndarray to pd.DataFrame to xr.Dataset"""
         df = pd.DataFrame(data, columns=names, index=index)
@@ -186,12 +210,13 @@ class _TSDataFormatMapperMixin:
                     raise ValueError("'names' argument should contain only one element")
             return self._pdseries_to_ds(data)
         elif isinstance(data, xr.DataArray):
+            name = None
             if names is not None:
                 if len(names) == 1:
-                    names = names[0]
+                    name = names[0]
                 else:
                     raise ValueError("'names' argument should contain only one element")
-            return self._xa_to_ds(data, names)
+            return self._xa_to_ds(data, name)
         elif isinstance(data, xr.Dataset):
             return self._ds_to_ds(data)
         elif isinstance(data, mikeio.Dataset):
@@ -217,49 +242,61 @@ class _TSDataFormatMapperMixin:
     ) -> List[str]:
         if isinstance(data, mikeio.Dataset):
             return data.names
-        if isinstance(data, mikeio.DataArray):
-            return [data.name]
+        elif isinstance(data, mikeio.DataArray):
+            return [data.name or "unnamed"]
         elif isinstance(data, pd.DataFrame):
-            return list(data.columns)
+            return [str(col) for col in data.columns]
         elif isinstance(data, pd.Series):
-            return [data.name]
+            return [str(data.name) if data.name is not None else "unnamed"]
         elif isinstance(data, xr.Dataset):
-            return list(data.data_vars)
+            return [str(var) for var in data.data_vars]
+        elif isinstance(data, xr.DataArray):
+            return [str(data.name) if data.name is not None else "unnamed"]
+        else:
+            return ["unnamed"]
 
 
 class _DataPropertiesMixin:
     @property
     def n_items(self) -> int:
-        return len(self.names)
+        return len(cast("TimeSeriesProtocol", self).names)  # type: ignore[attr-defined]
 
     @property
     def n_time(self) -> int:
-        return len(self.time)
+        return len(cast("TimeSeriesProtocol", self).time)  # type: ignore[attr-defined]
 
     @property
     def values(self) -> np.ndarray:
-        ds = self.as_xarray()
+        ds = cast("TimeSeriesProtocol", self).as_xarray()  # type: ignore[attr-defined]
         if isinstance(ds, xr.DataArray):
             return ds.T.values
         elif isinstance(ds, xr.Dataset):
             return ds.to_array().T.values
+        else:
+            # Fallback - should not happen if protocol is properly implemented
+            raise ValueError("as_xarray() must return DataArray or Dataset")
 
     @property
     def time(self) -> pd.DatetimeIndex:
-        ds = self.as_xarray()
+        ds = cast("TimeSeriesProtocol", self).as_xarray()  # type: ignore[attr-defined]
         return pd.DatetimeIndex(ds.time)
 
     @property
-    def freq(self) -> str:
-        return pd.infer_freq(self.time)
+    def freq(self) -> Optional[str]:
+        time_index = cast("TimeSeriesProtocol", self).time  # type: ignore[attr-defined]
+        return pd.infer_freq(time_index)
 
     @property
     def shape(self) -> tuple[int, int]:
-        return self.values.shape
+        values = cast("TimeSeriesProtocol", self).values  # type: ignore[attr-defined]
+        shape = values.shape
+        if len(shape) != 2:
+            raise ValueError(f"Expected 2D array, got {len(shape)}D")
+        return (shape[0], shape[1])
 
     def __len__(self):
-        return len(self.values)
+        return len(cast("TimeSeriesProtocol", self).values)  # type: ignore[attr-defined]
 
     def to_dataframe(self) -> pd.DataFrame:
-        ds = self.as_xarray()
+        ds = cast("TimeSeriesProtocol", self).as_xarray()  # type: ignore[attr-defined]
         return ds.to_dataframe()

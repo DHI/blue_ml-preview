@@ -42,12 +42,17 @@ classifiers = [
 
 [dependency-groups]
 dev = [
-    "pytest", 
-    "black", 
+    "pytest",
+    "black",
     "bump2version",
-    "ipykernel>=6.29.5", 
-    "pip>=24.2", 
-    "ruff>=0.6.2"
+    "ipykernel>=6.29.5",
+    "pip>=24.2",
+    "ruff>=0.6.2",
+    "types-python-dateutil>=2.9.0.20240821",
+    "types-tensorflow>=2.18.0.20251008",
+    "types-requests>=2.32.4.20250913",
+    "types-setuptools>=80.9.0.20250822",
+    "scipy-stubs>=1.16.2.4",
 ]
 test = [
     "pytest",

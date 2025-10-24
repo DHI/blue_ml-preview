@@ -1,3 +1,4 @@
+"""DFS0 file processing and dataset management."""
 import os
 import re
 from typing import Callable, List, Optional, Tuple
@@ -33,7 +34,8 @@ class Dfs0Dataset:
 
     @staticmethod
     def find_coords(dfs0_filename: str) -> Tuple[float, float]:
-        """Function that returns the coordinates included in a dfs0 file name.
+        """Find coordinates included in a dfs0 file name.
+
         The function assumes that the coordinates are the first two consecutive float numbers
         (separated by an "_") that are found on the title. The order is (longitude, latitude).
 

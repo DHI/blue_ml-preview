@@ -1,3 +1,4 @@
+"""Individual time series item representation."""
 from __future__ import annotations
 
 import os

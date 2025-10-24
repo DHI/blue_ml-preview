@@ -1,3 +1,4 @@
+"""Keras neural network model implementations."""
 from enum import Enum
 from typing import Any, Dict, List, Optional, Self, Tuple, cast
 
@@ -153,8 +154,8 @@ def _functional_model(
     """
 
     def initial_step(edge, n_targets, n_features) -> List[Input]:
-        """
-        Create inputs with shape of (None, n_features).
+        """Create inputs with shape of (None, n_features).
+
         Number of inputs can be 1 shared by all targets (dependant input layer, edge = "1") or
             one for every target (independant input layers, edge = "N").
         """
@@ -174,8 +175,9 @@ def _functional_model(
     def intermediate_step(
         previous_edges, edge, n_targets, layer_args, step_no
     ) -> List[Any]:
-        """
-        Intermediate layers - there are four paths ([previous step] to [current step])
+        """Create intermediate layers.
+
+        There are four paths ([previous step] to [current step])
         - one (1) to many (N) --<==
         - one (1) to one (1) -----
         - many (N) to many (N) =====

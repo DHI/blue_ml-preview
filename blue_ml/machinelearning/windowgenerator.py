@@ -1,3 +1,4 @@
+"""Window generator for time series data."""
 import numpy as np
 import tensorflow as tf
 
@@ -5,14 +6,15 @@ from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
 
 
 class WindowGenerator:
-    """This class can:
+    """Window generator for time series data.
+
+    This class can:
         - Handle the indexes and offsets as shown in the diagrams above.
         - Split windows of features into (features, targets) pairs.
         - Plot the content of the resulting windows.
         - Efficiently generate batches of these windows from the training, evaluation, and test data, using tf.data.Datasets.
 
     see https://www.tensorflow.org/tutorials/structured_data/time_series
-
     """
 
     def __init__(self, timesteps_input, timesteps_output=1, shift=0, batchsize=32):

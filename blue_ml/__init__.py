@@ -1,3 +1,4 @@
+"""Blue ML - Machine Learning for Ocean and Wave Data."""
 from blue_ml import machinelearning
 from blue_ml.config import CONFIG
 from blue_ml.machinelearning.windowgenerator import WindowGenerator

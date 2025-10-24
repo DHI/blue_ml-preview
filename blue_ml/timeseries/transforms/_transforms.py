@@ -93,8 +93,7 @@ class IncludeTemporalDifference(GenericVariableTransformer):
 
 
 class CrossCorrelatedFeatures(GenericVariableTransformer):
-    """Transformer that finds relevant cross correlations and include
-    lagged variables accordingly.
+    """Transformer that finds relevant cross correlations and include lagged variables accordingly.
 
     Parameters
     ----------
@@ -378,8 +377,9 @@ class DeLagTargets(LimitedVariableTransformer):
 
 
 class ReplaceZerosWithValue(GenericVariableTransformer):
-    """Replace exact zeros with a value. By default, zeros will
-    be replaced by a small positive number.
+    """Replace exact zeros with a value.
+
+    By default, zeros will be replaced by a small positive number.
 
     Parameters
     ----------
@@ -903,11 +903,11 @@ class DropVars(LimitedVariableTransformer):
 
 # TODO: Reconsider the fixed_names attr https://github.com/DHI/blue_ml/issues/90
 class _SkScalerWrapper(GenericVariableTransformer):
-    """
+    """Wrapper for sklearn scalers to work with Timeseries objects.
+
     While we are technically able to use SkLearn scalers directly,
     by using this wrapper we are able to fit on a Timeseries of (features, targets)
     and transform on the features only or targets only.
-
     """
 
     def __init__(
@@ -1316,9 +1316,9 @@ class RobustScaler(_SkScalerWrapper):
 
 
 class CastTransformer(GenericVariableTransformer):
-    """
-    Adapted from skl2onnx.sklapi.CastTransformer
-    Cast features into a specific types.
+    """Cast features into a specific type.
+
+    Adapted from skl2onnx.sklapi.CastTransformer.
     This should be used to minimize the conversion
     of a pipeline using float32 instead of double.
 

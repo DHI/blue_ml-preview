@@ -1,3 +1,4 @@
+"""Analysis utilities for data exploration and visualization."""
 from blue_ml.analysis.utils import (
     crosscorrelation,
     fit_smooth_curve,

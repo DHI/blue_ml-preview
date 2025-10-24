@@ -1,3 +1,4 @@
+"""Random forest regression models."""
 from typing import Optional
 
 from sklearn.ensemble import RandomForestRegressor  # type: ignore[import-untyped]

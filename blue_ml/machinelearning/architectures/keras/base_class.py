@@ -1,3 +1,4 @@
+"""Base class for Keras model architectures."""
 from typing import Optional, Union
 
 import keras  # type: ignore

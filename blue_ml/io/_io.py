@@ -1,5 +1,5 @@
-"""
-This module contains functions to serialize and deserialize objects to and from json format.
+"""Functions to serialize and deserialize objects to and from json format.
+
 The files are then packed in zip file, including some meta data.
 
 Model decoding:
@@ -153,8 +153,9 @@ class SerializeKerasModel(_EncodeDecode):
             fwrite.write(byte_io.getvalue())
 
     def decode(dct, zipf):
-        """Finds the filename of the model in the zip file and loads it
-        and replace the filename entry with the actual deserialized object.
+        """Find the filename of the model in the zip file and load it.
+
+        Replace the filename entry with the actual deserialized object.
         """
         filepath = dct.pop(_EncodeDecode.KERASMODEL).split(_EncodeDecode.MODELPATH)[1]
         with zipf.open(filepath, "r") as fopen:
@@ -190,8 +191,9 @@ class SerializeOnnxModel(_EncodeDecode):
             fwrite.write(byte_io.getvalue())
 
     def decode(dct, zipf):
-        """Finds the filename of the model in the zip file and loads it
-        and replace the filename entry with the actual deserialized object.
+        """Find the filename of the model in the zip file and load it.
+
+        Replace the filename entry with the actual deserialized object.
         """
         filepath = dct.pop(_EncodeDecode.ONNXMODEL).split(_EncodeDecode.MODELPATH)[1]
         with zipf.open(filepath, "r") as fopen:
@@ -366,6 +368,7 @@ class BlueDecoder(json.JSONDecoder):
 
 class ZipIO:
     """Class to handle zip files.
+
     Can pack multiple objects in a zip file + some meta data.
     """
 

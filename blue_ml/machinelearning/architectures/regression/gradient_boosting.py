@@ -1,3 +1,4 @@
+"""Gradient boosting regression models."""
 from itertools import combinations
 from typing import List, Optional, Tuple, Union, cast
 

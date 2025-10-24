@@ -144,15 +144,17 @@ ADAPTERS_MANAGER.register(BlueAdapter())
 
 
 class BluePipeline(Pipeline):
-    """Pipeline of transforms with a final estimator, wrapping the scikit-learn
-    :class:`sklearn.pipeline.Pipeline` class.
+    """Pipeline of transforms with a final estimator.
+
+    Wraps the scikit-learn :class:`sklearn.pipeline.Pipeline` class.
     Unique features of the :class:`BluePipeline` class include:
     - Timeseries-aware transformations: The pipeline can handle Timeseries objects.
     """
 
     def __init__(self, steps, *, memory=None, verbose=False):
-        """Pipeline of transforms with a final estimator, wrapping the scikit-learn
-        :class:`sklearn.pipeline.Pipeline` class.
+        """Pipeline of transforms with a final estimator.
+
+        Wraps the scikit-learn :class:`sklearn.pipeline.Pipeline` class.
         Unique features of the :class:`BluePipeline` class include:
         - Timeseries-aware transformations: The pipeline can handle Timeseries objects.
 

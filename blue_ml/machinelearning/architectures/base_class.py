@@ -1,3 +1,4 @@
+"""Base class definitions for model architectures."""
 import warnings
 from abc import ABC, abstractmethod
 from copy import deepcopy

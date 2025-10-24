@@ -1,3 +1,4 @@
+"""Time series data container and operations."""
 from __future__ import annotations
 
 import os

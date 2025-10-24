@@ -1,3 +1,4 @@
+"""ONNX model conversion and inference."""
 import numpy as np
 import onnx
 from onnxruntime import InferenceSession  # type: ignore[import-untyped]

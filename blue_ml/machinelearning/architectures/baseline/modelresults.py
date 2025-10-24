@@ -1,3 +1,4 @@
+"""Baseline model results and evaluation."""
 from typing import Optional
 
 from blue_ml.machinelearning.architectures.base_class import BlueMLModel

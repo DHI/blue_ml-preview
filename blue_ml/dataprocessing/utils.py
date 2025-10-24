@@ -1,3 +1,4 @@
+"""Utility functions for data processing and variable selection."""
 import os
 import re
 from fnmatch import fnmatch

@@ -34,6 +34,8 @@ typecheck:
 docs: FORCE
 	uv run mkdocs build
 
+serve-docs: FORCE
+	uv run mkdocs serve
 
 # To generate an HTML coverage report, use:    
 #     make coverage

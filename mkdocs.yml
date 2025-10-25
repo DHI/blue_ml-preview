@@ -1,4 +1,4 @@
-site_name: blue_ml
+site_name: BlueML
 site_description: DHI Machine Learning and Time Series Analysis Library
 site_author: DHI
 copyright: Copyright &copy; 2025 DHI
@@ -43,7 +43,7 @@ theme:
     - content.code.copy
     - content.code.annotate
   logo: images/DHI_Logo_Neg_White.png
-  favicon: images/logo.png
+  favicon: images/DHI_Logo_Neg_White.png
   icon:
     repo: fontawesome/brands/github
   custom_dir: docs/overrides

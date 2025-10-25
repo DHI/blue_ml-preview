@@ -36,9 +36,27 @@
       align-items: center;
     }
     
+    /* blue_ml logo styling */
+    .md-header__blue-ml-logo {
+      height: 32px;
+      width: auto;
+      margin-left: 0.8rem;
+      vertical-align: middle;
+      filter: brightness(0) invert(1);
+    }
+    
+    /* Adjust DHI logo container to include blue_ml logo */
+    .md-header__button.md-logo {
+      display: inline-flex;
+      align-items: center;
+    }
+    
     /* Hide on smaller screens */
     @media screen and (max-width: 76.234375em) {
       .md-header__version {
+        display: none;
+      }
+      .md-header__blue-ml-logo {
         display: none;
       }
     }
@@ -51,6 +69,16 @@
     document.addEventListener("DOMContentLoaded", function() {
       // Get version from config
       let version = "{{ config.extra.version_number | default('0.1.4') }}";
+      
+      // Add blue_ml logo beside DHI logo
+      const dhlLogo = document.querySelector('.md-header__button.md-logo');
+      if (dhlLogo) {
+        const blueMlLogo = document.createElement('img');
+        blueMlLogo.src = '{{ base_url }}/images/logo.svg';
+        blueMlLogo.alt = 'blue_ml';
+        blueMlLogo.className = 'md-header__blue-ml-logo';
+        dhlLogo.appendChild(blueMlLogo);
+      }
       
       // Find the source repository link (GitHub icon)
       const sourceLink = document.querySelector('a[href*="github.com"]');

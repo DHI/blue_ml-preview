@@ -32,7 +32,7 @@ typecheck:
 # 	uv run pytest --doctest-modules $(LIB)
 
 docs: FORCE
-	mkdocs build
+	uv run mkdocs build
 
 
 # To generate an HTML coverage report, use:    

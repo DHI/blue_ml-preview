@@ -1,11 +1,86 @@
 site_name: blue_ml
+site_description: DHI Machine Learning and Time Series Analysis Library
+site_author: DHI
+copyright: Copyright &copy; 2025 DHI
+
+repo_url: https://github.com/DHI/blue_ml
+repo_name: DHI/blue_ml
 
 theme: 
   name: "material"
+  palette:
+    # DHI Brand Colors - Light Mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom  # DHI Blue
+      accent: cyan
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    # Dark Mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom  # DHI Blue
+      accent: cyan
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  font:
+    text: Karbon  # DHI Brand Font
+    code: Roboto Mono
   features:
     - navigation.expand
     - navigation.instant
     - navigation.top
+    - navigation.sections
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.tracking
+    - toc.follow
+    - toc.integrate
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+  logo: images/DHI_Logo_Neg_White.png
+  favicon: images/logo.png
+  icon:
+    repo: fontawesome/brands/github
+  
+extra_css:
+  - stylesheets/extra.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/DHI
+      name: DHI on GitHub
+    - icon: fontawesome/brands/linkedin
+      link: https://www.linkedin.com/company/dhi
+      name: DHI on LinkedIn
+    - icon: fontawesome/solid/globe
+      link: https://www.dhigroup.com
+      name: DHI Group Website
+  generator: false  # Remove "Made with Material for MkDocs"
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+      toc_depth: 3
 
 plugins:
 - mkdocstrings:

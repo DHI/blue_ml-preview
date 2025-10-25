@@ -1,0 +1,255 @@
+/* DHI Design Guidelines - Custom Styles for MkDocs Material Theme */
+
+/* Import DHI Karbon Font Family */
+@import url('https://fonts.cdnfonts.com/css/karbon');
+
+/* DHI Brand Color Palette */
+:root {
+  /* Primary DHI Colors */
+  --dhi-blue: #0B4566;
+  --dhi-blue-dark: #083549;
+  --dhi-blue-light: #0F5A85;
+  
+  /* Accent Colors */
+  --dhi-cyan: #00A4CC;
+  --dhi-cyan-light: #33B8D9;
+  --dhi-teal: #00858C;
+  
+  /* Secondary Colors */
+  --dhi-green: #6BB24C;
+  --dhi-orange: #F68B1F;
+  --dhi-red: #E63E2F;
+  
+  /* Neutral Colors */
+  --dhi-gray-dark: #333333;
+  --dhi-gray: #666666;
+  --dhi-gray-light: #CCCCCC;
+  --dhi-gray-lighter: #F5F5F5;
+}
+
+/* Override Material Theme Primary Color with DHI Blue */
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: var(--dhi-blue);
+  --md-primary-fg-color--light: var(--dhi-blue-light);
+  --md-primary-fg-color--dark: var(--dhi-blue-dark);
+  --md-accent-fg-color: var(--dhi-cyan);
+  --md-accent-fg-color--transparent: rgba(0, 164, 204, 0.1);
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: var(--dhi-blue-light);
+  --md-primary-fg-color--light: #0F5A85;
+  --md-primary-fg-color--dark: var(--dhi-blue);
+  --md-accent-fg-color: var(--dhi-cyan-light);
+  --md-accent-fg-color--transparent: rgba(51, 184, 217, 0.1);
+  
+  /* Improve code visibility in dark mode */
+  --md-code-bg-color: #1e1e1e;
+  --md-code-fg-color: #e0e0e0;
+}
+
+/* Apply Karbon Font Family */
+body {
+  font-family: 'Karbon', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 
+               Helvetica, Arial, sans-serif;
+}
+
+/* Headers with Karbon Font */
+h1, h2, h3, h4, h5, h6,
+.md-header,
+.md-nav__title,
+.md-footer__title {
+  font-family: 'Karbon', sans-serif;
+  font-weight: 600;
+}
+
+/* Code blocks - keep monospace */
+code, pre, .md-typeset code {
+  font-family: 'Roboto Mono', 'Courier New', monospace;
+}
+
+/* Inline code styling for better visibility */
+[data-md-color-scheme="slate"] .md-typeset code {
+  background-color: #1e1e1e;
+  color: #e0e0e0;
+}
+
+[data-md-color-scheme="slate"] .md-typeset pre {
+  background-color: #1e1e1e;
+}
+
+[data-md-color-scheme="slate"] .md-typeset pre > code {
+  background-color: #1e1e1e;
+  color: #e0e0e0;
+}
+
+/* Primary Navigation Styling */
+.md-header {
+  background-color: var(--dhi-blue);
+}
+
+.md-tabs {
+  background-color: var(--dhi-blue-dark);
+}
+
+/* Links with DHI Cyan */
+.md-typeset a {
+  color: var(--dhi-cyan);
+}
+
+.md-typeset a:hover {
+  color: var(--dhi-cyan-light);
+}
+
+/* Buttons with DHI Brand Colors */
+.md-button {
+  background-color: var(--dhi-cyan);
+  color: white;
+  border: none;
+}
+
+.md-button:hover {
+  background-color: var(--dhi-cyan-light);
+}
+
+.md-button--primary {
+  background-color: var(--dhi-blue);
+  color: white;
+}
+
+.md-button--primary:hover {
+  background-color: var(--dhi-blue-light);
+}
+
+/* Search Box Styling */
+.md-search__input {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+}
+
+.md-search__input::placeholder {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Code Block Enhancements */
+.md-typeset pre > code {
+  border-left: 4px solid var(--dhi-cyan);
+  border-radius: 4px;
+}
+
+/* Admonitions with DHI Colors */
+.md-typeset .admonition.note,
+.md-typeset .admonition.info {
+  border-color: var(--dhi-cyan);
+}
+
+.md-typeset .admonition.warning {
+  border-color: var(--dhi-orange);
+}
+
+.md-typeset .admonition.danger,
+.md-typeset .admonition.error {
+  border-color: var(--dhi-red);
+}
+
+.md-typeset .admonition.tip,
+.md-typeset .admonition.success {
+  border-color: var(--dhi-green);
+}
+
+/* Table Styling */
+.md-typeset table:not([class]) {
+  border: 1px solid var(--dhi-gray-light);
+}
+
+.md-typeset table:not([class]) th {
+  background-color: var(--dhi-blue);
+  color: white;
+  font-weight: 600;
+}
+
+.md-typeset table:not([class]) tr:hover {
+  background-color: rgba(0, 164, 204, 0.05);
+}
+
+/* Footer Styling */
+.md-footer {
+  background-color: var(--dhi-blue-dark);
+}
+
+.md-footer-meta {
+  background-color: var(--dhi-blue);
+}
+
+/* Navigation Active Item */
+.md-nav__item--active > .md-nav__link {
+  color: var(--dhi-cyan);
+  font-weight: 600;
+}
+
+/* Table of Contents Active Item */
+.md-nav--secondary .md-nav__link--active {
+  color: var(--dhi-cyan);
+  border-left-color: var(--dhi-cyan);
+}
+
+/* Scrollbar Styling (for webkit browsers) */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--dhi-gray-lighter);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--dhi-gray);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--dhi-gray-dark);
+}
+
+/* Custom styling for syntax highlighting */
+.highlight .hll { background-color: rgba(0, 164, 204, 0.1); }
+.highlight .c { color: var(--dhi-gray); } /* Comment */
+.highlight .k { color: var(--dhi-blue); font-weight: bold; } /* Keyword */
+.highlight .s { color: var(--dhi-green); } /* String */
+.highlight .n { color: var(--dhi-gray-dark); } /* Name */
+.highlight .nf { color: var(--dhi-cyan); font-weight: bold; } /* Function name */
+
+/* Dark mode syntax highlighting - better visibility */
+[data-md-color-scheme="slate"] .highlight .hll { background-color: rgba(51, 184, 217, 0.15); }
+[data-md-color-scheme="slate"] .highlight .c { color: #999999; } /* Comment */
+[data-md-color-scheme="slate"] .highlight .k { color: #33B8D9; font-weight: bold; } /* Keyword */
+[data-md-color-scheme="slate"] .highlight .s { color: #A5D6A7; } /* String */
+[data-md-color-scheme="slate"] .highlight .n { color: #e0e0e0; } /* Name */
+[data-md-color-scheme="slate"] .highlight .nf { color: #33B8D9; font-weight: bold; } /* Function name */
+[data-md-color-scheme="slate"] .highlight .mi { color: #FFB74D; } /* Number */
+[data-md-color-scheme="slate"] .highlight .nb { color: #81C784; } /* Built-in */
+[data-md-color-scheme="slate"] .highlight .nc { color: #FFD54F; font-weight: bold; } /* Class name */
+[data-md-color-scheme="slate"] .highlight .bp { color: #81C784; } /* Built-in pseudo */
+[data-md-color-scheme="slate"] .highlight .o { color: #e0e0e0; } /* Operator */
+
+/* Logo placeholder styling - remove when actual logo is added */
+.md-header__button.md-logo img,
+.md-header__button.md-logo svg {
+  height: 32px;
+  width: auto;
+}
+
+/* Responsive adjustments */
+@media screen and (max-width: 76.234375em) {
+  .md-nav--primary .md-nav__title {
+    background-color: var(--dhi-blue);
+  }
+}
+
+/* Print styles */
+@media print {
+  .md-typeset a {
+    color: var(--dhi-blue);
+  }
+}

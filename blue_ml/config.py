@@ -32,11 +32,6 @@ class _CONFIG:
         "allow_invalid_timeseries": True,
         "supress_warnings": False,
     }
-    # Only these can be set
-    __setters = [
-        "variable_source_separator",
-        "strict_source_separator",
-    ]  # Fixed typo here too
 
     def __init__(self):
         for key in self.__conf.keys():
@@ -46,16 +41,19 @@ class _CONFIG:
         return getattr(self, name)
 
     def __setitem__(self, name: str, value: Any):
-        if name in self.__setters:
+        if name in self.__conf.keys():
             super().__setattr__(name, value)
         else:
-            raise NameError("Name not accepted in set() method")
+            raise NameError(f"'{name}' is not a valid configuration property")
 
     def __repr__(self):
         return str(self.__dict__)
 
     def __setattr__(self, name: str, value: Any) -> None:
-        super().__setattr__(name, value)
+        if name in self.__conf.keys():
+            super().__setattr__(name, value)
+        else:
+            raise NameError(f"'{name}' is not a valid configuration property")
 
     # Add explicit type annotations for the dynamic attributes
     # This helps type checkers understand what attributes exist

@@ -53,6 +53,8 @@ dev = [
     "types-requests>=2.32.4.20250913",
     "types-setuptools>=80.9.0.20250822",
     "scipy-stubs>=1.16.2.4",
+    "mkdocstrings[python]>=0.30.1",
+    "mkdocs-material>=9.6.22",
 ]
 test = [
     "pytest",

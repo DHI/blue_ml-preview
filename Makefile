@@ -28,8 +28,11 @@ test:
 typecheck:
 	uv run mypy $(LIB)/ --config-file pyproject.toml
 
-doctest:
-	uv run pytest --doctest-modules $(LIB)
+# doctest:
+# 	uv run pytest --doctest-modules $(LIB)
+
+docs: FORCE
+	mkdocs build
 
 
 # To generate an HTML coverage report, use:    

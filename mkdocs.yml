@@ -1,0 +1,12 @@
+site_name: blue_ml
+
+theme: "material" # or readthedocs, mkdocs, etc.
+
+plugins:
+- mkdocstrings:
+    handlers:
+      python:
+        options:
+          show_source: false # change if you want able to show source code
+          heading_level: 2
+          docstring_style: "numpy" # important!, since default is google

@@ -6,7 +6,7 @@ dev-install:
 test-install:
 	uv sync --group test --no-dev
 
-check: lint typecheck test
+check: lint typecheck test docs
 # removed doctest for now because not priority
 
 build: typecheck test

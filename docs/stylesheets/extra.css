@@ -88,6 +88,19 @@ code, pre, .md-typeset code {
   background-color: var(--dhi-blue);
 }
 
+/* Keep header title always showing site name, not page title */
+.md-header__topic:first-child {
+  display: block !important;
+  opacity: 1 !important;
+  transform: translateX(0) !important;
+  transition: none !important;
+  pointer-events: auto !important;
+}
+
+.md-header__topic + .md-header__topic {
+  display: none !important;
+}
+
 .md-tabs {
   background-color: var(--dhi-blue-dark);
 }

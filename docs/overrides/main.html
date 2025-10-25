@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <style>
+    .md-header__version {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 0.8rem;
+      margin-right: 0.8rem;
+      font-family: 'Karbon', sans-serif;
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.7);
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    
+    .md-header__version-label {
+      margin-right: 0.4rem;
+      font-weight: 400;
+    }
+    
+    .md-header__version-number {
+      font-family: 'Roboto Mono', monospace;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.9);
+      background-color: rgba(255, 255, 255, 0.15);
+      padding: 0.2em 0.5em;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    /* Make header buttons container flex to align items horizontally */
+    .md-header__source {
+      display: inline-flex;
+      align-items: center;
+    }
+    
+    /* Hide on smaller screens */
+    @media screen and (max-width: 76.234375em) {
+      .md-header__version {
+        display: none;
+      }
+    }
+  </style>
+{% endblock %}
+
+{% block header %}
+  {{ super() }}
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      // Get version from config
+      let version = "{{ config.extra.version_number | default('0.1.4') }}";
+      
+      // Find the source repository link (GitHub icon)
+      const sourceLink = document.querySelector('a[href*="github.com"]');
+      
+      if (sourceLink) {
+        // Create version element
+        const versionDiv = document.createElement('div');
+        versionDiv.className = 'md-header__version';
+        
+        const label = document.createElement('span');
+        label.className = 'md-header__version-label';
+        label.textContent = 'Current Version:';
+        
+        const versionNumber = document.createElement('span');
+        versionNumber.className = 'md-header__version-number';
+        versionNumber.textContent = 'v' + version;
+        
+        versionDiv.appendChild(label);
+        versionDiv.appendChild(versionNumber);
+        
+        // Insert after the GitHub link
+        sourceLink.parentNode.insertBefore(versionDiv, sourceLink.nextSibling);
+      }
+    });
+  </script>
+{% endblock %}

@@ -46,11 +46,15 @@ theme:
   favicon: images/logo.png
   icon:
     repo: fontawesome/brands/github
+  custom_dir: docs/overrides
   
 extra_css:
   - stylesheets/extra.css
 
 extra:
+  version:
+    provider: mike
+    default: 0.1.4
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/DHI
@@ -81,6 +85,9 @@ markdown_extensions:
   - toc:
       permalink: true
       toc_depth: 3
+
+hooks:
+  - docs/hooks.py
 
 plugins:
 - mkdocstrings:

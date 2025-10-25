@@ -138,10 +138,58 @@ code, pre, .md-typeset code {
 .md-search__input {
   background-color: rgba(255, 255, 255, 0.1);
   border-radius: 4px;
+  color: rgba(0, 0, 0, 0.87);
+  text-shadow: none;
+  box-shadow: none;
 }
 
 .md-search__input::placeholder {
   color: rgba(255, 255, 255, 0.7);
+  text-shadow: none;
+}
+
+.md-search__input:focus {
+  background-color: rgba(255, 255, 255, 0.9);
+  color: rgba(0, 0, 0, 0.87);
+  box-shadow: none;
+}
+
+/* Search results styling */
+.md-search-result__meta {
+  color: var(--dhi-gray-dark);
+  background-color: var(--dhi-gray-lighter);
+}
+
+.md-search-result__link {
+  color: inherit;
+}
+
+.md-search-result__link:hover {
+  background-color: rgba(0, 164, 204, 0.1);
+}
+
+.md-search-result__more summary {
+  color: var(--dhi-cyan);
+}
+
+/* Search highlight in results */
+.md-search-result mark {
+  background-color: var(--dhi-cyan);
+  color: white;
+  text-decoration: none;
+}
+
+/* Search highlight in page content */
+[data-md-color-scheme="default"] .md-typeset mark,
+[data-md-color-scheme="default"] mark {
+  background-color: rgba(0, 164, 204, 0.3);
+  color: inherit;
+}
+
+[data-md-color-scheme="slate"] .md-typeset mark,
+[data-md-color-scheme="slate"] mark {
+  background-color: rgba(51, 184, 217, 0.3);
+  color: inherit;
 }
 
 /* Code Block Enhancements */

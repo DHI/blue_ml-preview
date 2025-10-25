@@ -1,12 +1,31 @@
 site_name: blue_ml
 
-theme: "material" # or readthedocs, mkdocs, etc.
+theme: 
+  name: "material"
+  features:
+    - navigation.expand
+    - navigation.instant
+    - navigation.top
 
 plugins:
 - mkdocstrings:
     handlers:
       python:
         options:
-          show_source: false # change if you want able to show source code
+          show_source: false
           heading_level: 2
-          docstring_style: "numpy" # important!, since default is google
+          docstring_style: "numpy"
+- search
+- mkdocs-jupyter:
+    ignore_h1_titles: True
+    include_source: True
+
+nav:
+  - Home: index.md
+  - Examples:
+      - Basic Workflow: notebooks/Examples/01_Basic_Workflow_Example.ipynb
+      - Lagged Data Example: notebooks/Examples/01_Workflow_Example_LaggedTargets.ipynb
+  - API Reference:
+      - Timeseries: timeseries.md
+      - Machine Learning: machinelearning.md
+      - Analysis: analysis.md

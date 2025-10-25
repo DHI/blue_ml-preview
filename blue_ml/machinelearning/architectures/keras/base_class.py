@@ -145,7 +145,7 @@ class BlueKerasFunctional(BlueMLModel):
 
         self._target_names = train_targets.names
         self._feature_names = train_features.names
-        
+
         if callbacks is None:
             monitor = "loss"
             if ts_val is not None:
@@ -154,7 +154,7 @@ class BlueKerasFunctional(BlueMLModel):
                 monitor=monitor, patience=early_stopping_patience, mode="min"
             )
             callbacks = [early_stopping]
-        
+
         if self.tree[0] == "1":
             x_train = [train_features.values]
         else:
@@ -173,12 +173,12 @@ class BlueKerasFunctional(BlueMLModel):
         if ts_val is not None:
             val_features = ts_val.features
             val_targets = ts_val.targets
-            
+
             if self.tree[0] == "1":
                 x_val = [val_features.values]
             else:
                 x_val = [val_features.values] * self.n_targets
-            
+
             y_val_dict = {
                 self.output_names[i]: val_targets.values[:, i]
                 for i in range(self.n_outputs)

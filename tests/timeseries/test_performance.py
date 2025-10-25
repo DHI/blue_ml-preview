@@ -33,7 +33,7 @@ filename = filenames[0]
 
 filepath = f"{data_folder}{filename}"
 
-CONFIG.strict_source_seperator = False
+CONFIG.strict_source_separator = False
 
 
 @pytest.mark.skip(reason="Performance test, not a unit test. Relies on external data.")

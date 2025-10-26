@@ -1,4 +1,6 @@
 """Variable definitions and metadata for ocean and wave data."""
+from typing import Any, Dict, Optional
+
 from blue_ml.dataprocessing.categories import (
     Magnitude,
     ModelScope,
@@ -33,7 +35,7 @@ zec = WaveFeature.ZeroCrossing
 ten = WindHeight.Ten
 hun = WindHeight.Hundred
 
-variable_dictionary = {
+variable_dictionary: Dict[str, Dict[str, Optional[Any]]] = {
     "Air Pressure at Mean Sea Level (P_{Air})": {
         "scope": atm,
         "magnitude": arp,

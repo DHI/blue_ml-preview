@@ -112,7 +112,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-uv.lock
 
 # Spyder project settings
 .spyderproject
@@ -143,4 +142,6 @@ dmypy.json
 
 # Dev notebooks
 /notebooks/Dev
+
+# uv lock
 uv.lock

@@ -2,12 +2,12 @@ LIB = blue_ml
 
 dev-install:
 	uv venv
-    uv pip install -e . 
+	uv pip install -e . 
 	uv pip install --group dev
 
 test-install:
 	uv venv
-    uv pip install -e .
+	uv pip install -e .
 	uv pip install --group test
 
 check: lint typecheck test docs

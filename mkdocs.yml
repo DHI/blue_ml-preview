@@ -52,9 +52,6 @@ extra_css:
   - stylesheets/extra.css
 
 extra:
-  version:
-    provider: mike
-    default: 0.1.4
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/DHI

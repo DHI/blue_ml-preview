@@ -142,3 +142,6 @@ dmypy.json
 
 # Dev notebooks
 /notebooks/Dev
+
+# uv lock
+uv.lock

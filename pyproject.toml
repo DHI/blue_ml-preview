@@ -68,6 +68,8 @@ test = [
     "pandas-stubs",
     "types-seaborn",
     "scipy-stubs",
+    "types-python-dateutil",
+    "types-tensorflow",
 ]
 
 notebooks = ["jupyter"]

@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List, Optional, Union
 
 import pandas as pd
 from sklearn.base import (  # type: ignore[import-untyped]
@@ -104,6 +104,9 @@ class _SampleTransformer(BaseEstimator, OneToOneFeatureMixin, TransformerMixin):
 
 
 class GenericVariableTransformer(_VariableTransformer):
+    items: Optional[List[str]]
+    attr_equals: Optional[Dict[str, Union[str, List]]]
+
     def _load_items_and_attr_equals(self, args: Dict):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
@@ -151,6 +154,7 @@ class GenericVariableTransformer(_VariableTransformer):
                 assert self.attr_equals is not None  # Type guard
                 items = select_items_from_attrs(x, self.attr_equals)
             else:
+                assert self.items is not None  # Type guard
                 items = self.items
                 items_not_found = set(items).difference(set(x.names))
                 if len(items_not_found) > 0:
@@ -164,6 +168,9 @@ class GenericVariableTransformer(_VariableTransformer):
 
 
 class LimitedVariableTransformer(_VariableTransformer):
+    items: Optional[List[str]]
+    attr_equals: Optional[Dict[str, Union[str, List]]]
+
     def _load_items_and_attr_equals(self, args: Dict):
         items_in_args = "items" in args.keys()
         attr_equals_in_args = "attr_equals" in args.keys()
@@ -207,6 +214,7 @@ class LimitedVariableTransformer(_VariableTransformer):
             assert self.attr_equals is not None  # Type guard
             items = select_items_from_attrs(x, self.attr_equals)
         else:
+            assert self.items is not None  # Type guard
             items = self.items
             items_not_found = set(items).difference(set(x.names))
             if len(items_not_found) > 0:

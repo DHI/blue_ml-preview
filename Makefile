@@ -1,10 +1,14 @@
 LIB = blue_ml
 
 dev-install:
-	uv sync --all-groups
+	uv venv
+	uv pip install -e . 
+	uv pip install --group dev
 
 test-install:
-	uv sync --group test --no-dev
+	uv venv
+	uv pip install -e .
+	uv pip install --group test
 
 check: lint typecheck test docs
 # removed doctest for now because not priority

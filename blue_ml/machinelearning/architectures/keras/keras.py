@@ -1,3 +1,4 @@
+"""Keras neural network model implementations."""
 from enum import Enum
 from typing import Any, Dict, List, Optional, Self, Tuple, cast
 
@@ -12,11 +13,38 @@ from blue_ml.timeseries.timeseries import Timeseries
 
 
 class EdgeType(Enum):
+    """Edge type for functional model topology.
+
+    Attributes
+    ----------
+    N : int
+        Independent edges, one per target
+    One : int
+        Shared edge across all targets
+    """
+
     N = 1
     One = 2
 
 
 def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
+    """Parse edge type from various input formats.
+
+    Parameters
+    ----------
+    edge : int, str, or EdgeType
+        Edge specification: 1 or "1" for One, "n" or "N" for N
+
+    Returns
+    -------
+    EdgeType
+        Parsed EdgeType enum value
+
+    Raises
+    ------
+    ValueError
+        If edge value is not valid
+    """
     if edge in [1, "1"]:
         return EdgeType.One
     elif edge in ["n", "N"]:
@@ -32,7 +60,7 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
 def _process_kwargs(
     units: List[int] | Tuple[int] | int, **kwargs
 ) -> List[Dict[str, Any]]:
-    """Converts kwargs to a list of dicts with the same length as `units`
+    """Convert kwargs to a list of dicts with the same length as `units`.
 
     Parameters
     ----------
@@ -70,7 +98,7 @@ def _process_kwargs(
 def _sequence_model(
     layer_type: Layer, list_of_kwargs: List[Dict], add_final_dense: bool = True
 ) -> Sequential:
-    """Create a sequence of keras layers of a given type
+    """Create a sequence of keras layers of a given type.
 
     Parameters
     ----------
@@ -99,29 +127,37 @@ def _functional_model(
     n_targets: int,
     n_features: int,
 ) -> Model:
-    """
-    Simplified setup of functional model.
+    """Create a functional Keras model with custom topology.
 
-    INPUT (N | 1) -> OUTPUT [LAYER_0 (N | 1), LAYER_1 (N | 1), ... LAYER_final (N)]
+    Builds a functional model with configurable input/output structure based on
+    edge specifications. Supports various patterns:
+    - N,N,N: Completely independent parallel paths
+    - 1,N,1: Shared input, diverge to independent, converge, diverge to outputs
+    - 1,1,1: Single shared path throughout
 
-    Note only the inputs, and intermediate steps are defined. The final step is always a Dense layer with 1 unit.
+    Parameters
+    ----------
+    list_of_kwargs : List[Dict]
+        Layer configuration dictionaries for each intermediate layer
+    edges : List[EdgeType]
+        Edge structure for each step including input
+        Length should be len(list_of_kwargs) + 1
+    n_targets : int
+        Number of target outputs
+    n_features : int
+        Number of input features
 
-    For example
-    N,N,N
-    =======
-    4 steps, completely independant
-
-    1,N,1
-    -<=>-<=
-    4 steps, start from same input, diverge to independend edges, converge to single output before diverging to final outputs
-
+    Returns
+    -------
+    Model
+        Compiled Keras functional model
     """
 
     def initial_step(edge, n_targets, n_features) -> List[Input]:
-        """
-        Create inputs with shape of (None, n_features).
+        """Create inputs with shape of (None, n_features).
+
         Number of inputs can be 1 shared by all targets (dependant input layer, edge = "1") or
-            one for every target (independant input layers, edge = "N")
+            one for every target (independant input layers, edge = "N").
         """
         # one (1) to many (N)
         edge = parse_edge_type(edge)
@@ -139,12 +175,13 @@ def _functional_model(
     def intermediate_step(
         previous_edges, edge, n_targets, layer_args, step_no
     ) -> List[Any]:
-        """
-        Intermediate layers - there are four paths ([previous step] to [current step])
+        """Create intermediate layers.
+
+        There are four paths ([previous step] to [current step])
         - one (1) to many (N) --<==
         - one (1) to one (1) -----
         - many (N) to many (N) =====
-        - many (N) to one (1)  ==>--
+        - many (N) to one (1)  ==>--.
         """
         next_edges = []
         basename = f"step{step_no}_layer"
@@ -169,9 +206,7 @@ def _functional_model(
         return next_edges
 
     def final_step(edge, n_targets) -> List[Any]:
-        """
-        Final step; will always have N outputs of shape (None, 1)
-        """
+        """Create final output layers with N outputs of shape (None, 1)."""
         final_edges = []
         for i in range(n_targets):
             name = f"ouput_{i}"
@@ -200,7 +235,7 @@ def _functional_model(
 
 
 class BlueLSTM(BlueKerasSequential):
-    """LSTM neural network model
+    """LSTM neural network model.
 
     Parameters
     ----------
@@ -237,7 +272,7 @@ class BlueLSTM(BlueKerasSequential):
 
 
 class BlueDense(BlueKerasFunctional):
-    """Dense neural network model
+    """Dense neural network model.
 
     Parameters
     ----------
@@ -290,6 +325,16 @@ class BlueDense(BlueKerasFunctional):
             return [parse_edge_type(edge) for edge in edges]
 
     def compile_from_series(self, series: Timeseries) -> None:
+        """Build and compile the functional model from time series data.
+
+        Extracts feature and target information from the series and constructs
+        the functional model based on the configured edge structure.
+
+        Parameters
+        ----------
+        series : Timeseries
+            Training time series containing features and targets
+        """
         # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
         self._target_names = series.targets.names
         self._feature_names = series.features.names
@@ -312,6 +357,25 @@ class BlueDense(BlueKerasFunctional):
         callbacks=None,
         early_stopping_patience=2,
     ):
+        """Train the dense neural network model.
+
+        Compiles the model from the series data structure and trains it.
+
+        Parameters
+        ----------
+        ts : Timeseries
+            Training time series data with features and targets
+        ts_val : Timeseries, optional
+            Validation time series data, by default None
+        batch_size : int, optional
+            Number of samples per batch, by default 32
+        epochs : int, optional
+            Number of training epochs, by default 20
+        callbacks : list, optional
+            Keras callbacks to use during training, by default None
+        early_stopping_patience : int, optional
+            Number of epochs with no improvement before stopping, by default 2
+        """
         self.train_test_split(ts)
         self.compile_from_series(ts)
 
@@ -325,7 +389,7 @@ class BlueDense(BlueKerasFunctional):
         )
 
     def _add(self, edge_type: EdgeType, units: int, activation: str) -> Self:
-        """Add a layer to the model
+        """Add a layer to the model.
 
         Parameters
         ----------
@@ -336,12 +400,12 @@ class BlueDense(BlueKerasFunctional):
             Number of units in the layer
         activation : str
             Activation function for the layer
+
         Returns
         -------
         BlueDense
             New instance of BlueDense with the added layer
         """
-
         self.tree.append(edge_type.name)
         self.seq_model_kwargs.append(
             {
@@ -353,7 +417,7 @@ class BlueDense(BlueKerasFunctional):
         return self
 
     def add_multi(self, units: int = 64, activation: str = "relu") -> Self:
-        """Add a multi-output layer to the model
+        """Add a multi-output layer to the model.
 
         Parameters
         ----------
@@ -361,6 +425,7 @@ class BlueDense(BlueKerasFunctional):
             Number of units in the layer
         activation : str
             Activation function for the layer.
+
         Returns
         -------
         BlueDense
@@ -369,7 +434,7 @@ class BlueDense(BlueKerasFunctional):
         return self._add(EdgeType.N, units, activation)
 
     def add_uni(self, units: int = 64, activation: str = "relu") -> Self:
-        """Add a single-output layer to the model
+        """Add a single-output layer to the model.
 
         Parameters
         ----------
@@ -377,6 +442,7 @@ class BlueDense(BlueKerasFunctional):
             Number of units in the layer
         activation : str
             Activation function for the layer.
+
         Returns
         -------
         BlueDense
@@ -387,6 +453,7 @@ class BlueDense(BlueKerasFunctional):
     @classmethod
     def start_multi(cls):
         """Start a new BlueDense model with one input per target.
+
         Returns
         -------
         BlueDense
@@ -397,6 +464,7 @@ class BlueDense(BlueKerasFunctional):
     @classmethod
     def start_uni(cls):
         """Start a new BlueDense model with a single input shared by all targets.
+
         Returns
         -------
         BlueDense

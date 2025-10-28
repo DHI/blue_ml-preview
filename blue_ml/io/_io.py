@@ -1,5 +1,5 @@
-"""
-This module contains functions to serialize and deserialize objects to and from json format.
+"""Functions to serialize and deserialize objects to and from json format.
+
 The files are then packed in zip file, including some meta data.
 
 Model decoding:
@@ -81,7 +81,7 @@ class _EncodeDecode(ABC):
 
 class SerializeObject(_EncodeDecode):
     def encode(obj):
-        """Serialize object to json dict"""
+        """Serialize object to json dict."""
         dct_props = {}
         dct_props[_EncodeDecode.OBJNAME] = obj.__class__.__name__
         dct_props[_EncodeDecode.OBJMODULE] = obj.__class__.__module__
@@ -114,7 +114,7 @@ class SerializeObject(_EncodeDecode):
 
 class SerializeType(_EncodeDecode):
     def encode(obj):
-        """Serialize object type to json dict"""
+        """Serialize object type to json dict."""
         dct_props = {}
         dct_props[_EncodeDecode.TYPENAME] = obj.__name__
         dct_props[_EncodeDecode.TYPEMODULE] = obj.__module__
@@ -133,7 +133,7 @@ class SerializeType(_EncodeDecode):
 
 class SerializeKerasModel(_EncodeDecode):
     def _filepath(model):
-        """Get the filepath of the model"""
+        """Get the filepath of the model."""
         model_name = model.name
         filepath = f"{model_name}.keras"
         return filepath
@@ -153,8 +153,10 @@ class SerializeKerasModel(_EncodeDecode):
             fwrite.write(byte_io.getvalue())
 
     def decode(dct, zipf):
-        """Finds the filename of the model in the zip file and loads it
-        and replace the filename entry with the actual deserialized object"""
+        """Find the filename of the model in the zip file and load it.
+
+        Replace the filename entry with the actual deserialized object.
+        """
         filepath = dct.pop(_EncodeDecode.KERASMODEL).split(_EncodeDecode.MODELPATH)[1]
         with zipf.open(filepath, "r") as fopen:
             byte_io = BytesIO(fopen.read())
@@ -168,7 +170,7 @@ class SerializeKerasModel(_EncodeDecode):
 
 class SerializeOnnxModel(_EncodeDecode):
     def _filepath(model):
-        """Get the filepath of the model"""
+        """Get the filepath of the model."""
         model_name = model.graph.name
         filepath = f"{model_name}.onnx"
         return filepath
@@ -189,8 +191,10 @@ class SerializeOnnxModel(_EncodeDecode):
             fwrite.write(byte_io.getvalue())
 
     def decode(dct, zipf):
-        """Finds the filename of the model in the zip file and loads it
-        and replace the filename entry with the actual deserialized object"""
+        """Find the filename of the model in the zip file and load it.
+
+        Replace the filename entry with the actual deserialized object.
+        """
         filepath = dct.pop(_EncodeDecode.ONNXMODEL).split(_EncodeDecode.MODELPATH)[1]
         with zipf.open(filepath, "r") as fopen:
             byte_io = BytesIO(fopen.read())
@@ -210,7 +214,7 @@ class SerializeSklearnModel(_EncodeDecode):
 
 class SerializeSlice(_EncodeDecode):
     def encode(obj):
-        """Serialize slice to json dict"""
+        """Serialize slice to json dict."""
         dct_props = {}
         dct_props["start"] = obj.start
         dct_props["stop"] = obj.stop
@@ -228,9 +232,7 @@ class SerializeSlice(_EncodeDecode):
 
 
 class BlueEncoder(json.JSONEncoder):
-    """
-    Subclass to extend JSONEncoder to handle more types
-    """
+    """Subclass to extend JSONEncoder to handle more types."""
 
     def default(self, obj):
         if isinstance(obj, range):
@@ -294,7 +296,7 @@ class BlueEncoder(json.JSONEncoder):
         return super().encode(self.wrap_obj(obj))
 
     def wrap_obj(self, obj: Any, **metakwargs) -> Dict:
-        """Wrap object in a dictionary with meta data"""
+        """Wrap object in a dictionary with meta data."""
         dct_obj = {}
         # Automatically add version
         dct_obj["__version__"] = get_version()
@@ -306,9 +308,7 @@ class BlueEncoder(json.JSONEncoder):
 
 
 class BlueDecoder(json.JSONDecoder):
-    """
-    Subclass to extend JSONDecoder to handle more types
-    """
+    """Subclass to extend JSONDecoder to handle more types."""
 
     def __init__(self, zipf=None, *args, **kwargs):
         self.zipf = zipf
@@ -368,7 +368,9 @@ class BlueDecoder(json.JSONDecoder):
 
 class ZipIO:
     """Class to handle zip files.
-    Can pack multiple objects in a zip file + some meta data."""
+
+    Can pack multiple objects in a zip file + some meta data.
+    """
 
     @staticmethod
     def verify_zip(zipfilestream):
@@ -427,7 +429,7 @@ class ZipIO:
 
     @staticmethod
     def _write_model_to_zip(model, zipf, key):
-        """Write the model to the zip file"""
+        """Write the model to the zip file."""
         if isinstance(model, (Functional, Sequential)):
             SerializeKerasModel.write_to_zip(model, zipf)
 

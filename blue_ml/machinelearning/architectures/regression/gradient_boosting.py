@@ -1,3 +1,4 @@
+"""Gradient boosting regression models."""
 from itertools import combinations
 from typing import List, Optional, Tuple, Union, cast
 
@@ -22,14 +23,16 @@ from blue_ml.timeseries import Timeseries
 def get_index_tuples_for_training(
     series: DartsTimeSeries, n_folds: int = 5, val_size: float = 0.2
 ) -> List[Tuple[DartsTimeSeries]]:
-    """Given a series, it returns a list of n_folds tuples. Each tuple contains two consecutive
-    datetimeindex series, which are extracted from the time index of the input series.
+    """Generate train-test split tuples for time series cross-validation.
 
+    Creates a list of train-test tuples by splitting the input series into
+    consecutive folds. Each fold is further split into training and validation
+    sets based on the validation size parameter.
 
     Parameters
     ----------
-    series : TimeSeries
-        Series to be used to train a model.
+    series : DartsTimeSeries
+        Series to be used to train a model
     n_folds : int, optional
         Number of splits for training, by default 5
     val_size : float, optional
@@ -37,8 +40,9 @@ def get_index_tuples_for_training(
 
     Returns
     -------
-    List[Tuple[TimeSeries]]
-        _description_
+    List[Tuple[DartsTimeSeries]]
+        List of tuples where each tuple contains (train_series, validation_series)
+        extracted from consecutive time periods
     """
 
     def get_all_combinations(lst: List[int]) -> List[Tuple[int, ...]]:
@@ -60,19 +64,21 @@ def get_index_tuples_for_training(
     def filter_combinations(
         all_combinations: List[Tuple[int, ...]],
     ) -> List[Tuple[int, ...]]:
-        """Returns a list of tuples with the combinations of elements where each element appears the same number of times.
+        """Filter combinations to ensure balanced element distribution.
+
+        Returns a list of tuples with combinations where each element appears
+        the same number of times across all selected combinations.
 
         Parameters
         ----------
-        all_combinations : List[Tuple]
-            _description_
+        all_combinations : List[Tuple[int, ...]]
+            All possible consecutive combinations of fold indices
 
         Returns
         -------
-        List[Tuple]
-            _description_
+        List[Tuple[int, ...]]
+            Filtered combinations with balanced element distribution
         """
-
         lengths = sorted({len(tup) for tup in all_combinations})
 
         filtered_combinations = []
@@ -123,6 +129,26 @@ def get_index_tuples_for_training(
 
 
 class BlueGBoost(BlueRegressionModel):
+    """Gradient boosting regression model with feature selection and hyperparameter tuning.
+
+    This class provides a wrapper around scikit-learn's GradientBoostingRegressor
+    with support for multi-output regression, recursive feature elimination (RFECV),
+    and automated hyperparameter optimization using Optuna.
+
+    Parameters
+    ----------
+    params : dict, optional
+        Model configuration parameters. Expected keys:
+        - gb_params : dict, optional
+            Parameters to pass to sklearn.ensemble.GradientBoostingRegressor
+        - multi_output : bool, optional
+            Whether to wrap the estimator in MultiOutputRegressor for multiple targets
+        - use_rfecv : bool, optional
+            Whether to use recursive feature elimination with cross-validation
+        - rfecv_params : dict, optional
+            Parameters to pass to sklearn.feature_selection.RFECV
+    """
+
     def _initialize_model(self, params: Optional[dict] = None):
         # Extract parameters with defaults
         all_params = params or {}
@@ -146,6 +172,26 @@ class BlueGBoost(BlueRegressionModel):
     def _importance(
         estimator: Union[GradientBoostingRegressor, MultiOutputRegressor],
     ) -> np.ndarray:
+        """Extract feature importances from gradient boosting estimator.
+
+        For MultiOutputRegressor, averages feature importances across all
+        individual estimators.
+
+        Parameters
+        ----------
+        estimator : Union[GradientBoostingRegressor, MultiOutputRegressor]
+            Trained gradient boosting estimator or multi-output wrapper
+
+        Returns
+        -------
+        np.ndarray
+            Array of feature importance scores
+
+        Raises
+        ------
+        ValueError
+            If estimator type is not supported
+        """
         if isinstance(estimator, MultiOutputRegressor):
             feature_importances = []
             for est in cast(list[GradientBoostingRegressor], estimator.estimators_):
@@ -162,6 +208,19 @@ class BlueGBoost(BlueRegressionModel):
         series: Timeseries,
         n_iters: int = 100,
     ):
+        """Optimize gradient boosting hyperparameters using Optuna.
+
+        Uses Bayesian optimization with time series cross-validation to find
+        the best learning_rate, n_estimators, and max_depth parameters by
+        minimizing RMSE.
+
+        Parameters
+        ----------
+        series : Timeseries
+            Training data containing features and targets
+        n_iters : int, optional
+            Number of optimization trials to run, by default 100
+        """
         X_ = series.features.values
         y_ = series.targets.values
         if y_.shape[1] == 1:
@@ -215,6 +274,27 @@ class BlueGBoost(BlueRegressionModel):
 
 
 class BlueHGBoost(BlueRegressionModel):
+    """Histogram-based gradient boosting regression with feature selection and tuning.
+
+    This class provides a wrapper around scikit-learn's HistGradientBoostingRegressor,
+    which is faster than standard gradient boosting on large datasets. Supports
+    multi-output regression, recursive feature elimination (RFECV), and automated
+    hyperparameter optimization using Optuna.
+
+    Parameters
+    ----------
+    params : dict, optional
+        Model configuration parameters. Expected keys:
+        - gb_params : dict, optional
+            Parameters to pass to sklearn.ensemble.HistGradientBoostingRegressor
+        - multi_output : bool, optional
+            Whether to wrap the estimator in MultiOutputRegressor for multiple targets
+        - use_rfecv : bool, optional
+            Whether to use recursive feature elimination with cross-validation
+        - rfecv_params : dict, optional
+            Parameters to pass to sklearn.feature_selection.RFECV
+    """
+
     def _initialize_model(self, params: Optional[dict] = None):
         # Extract parameters with defaults
         all_params = params or {}
@@ -238,6 +318,26 @@ class BlueHGBoost(BlueRegressionModel):
     def _importance(
         estimator: Union[HistGradientBoostingRegressor, MultiOutputRegressor],
     ) -> np.ndarray:
+        """Extract feature importances from histogram gradient boosting estimator.
+
+        For MultiOutputRegressor, averages feature importances across all
+        individual estimators.
+
+        Parameters
+        ----------
+        estimator : Union[HistGradientBoostingRegressor, MultiOutputRegressor]
+            Trained histogram gradient boosting estimator or multi-output wrapper
+
+        Returns
+        -------
+        np.ndarray
+            Array of feature importance scores
+
+        Raises
+        ------
+        ValueError
+            If estimator type is not supported
+        """
         if isinstance(estimator, MultiOutputRegressor):
             feature_importances = []
             for est in cast(list[HistGradientBoostingRegressor], estimator.estimators_):
@@ -254,6 +354,19 @@ class BlueHGBoost(BlueRegressionModel):
         series: Timeseries,
         n_iters: int = 100,
     ):
+        """Optimize histogram gradient boosting hyperparameters using Optuna.
+
+        Uses Bayesian optimization with time series cross-validation to find
+        the best learning_rate, max_iter, and max_depth parameters by
+        minimizing RMSE.
+
+        Parameters
+        ----------
+        series : Timeseries
+            Training data containing features and targets
+        n_iters : int, optional
+            Number of optimization trials to run, by default 100
+        """
         X_ = series.features.values
         y_ = series.targets.values
         if y_.shape[1] == 1:

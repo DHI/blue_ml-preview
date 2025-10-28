@@ -1,5 +1,5 @@
 """
-Timeseries.report
+Timeseries.report.
 
 The Timeseries.report module provides a class to generate
 a report for a Timeseries object. The report contains information
@@ -55,11 +55,11 @@ class _PrettyReport:
         return None
 
     def __call__(self) -> dict:
-        """Base implementation that should be overridden in subclasses"""
+        """Override this method in subclasses."""
         return {}
 
     def _init_css_(self) -> List[str]:
-        """Setup styling for html output
+        """Setup styling for html output.
 
         Returns
         -------
@@ -100,7 +100,7 @@ class _PrettyReport:
     def print_value(
         value: str, indent: int = 0, css_style: str = "p", css: bool = False
     ) -> str:
-        """Print a single value with indentation
+        """Print a single value with indentation.
 
         Parameters
         ----------
@@ -132,7 +132,7 @@ class _PrettyReport:
 
     @staticmethod
     def format_str(value: str, css_style: str = "p", css: bool = False) -> str:
-        """Adds css styling tag before and after string
+        """Adds css styling tag before and after string.
 
         Parameters
         ----------
@@ -157,7 +157,7 @@ class _PrettyReport:
     def print_key_value(
         key: str, value: str, indent: int = 0, css_style: str = "p", css: bool = False
     ) -> str:
-        """Print a key-value pair with indentation
+        """Print a key-value pair with indentation.
 
         Applies special formatting for values with '!text!'
 
@@ -197,7 +197,7 @@ class _PrettyReport:
 
     @staticmethod
     def title_str(value: str, css=False) -> str:
-        """Format the title of the report
+        """Format the title of the report.
 
         Hardcoded to 'h2' css style
 
@@ -219,8 +219,7 @@ class _PrettyReport:
             return f"<{value}>"
 
     def _repr_multi_(self, css: bool = False) -> str:
-        """Create a _repr_ string for both html and plain text"""
-
+        """Create a _repr_ string for both html and plain text."""
         if css:
             print_str = self._init_css_()
         else:
@@ -233,7 +232,7 @@ class _PrettyReport:
         report = self.__call__()
 
         def print_next(dct_, level=0):
-            """Iterative print of nested dictionaries"""
+            """Print nested dictionaries iteratively."""
             for key, value in dct_.items():
                 if isinstance(value, dict):
                     css_style = f"h{level + 3}"
@@ -259,7 +258,7 @@ class _PrettyReport:
 
 
 class TimeseriesReport(_PrettyReport):
-    """Summary report of time, missing values and warnings of a Timeseries object"""
+    """Summary report of time, missing values and warnings of a Timeseries object."""
 
     def __init__(self, ts: Timeseries):
         self.ts = ts
@@ -275,7 +274,7 @@ class TimeseriesReport(_PrettyReport):
         return dict(time=time, missing_values=missing_values, warnings=warnings)
 
     def validate(self, raise_warning=True, raise_exception=False) -> bool:
-        """Validate the dataset for ML use
+        """Validate the dataset for ML use.
 
         Parameters
         ----------
@@ -295,7 +294,7 @@ class TimeseriesReport(_PrettyReport):
 
     @property
     def is_valid(self) -> bool:
-        """Check if the dataset is valid for ML use
+        """Check if the dataset is valid for ML use.
 
         see `self.report` for details
 
@@ -308,7 +307,7 @@ class TimeseriesReport(_PrettyReport):
 
 
 class TimeseriesWarningsReport(_PrettyReport):
-    """Summary report of warnings of a Timeseries object"""
+    """Summary report of warnings of a Timeseries object."""
 
     def __init__(self, time, missing_values):
         self.TimeseriesTimeReport = time
@@ -336,7 +335,7 @@ class TimeseriesWarningsReport(_PrettyReport):
         return warnings
 
     def validate(self, raise_warning=True, raise_exception=False) -> bool:
-        """Validate the dataset for ML use
+        """Validate the dataset for ML use.
 
         Parameters
         ----------
@@ -364,7 +363,7 @@ class TimeseriesWarningsReport(_PrettyReport):
 
     @property
     def is_valid(self) -> bool:
-        """Check if the dataset is valid for ML use
+        """Check if the dataset is valid for ML use.
 
         see `self.report` for details
 
@@ -377,7 +376,7 @@ class TimeseriesWarningsReport(_PrettyReport):
 
 
 class TimeseriesMissingValuesReport(_PrettyReport):
-    """Summary report of warnings of a Timeseries object"""
+    """Summary report of warnings of a Timeseries object."""
 
     def __init__(self, ts):
         self.ts = ts
@@ -400,7 +399,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
         return report_missing
 
     def isna(self) -> dict:
-        """Check for missing values
+        """Check for missing values.
 
         Returns
         -------
@@ -414,7 +413,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
         return dct_na
 
     def count_na(self, axis=0) -> dict:
-        """Count missing values for each item
+        """Count missing values for each item.
 
         Parameters
         ----------
@@ -434,7 +433,7 @@ class TimeseriesMissingValuesReport(_PrettyReport):
 
 
 class TimeseriesTimeReport(_PrettyReport):
-    """Summary report of time of a Timeseries object"""
+    """Summary report of time of a Timeseries object."""
 
     def __init__(self, ts):
         self.ts = ts
@@ -461,7 +460,7 @@ class TimeseriesTimeReport(_PrettyReport):
 
     @property
     def start(self) -> pd.Timestamp:
-        """Start time of the Timeseries
+        """Start time of the Timeseries.
 
         Returns
         -------
@@ -472,7 +471,7 @@ class TimeseriesTimeReport(_PrettyReport):
 
     @property
     def end(self) -> pd.Timestamp:
-        """End time of the Timeseries
+        """End time of the Timeseries.
 
         Returns
         -------
@@ -483,7 +482,7 @@ class TimeseriesTimeReport(_PrettyReport):
 
     @property
     def n(self) -> int:
-        """Number of time steps in the Timeseries
+        """Number of time steps in the Timeseries.
 
         Returns
         -------
@@ -494,7 +493,7 @@ class TimeseriesTimeReport(_PrettyReport):
 
     @property
     def is_equidistant(self) -> bool:
-        """Check if the time steps are equidistant
+        """Check if the time steps are equidistant.
 
         Returns
         -------
@@ -507,7 +506,7 @@ class TimeseriesTimeReport(_PrettyReport):
 
     @property
     def is_sorted(self) -> bool:
-        """Check if the time steps are sorted
+        """Check if the time steps are sorted.
 
         Returns
         -------
@@ -518,7 +517,7 @@ class TimeseriesTimeReport(_PrettyReport):
 
     @property
     def timestep(self) -> Union[pd.Timedelta, None]:
-        """Inferred timestep of the Timeseries
+        """Inferred timestep of the Timeseries.
 
         Returns
         -------
@@ -535,7 +534,7 @@ class TimeseriesTimeReport(_PrettyReport):
 
     @property
     def duration_str(self) -> str:
-        """Duration of the Timeseries, in natural string format
+        """Duration of the Timeseries, in natural string format.
 
         Returns
         -------
@@ -557,7 +556,7 @@ class TimeseriesTimeReport(_PrettyReport):
 
     @property
     def duration(self) -> relativedelta:
-        """Duration of the Timeseries, in relativedelta format
+        """Duration of the Timeseries, in relativedelta format.
 
         Returns
         -------

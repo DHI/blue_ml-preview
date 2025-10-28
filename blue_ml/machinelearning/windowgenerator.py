@@ -1,3 +1,4 @@
+"""Window generator for time series data."""
 import numpy as np
 import tensorflow as tf
 
@@ -5,14 +6,15 @@ from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
 
 
 class WindowGenerator:
-    """This class can:
+    """Window generator for time series data.
+
+    This class can:
         - Handle the indexes and offsets as shown in the diagrams above.
         - Split windows of features into (features, targets) pairs.
         - Plot the content of the resulting windows.
         - Efficiently generate batches of these windows from the training, evaluation, and test data, using tf.data.Datasets.
 
     see https://www.tensorflow.org/tutorials/structured_data/time_series
-
     """
 
     def __init__(self, timesteps_input, timesteps_output=1, shift=0, batchsize=32):
@@ -43,6 +45,7 @@ class WindowGenerator:
         )
 
     def summary(self):
+        """Print a summary of the window configuration."""
         print(
             "; ".join(
                 [
@@ -54,7 +57,24 @@ class WindowGenerator:
         )
 
     def split_window(self, features, arg1):
-        """Given a list of consecutive inputs, the split_window method will convert them to a window of inputs and a window of targets."""
+        """
+        Split features into input and target windows.
+
+        Given a list of consecutive inputs, this method converts them to a window
+        of inputs and a window of targets.
+
+        Parameters
+        ----------
+        features : tf.Tensor
+            Feature tensor of shape (batch, time, features).
+        arg1 : Any
+            Unused parameter (kept for compatibility).
+
+        Returns
+        -------
+        tuple of tf.Tensor
+            (inputs, targets) pair with properly shaped tensors.
+        """
         inputs = features[:, self.input_slice, : self.no_features]
         targets = features[:, self.targets_slice, self.no_features :]
         """if self.label_columns is not None:
@@ -72,9 +92,29 @@ class WindowGenerator:
     def make_dataset(
         self, data, data_targets=None, shuffle=True, seed=None, batch_size=32
     ):
-        """This  method will take a time series DataFrame and convert it
-        to a tf.data.Dataset of (input_window, label_window) pairs using the
-        tf.keras.utils.timeseries_dataset_from_array function
+        """
+        Create TensorFlow Dataset from time series data.
+
+        This method takes a time series DataFrame and converts it to a tf.data.Dataset
+        of (input_window, label_window) pairs using tf.keras.utils.timeseries_dataset_from_array.
+
+        Parameters
+        ----------
+        data : array-like
+            Input features data.
+        data_targets : array-like or None, optional
+            Target data. If None, no splitting is performed. Default is None.
+        shuffle : bool, optional
+            Whether to shuffle the dataset. Default is True.
+        seed : int or None, optional
+            Random seed for shuffling. Default is None.
+        batch_size : int, optional
+            Batch size for the dataset. Default is 32.
+
+        Returns
+        -------
+        tf.data.Dataset
+            TensorFlow Dataset of windowed time series data.
         """
         if data_targets is None:
             data = np.array(data, dtype=ONNX_FLOAT_FORMAT)

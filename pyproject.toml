@@ -53,6 +53,9 @@ dev = [
     "types-requests>=2.32.4.20250913",
     "types-setuptools>=80.9.0.20250822",
     "scipy-stubs>=1.16.2.4",
+    "mkdocstrings[python]>=0.30.1",
+    "mkdocs-material>=9.6.22",
+    "mkdocs-jupyter>=0.25.1",
 ]
 test = [
     "pytest",
@@ -73,3 +76,18 @@ notebooks = ["jupyter"]
 [project.urls]
 "Homepage" = "https://github.com/DHI/blue.ml"
 "Bug Tracker" = "https://github.com/DHI/blue.ml/issues"
+
+[tool.ruff]
+lint.select = ["F", "E4", "E7", "E9", "D"]
+# Select default and all Docstring checks (D)
+# E4: Checks for issues related to imports and code layout. (e.g., E402 for imports not at the top of the file).
+# E7: Checks for runtime errors and dubious code. (e.g., E712 for comparing a variable directly to True or False).
+# E9: Checks for syntax errors (e.g., syntax errors that prevent compilation).
+
+lint.ignore = ["D102", "D105", "D401"]
+# D102: Missing docstrings in less critical public methods
+# D105: Missing docstrings in magic methods (__getitem__, __iter__, __repr__, etc.)
+# D401: A few remaining imperative mood issues
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"

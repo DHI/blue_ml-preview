@@ -1,3 +1,4 @@
+"""Base class definitions for model architectures."""
 import warnings
 from abc import ABC, abstractmethod
 from copy import deepcopy
@@ -15,7 +16,22 @@ ONNX_FLOAT_FORMAT = np.float32
 
 
 class MLUtilsMixin:
+    """Mixin class providing train/test splitting utilities for ML models."""
+
     def _initialize_train_test_slices(self, train_pct: float = 0.75):
+        """
+        Initialize train/test split parameters.
+
+        Parameters
+        ----------
+        train_pct : float, optional
+            Percentage of data to use for training (0, 1]. Default is 0.75.
+
+        Raises
+        ------
+        ValueError
+            If train_pct is not in range (0, 1].
+        """
         if 0 < train_pct <= 1:
             self._train_pct = train_pct
             self._train_ts: Optional[Timeseries] = None
@@ -25,6 +41,14 @@ class MLUtilsMixin:
 
     @property
     def is_fit(self) -> bool:
+        """
+        Check if the model has been fitted.
+
+        Returns
+        -------
+        bool
+            True if model has been fitted, False otherwise.
+        """
         return self._train_ts is not None
 
     @property
@@ -39,9 +63,7 @@ class MLUtilsMixin:
         self,
         ts: Timeseries,
     ):
-        """
-        Split data into subsets, e.g. train, val and test
-        """
+        """Split data into subsets, e.g. train, val and test."""
         i_cut = int(self.train_pct * ts.n_time)
         train_slice = ts.sel(time=ts.time[:i_cut])
         test_slice = ts.sel(time=ts.time[i_cut:])
@@ -52,6 +74,30 @@ class MLUtilsMixin:
 
 
 class BlueMLModel(ABC, MLUtilsMixin):
+    """
+    Abstract base class for Blue ML machine learning models.
+
+    This class defines the interface for all machine learning models in the blue_ml
+    package, providing common functionality for fitting, prediction, and serialization.
+
+    Attributes
+    ----------
+    model : Any
+        The underlying machine learning model.
+    _feature_names : list of str
+        Names of feature variables.
+    _target_names : list of str
+        Names of target variables.
+    _feature_dtypes : dict
+        Data types of features.
+    _target_dtypes : dict
+        Data types of targets.
+    _name : str
+        Model name.
+    _use_rfecv : bool
+        Whether to use recursive feature elimination with cross-validation.
+    """
+
     # Define expected attributes that subclasses should implement
     model: Any  # This will be set by subclasses
     _feature_names: List[str]
@@ -66,12 +112,33 @@ class BlueMLModel(ABC, MLUtilsMixin):
         pass
 
     def copy(self):
+        """
+        Create a deep copy of the model.
+
+        Returns
+        -------
+        BlueMLModel
+            Deep copy of the model.
+        """
         return deepcopy(self)
 
     def fit(
         self,
         ts: Timeseries,
     ):
+        """
+        Fit the model to training data.
+
+        Parameters
+        ----------
+        ts : Timeseries
+            Timeseries object containing features and targets.
+
+        Raises
+        ------
+        ValueError
+            If training data is None after train_test_split.
+        """
         self.train_test_split(ts)
 
         # Ensure _train_ts is not None after splitting
@@ -180,7 +247,8 @@ class BlueMLModel(ABC, MLUtilsMixin):
 
     @staticmethod
     def read(filename: str) -> "BlueMLModel":
-        """Read a `BlueMLModel` from a file
+        """Read a `BlueMLModel` from a file.
+
         Parameters
         ----------
         filename : str
@@ -196,7 +264,6 @@ class BlueMLModel(ABC, MLUtilsMixin):
         ValueError
             If the object loaded from the file is not a `BlueMLModel`
         """
-
         with open(filename, "rb"):
             obj = ZipIO.read_zip(filename)["blue_ml_model"]
         if not isinstance(obj, (BlueMLModel)):
@@ -206,7 +273,13 @@ class BlueMLModel(ABC, MLUtilsMixin):
 
     # Sort of duplicate for the above, but this isn't on the dictionary
     def write(self, filename: str):
-        """ """
+        """Write the model to a file.
+
+        Parameters
+        ----------
+        filename : str
+            Path to the output file
+        """
         ZipIO.write_zip(filename, {"blue_ml_model": self})
 
     @property

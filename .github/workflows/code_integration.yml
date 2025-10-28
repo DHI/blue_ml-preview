@@ -33,6 +33,9 @@ jobs:
     
     - name: Run tests
       run: make test
+
+    - name: Build documentation
+      run: make docs
     
     # - name: Run doctests
       # run: make doctest

@@ -4,15 +4,15 @@ import xarray as xr
 
 
 def write_ds(ds: xr.Dataset, filename, features, targets, **kwargs):
-    """Write a xarray dataset to a file
+    """Write a xarray dataset to a file.
 
     Parameters
     ----------
     ds : xarray.Dataset
         Dataset to write
     filename : str
-        Output filepath"""
-
+        Output filepath
+    """
     # We need to add the _vartype attribute to the data variables
     # in order for the .read() function to work properly
     # We save  target/feature tags as a _vartype attribute
@@ -37,7 +37,7 @@ def write_ds(ds: xr.Dataset, filename, features, targets, **kwargs):
 
 
 def read_ds(filename, force_unspecified=None, drop_tags=True, **kwargs):
-    """Read a xarray dataset from a file
+    """Read a xarray dataset from a file.
 
     Parameters
     ----------
@@ -47,8 +47,8 @@ def read_ds(filename, force_unspecified=None, drop_tags=True, **kwargs):
     Returns
     -------
     xarray.Dataset
-        Dataset read from file"""
-
+        Dataset read from file
+    """
     ds = xr.open_dataset(filename, **kwargs)
 
     # Reverse string attribures to boolean attributes
@@ -93,6 +93,19 @@ def read_ds(filename, force_unspecified=None, drop_tags=True, **kwargs):
 
 
 def replace_bool_with_str(d):
+    """
+    Recursively replace boolean values with strings in a dictionary.
+
+    Parameters
+    ----------
+    d : dict
+        Dictionary potentially containing boolean values.
+
+    Returns
+    -------
+    dict
+        Dictionary with booleans converted to strings.
+    """
     d = d.copy()
     for k, v in d.items():
         if isinstance(v, bool):
@@ -103,6 +116,19 @@ def replace_bool_with_str(d):
 
 
 def replace_str_with_bool(d):
+    """
+    Recursively replace string 'true'/'false' with boolean values in a dictionary.
+
+    Parameters
+    ----------
+    d : dict
+        Dictionary potentially containing 'true'/'false' strings.
+
+    Returns
+    -------
+    dict
+        Dictionary with string booleans converted to bool type.
+    """
     d = d.copy()
     for k, v in d.items():
         if isinstance(v, str) and v.lower() in ["true", "false"]:

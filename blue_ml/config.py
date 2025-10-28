@@ -1,8 +1,31 @@
+"""Configuration management for Blue ML."""
 from typing import Any
 
 
 class _CONFIG:
-    # Defaults - only these could be set
+    """
+    Configuration class for blue_ml package settings.
+
+    This class manages global configuration options for the blue_ml package,
+    including variable naming conventions and validation settings.
+
+    Attributes
+    ----------
+    variable_source_separator : str
+        Separator used between variable name and source in variable identifiers.
+        Default is " @ ".
+    strict_source_separator : bool
+        Whether to enforce strict separator usage in variable names.
+        Default is True.
+    allow_invalid_timeseries : bool
+        Whether to allow creation of invalid timeseries objects.
+        Default is True.
+    supress_warnings : bool
+        Whether to suppress warning messages.
+        Default is False.
+    """
+
+    # Defaults
     __conf = {
         "variable_source_separator": " @ ",
         "strict_source_separator": True,  # Fixed typo: seperator -> separator

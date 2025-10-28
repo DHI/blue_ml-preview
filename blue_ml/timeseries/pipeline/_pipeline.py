@@ -121,7 +121,6 @@ class BlueAdapter:
         updated_container : container
             Container with new names.
         """
-
         # X._names = columns
         return X
 
@@ -138,7 +137,6 @@ class BlueAdapter:
         stacked_Xs : container
             Stacked containers.
         """
-
         raise NotImplementedError("hstack is not implemented for Timeseries")
 
 
@@ -146,16 +144,19 @@ ADAPTERS_MANAGER.register(BlueAdapter())
 
 
 class BluePipeline(Pipeline):
-    """Pipeline of transforms with a final estimator, wrapping the scikit-learn
-    :class:`sklearn.pipeline.Pipeline` class.
+    """Pipeline of transforms with a final estimator.
+
+    Wraps the scikit-learn :class:`sklearn.pipeline.Pipeline` class.
     Unique features of the :class:`BluePipeline` class include:
-    - Timeseries-aware transformations: The pipeline can handle Timeseries objects"""
+    - Timeseries-aware transformations: The pipeline can handle Timeseries objects.
+    """
 
     def __init__(self, steps, *, memory=None, verbose=False):
-        """Pipeline of transforms with a final estimator, wrapping the scikit-learn
-        :class:`sklearn.pipeline.Pipeline` class.
+        """Pipeline of transforms with a final estimator.
+
+        Wraps the scikit-learn :class:`sklearn.pipeline.Pipeline` class.
         Unique features of the :class:`BluePipeline` class include:
-        - Timeseries-aware transformations: The pipeline can handle Timeseries objects
+        - Timeseries-aware transformations: The pipeline can handle Timeseries objects.
 
         Parameters
         ----------
@@ -185,12 +186,12 @@ class BluePipeline(Pipeline):
 
     @staticmethod
     def read(filename: str) -> "BluePipeline":
-        """Read a pipeline from a file"""
+        """Read a pipeline from a file."""
         obj = ZipIO.read_zip(filename)["blue_ml_pipeline"]
         if not isinstance(obj, (Pipeline, BluePipeline)):
             raise ValueError(f"Object loaded from {filename} is not a valid Pipeline.")
         return obj
 
     def write(self, filename: str) -> None:
-        """Write a pipeline to a file"""
+        """Write a pipeline to a file."""
         ZipIO.write_zip(filename, {"blue_ml_pipeline": self})

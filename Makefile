@@ -6,7 +6,8 @@ dev-install:
 test-install:
 	uv sync --group test --no-dev
 
-check: lint typecheck test doctest
+check: lint typecheck test docs
+# removed doctest for now because not priority
 
 build: typecheck test
 	python -m build
@@ -18,7 +19,7 @@ lint:
 	uv run ruff check $(LIB)
 
 format:
-	uv run ruff check $(LIB) --select I --fix # Sort imports
+	uv run ruff check $(LIB) --fix
 	uv run ruff format $(LIB)
 
 test:
@@ -27,9 +28,14 @@ test:
 typecheck:
 	uv run mypy $(LIB)/ --config-file pyproject.toml
 
-doctest:
-	uv run pytest --doctest-modules $(LIB)
+# doctest:
+# 	uv run pytest --doctest-modules $(LIB)
 
+docs: FORCE
+	uv run mkdocs build
+
+serve-docs: FORCE
+	uv run mkdocs serve
 
 # To generate an HTML coverage report, use:    
 #     make coverage

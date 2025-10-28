@@ -1,3 +1,4 @@
+"""Blue ML - Machine Learning for Ocean and Wave Data."""
 from importlib.metadata import version as get_version
 
 from blue_ml import machinelearning

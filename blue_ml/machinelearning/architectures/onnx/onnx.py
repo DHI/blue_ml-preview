@@ -1,3 +1,4 @@
+"""ONNX model conversion and inference."""
 import numpy as np
 import onnx
 from onnxruntime import InferenceSession  # type: ignore[import-untyped]
@@ -14,13 +15,33 @@ from blue_ml.timeseries import Timeseries
 
 
 class _OnnxEstimator:
-    """We need a BlueOnnx.model with a predict() method.
-    Since ONNX does not have a predict method, we create a wrapper class."""
+    """ONNX model wrapper with scikit-learn-like predict interface.
+
+    Wraps an ONNX ModelProto to provide a predict() method compatible with
+    the BlueMLModel interface. Uses ONNX Runtime for inference.
+
+    Parameters
+    ----------
+    onnx : onnx.ModelProto
+        ONNX model protocol buffer
+    """
 
     def __init__(self, onnx: onnx.ModelProto):
         self.onnx = onnx
 
     def predict(self, series: Timeseries) -> np.ndarray:
+        """Generate predictions using ONNX Runtime.
+
+        Parameters
+        ----------
+        series : Timeseries
+            Input time series data
+
+        Returns
+        -------
+        np.ndarray
+            Model predictions
+        """
         session = InferenceSession(self.onnx.SerializeToString())
         # TODO: check item_type
         pred = session.run(None, {"X": series})[0]
@@ -28,10 +49,25 @@ class _OnnxEstimator:
 
 
 class BlueOnnx(BlueMLModel):
-    """
-    Class for ONNX model architecture.
-    This class is a placeholder for ONNX model architecture.
-    It inherits from BlueMLModel and implements the required methods.
+    """ONNX-based machine learning model for inference.
+
+    This class wraps ONNX models for use within the BluML framework, providing
+    a consistent interface with other model types. Supports conversion from
+    scikit-learn based BluML models and serialization to/from ONNX files.
+
+    Parameters
+    ----------
+    onnx : onnx.ModelProto
+        ONNX model protocol buffer
+    _feature_names : list of str, optional
+        Names of input features, by default None
+    _target_names : list of str, optional
+        Names of output targets, by default None
+
+    Attributes
+    ----------
+    model : _OnnxEstimator
+        Wrapped ONNX model with predict interface
     """
 
     def __init__(self, onnx, _feature_names=None, _target_names=None):
@@ -49,7 +85,25 @@ class BlueOnnx(BlueMLModel):
 
     @classmethod
     def from_blue_model(cls, model: BlueMLModel) -> "BlueOnnx":
-        """For SKLearn-based BlueML models, convert to ONNX model."""
+        """Convert a scikit-learn based BluML model to ONNX format.
+
+        Parameters
+        ----------
+        model : BlueMLModel
+            Fitted BluML model with scikit-learn estimator
+
+        Returns
+        -------
+        BlueOnnx
+            ONNX-based BluML model with transferred metadata
+
+        Raises
+        ------
+        TypeError
+            If model is not a BlueMLModel or doesn't contain BaseEstimator
+        ValueError
+            If model is not fitted or features have incompatible dtypes
+        """
         cls.validate_input_model(model)
 
         # Input shape (time, feautres) for ONNX
@@ -66,23 +120,47 @@ class BlueOnnx(BlueMLModel):
         return blueonnx
 
     def fit(self, ts: Timeseries):
+        """Training not supported for ONNX models.
+
+        ONNX models are inference-only and must be converted from
+        pre-trained models.
+
+        Parameters
+        ----------
+        ts : Timeseries
+            Time series data (not used)
+
+        Raises
+        ------
+        NotImplementedError
+            Always raised as ONNX models cannot be trained
+        """
         raise NotImplementedError("ONNX models do not support fit method.")
 
     def to_file(self, path: str) -> None:
-        """
-        Save the ONNX model to a file.
-        Args:
-            path (str): Path to save the ONNX model.
+        """Save the ONNX model to a file.
+
+        Parameters
+        ----------
+        path : str
+            Path to save the ONNX model
         """
         with open(path, "wb") as f:
             f.write(self.model.onnx.SerializeToString())
 
     @classmethod
     def from_file(cls, path: str) -> "BlueOnnx":
-        """
-        Load the ONNX model from a file.
-        Args:
-            path (str): Path to load the ONNX model from.
+        """Load an ONNX model from a file.
+
+        Parameters
+        ----------
+        path : str
+            Path to load the ONNX model from
+
+        Returns
+        -------
+        BlueOnnx
+            Loaded ONNX model instance
         """
         onnx_model = onnx.load(path)
 
@@ -90,7 +168,26 @@ class BlueOnnx(BlueMLModel):
 
     @staticmethod
     def get_initial_type(blueml_model: BlueMLModel) -> list:
-        """For compatibility, ONNX requires the input data as float32."""
+        """Get ONNX input type specification from BluML model.
+
+        Validates that all features are float32 (required by ONNX) and
+        constructs the input type specification.
+
+        Parameters
+        ----------
+        blueml_model : BlueMLModel
+            BluML model to extract feature information from
+
+        Returns
+        -------
+        list
+            ONNX initial type specification as [(name, FloatTensorType)]
+
+        Raises
+        ------
+        ValueError
+            If features have inconsistent dtypes or are not float32
+        """
         features_dtypes = blueml_model._feature_dtypes
 
         features_dtype_unique = set(features_dtypes.values())
@@ -108,6 +205,23 @@ class BlueOnnx(BlueMLModel):
 
     @staticmethod
     def validate_input_model(model: BlueMLModel):
+        """Validate that a BluML model can be converted to ONNX.
+
+        Checks that the model is a fitted BlueMLModel containing a
+        scikit-learn BaseEstimator.
+
+        Parameters
+        ----------
+        model : BlueMLModel
+            Model to validate
+
+        Raises
+        ------
+        TypeError
+            If model is not a BlueMLModel or doesn't contain BaseEstimator
+        ValueError
+            If model is not fitted
+        """
         if not isinstance(model, BlueMLModel):
             raise TypeError("model must be an instance of BlueMLModel")
         if not isinstance(getattr(model, "model"), BaseEstimator):

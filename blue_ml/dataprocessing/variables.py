@@ -1,3 +1,4 @@
+"""Variable definitions and metadata for ocean and wave data."""
 from blue_ml.dataprocessing.categories import (
     Magnitude,
     ModelScope,

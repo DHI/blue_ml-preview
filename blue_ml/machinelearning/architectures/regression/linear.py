@@ -1,3 +1,4 @@
+"""Linear regression models."""
 from typing import Optional
 
 import numpy as np
@@ -12,6 +13,24 @@ from blue_ml.timeseries import Timeseries
 
 
 class BlueLinearModel(BlueRegressionModel):
+    """Linear regression model with optional recursive feature elimination.
+
+    This class provides a wrapper around scikit-learn's LinearRegression model
+    with support for recursive feature elimination using cross-validation (RFECV)
+    to automatically select the most important features.
+
+    Parameters
+    ----------
+    params : dict, optional
+        Model configuration parameters. Expected keys:
+        - lm_params : dict, optional
+            Parameters to pass to sklearn.linear_model.LinearRegression
+        - use_rfecv : bool, optional
+            Whether to use recursive feature elimination with cross-validation
+        - rfecv_params : dict, optional
+            Parameters to pass to sklearn.feature_selection.RFECV
+    """
+
     def _initialize_model(self, params: Optional[dict] = None):
         # Extract parameters with defaults
         all_params = params or {}
@@ -28,6 +47,24 @@ class BlueLinearModel(BlueRegressionModel):
 
 
 class BlueRidge(BlueRegressionModel):
+    """Ridge regression model with optional feature selection and hyperparameter tuning.
+
+    This class provides a wrapper around scikit-learn's Ridge regression model
+    with support for recursive feature elimination (RFECV) and automated
+    hyperparameter optimization using Optuna.
+
+    Parameters
+    ----------
+    params : dict, optional
+        Model configuration parameters. Expected keys:
+        - ridge_params : dict, optional
+            Parameters to pass to sklearn.linear_model.Ridge
+        - use_rfecv : bool, optional
+            Whether to use recursive feature elimination with cross-validation
+        - rfecv_params : dict, optional
+            Parameters to pass to sklearn.feature_selection.RFECV
+    """
+
     def _initialize_model(self, params: Optional[dict] = None):
         # Extract parameters with defaults
         all_params = params or {}
@@ -43,6 +80,19 @@ class BlueRidge(BlueRegressionModel):
             self.model = estimator
 
     def finetune(self, series: Timeseries, n_iters: int = 100):
+        """Optimize ridge regression hyperparameters using Optuna.
+
+        Uses Bayesian optimization to find the best alpha parameter for ridge
+        regression by minimizing RMSE on the training data.
+
+        Parameters
+        ----------
+        series : Timeseries
+            Training data containing features and targets
+        n_iters : int, optional
+            Number of optimization trials to run, by default 100
+        """
+
         def objective(trial):
             alpha = trial.suggest_float("alpha", 0, 100)
 

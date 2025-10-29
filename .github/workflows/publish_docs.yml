@@ -26,10 +26,13 @@ jobs:
         docker rmi $(docker images -q) || true
         sudo apt-get clean
         df -h
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v3
         
-    - name: Install package
+    - name: Install dependencies
       run: |
-        pip install .[dev]
+        make test-install
     
     - name: Build documentation
       run: |

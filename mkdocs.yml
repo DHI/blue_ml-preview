@@ -94,6 +94,9 @@ plugins:
           show_source: false
           heading_level: 2
           docstring_style: "numpy"
+          filters:
+            - "!^__"
+            - "!^_[^_]"
 - search
 - mkdocs-jupyter:
     ignore_h1_titles: True

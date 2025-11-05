@@ -78,7 +78,7 @@ def plot_smooth_curve(
         )
         if print_h:
             print(m, round(h_opt.x, 3))
-        result = fit_smooth_curve(h_opt.x, x_vals, y_vals, is_opt=False, n=500)
+        result = fit_smooth_curve(float(h_opt.x), x_vals, y_vals, is_opt=False, n=500)
         # When is_opt=False, it returns a tuple
         assert isinstance(result, tuple), "Expected tuple return when is_opt=False"
         x_loess, y_loess = result

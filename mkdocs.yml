@@ -97,6 +97,11 @@ plugins:
           filters:
             - "!^__"
             - "!^_[^_]"
+          members_order: "source"
+          show_root_heading: true
+          show_root_toc_entry: true
+          show_symbol_type_heading: true
+          show_symbol_type_toc: true
 - search
 - mkdocs-jupyter:
     ignore_h1_titles: True
@@ -109,6 +114,8 @@ nav:
       - Lagged Data Example: notebooks/Examples/01_Workflow_Example_LaggedTargets.ipynb
       - Timeseries Example: notebooks/Timeseries/01_Timeseries_Example.ipynb
   - API Reference:
-      - Timeseries: timeseries.md
+      - Overview: overview.md
+      - Data Handling: data_handling.md
+      - Preprocessing: preprocessing.md
       - Machine Learning: machinelearning.md
       - Analysis: analysis.md

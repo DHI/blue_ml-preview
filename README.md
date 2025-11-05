@@ -1,6 +1,14 @@
-<img src="images\logo.svg" width="450">
+<img src="docs\images\logo.svg" width="450">
 
-Time series prediction, simplified.
+# BlueML: machine learning for metocean models
+
+ ![Python version](https://img.shields.io/pypi/pyversions/blue_ml.svg)
+ [![Continuous Integration](https://github.com/DHI/blue_ml/actions/workflows/code_integration.yml/badge.svg)](https://github.com/DHI/blue_ml/actions/workflows/code_integration.yml)
+[![PyPI version](https://badge.fury.io/py/blue_ml.svg)](https://badge.fury.io/py/blue_ml)
+![OS](https://img.shields.io/badge/OS-Windows%20%7C%20Linux-blue)
+![Downloads](https://img.shields.io/pypi/dm/blue_ml)
+
+The library for finetuning your metocean model results to real world observations. 
 
 ## Overview
 

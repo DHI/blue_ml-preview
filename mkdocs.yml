@@ -104,6 +104,7 @@ nav:
   - Examples:
       - Basic Workflow: notebooks/Examples/01_Basic_Workflow_Example.ipynb
       - Lagged Data Example: notebooks/Examples/01_Workflow_Example_LaggedTargets.ipynb
+      - Timeseries Example: notebooks/Timeseries/01_Timeseries_Example.ipynb
   - API Reference:
       - Timeseries: timeseries.md
       - Machine Learning: machinelearning.md

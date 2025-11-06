@@ -20,6 +20,7 @@ dependencies = [
     "onnx==1.17.0",
     "onnxruntime==1.21.0",
     "skl2onnx==1.18.0",
+    "setuptools<81",
 ]
 
 authors = [

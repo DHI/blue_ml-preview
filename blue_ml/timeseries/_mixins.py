@@ -334,7 +334,7 @@ class _TSDataFormatMapperMixin:
             If names or time are provided for already-named/indexed data
         """
         if ((not isinstance(data, self._UNNAMED_TYPES)) and (names is not None)) or (
-            isinstance(data, pd.Series) and data.name is not None and names is not None
+            isinstance(data, pd.Series) and data.name is not None and names is not None and names != [data.name]
         ):
             warn(
                 f"The data passed is of type {type(data)}."

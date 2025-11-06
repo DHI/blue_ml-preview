@@ -1,4 +1,9 @@
 """Blue ML - Machine Learning for Ocean and Wave Data."""
+import os
+
+# Suppress TensorFlow INFO messages (keep WARNING and ERROR)
+os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '1')
+
 from importlib.metadata import version as get_version
 
 from blue_ml import machinelearning

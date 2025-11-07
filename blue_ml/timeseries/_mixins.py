@@ -124,6 +124,9 @@ class _BaseFunctionsMixin:
         self_protocol = cast("TimeSeriesProtocol", self)
         # Use as_xarray() to get the dataset, as different classes store data differently
         ds = self_protocol.as_xarray()
+        # Convert to Dataset if it's a DataArray for consistent comparison
+        if isinstance(ds, xr.DataArray):
+            ds = ds.to_dataset()
         equals_default_empty_ds = ds.equals(self._empty_ds)
         has_no_variables = len(ds.data_vars) == 0
         return equals_default_empty_ds or has_no_variables

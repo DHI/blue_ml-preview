@@ -239,12 +239,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                         }
                 except (AttributeError, TypeError):
                     pass
-                try:
-                    # Try to get global attrs from xarray or mikeio objects
-                    if hasattr(tsdata, "attrs"):
-                        attrs_by_item = dict(tsdata.attrs)  # type: ignore[attr-defined]
-                except (AttributeError, TypeError):
-                    pass
+                # Note: We don't extract global attrs here as they should be 
+                # handled separately and not mixed with per-item attrs
                 if isinstance(tsdata, pd.Series):
                     tsdata = tsdata.to_frame()
                 else:
@@ -389,6 +385,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         # Initialize attribute manager with SOLID principles
         from blue_ml.timeseries.attributes import AttributeManager
         self.attr_manager = AttributeManager(item_attrs, global_attrs)
+        
+        # Apply the prepared attributes to the actual items
+        self.set_item_attrs(item_attrs)
         
         # Initialize renderer for display
         from blue_ml.timeseries.rendering import TimeseriesRenderer

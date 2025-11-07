@@ -123,8 +123,10 @@ class _BaseFunctionsMixin:
             True if the dataset is empty or has no variables
         """
         self_protocol = cast("TimeSeriesProtocol", self)
-        equals_default_empty_ds = self_protocol._ds.equals(self._empty_ds)
-        has_no_variables = len(self_protocol._ds.data_vars) == 0
+        # Use as_xarray() to get the dataset, as different classes store data differently
+        ds = self_protocol.as_xarray()
+        equals_default_empty_ds = ds.equals(self._empty_ds)
+        has_no_variables = len(ds.data_vars) == 0
         return equals_default_empty_ds or has_no_variables
 
 

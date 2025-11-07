@@ -70,19 +70,48 @@ class TimeseriesModifier:
 
         data_ds = FormatConverter.to_dataset(data, names=names, time=time)
 
-        # Check for overlaps
+        # Extract attrs from data itself
+        data_attrs = {}
+        for var in data_ds.data_vars:
+            if data_ds[var].attrs:
+                data_attrs[str(var)] = dict(data_ds[var].attrs)
+
+        # Merge with provided attrs (provided attrs take precedence)
+        if attrs:
+            for key, value in attrs.items():
+                if key in data_attrs:
+                    # Merge: attrs from argument override data attrs
+                    data_attrs[key].update(value)
+                else:
+                    data_attrs[key] = value
+        
+        # Check for overlaps with opposite category (features vs targets)
         if item_class == ItemClass.FEATURE:
             overlapping = set(data_ds.data_vars).intersection(set(ts.targets.names))
             if overlapping:
                 raise ValueError(
                     f"Passed data contains '{overlapping}' that match target names. Rename before adding."
                 )
+            # Check for overlaps within same category if not overwriting
+            if not overwrite:
+                existing_overlaps = set(data_ds.data_vars).intersection(set(ts.features.names))
+                if existing_overlaps:
+                    raise ValueError(
+                        f"Feature(s) '{existing_overlaps}' already exist. Set overwrite=True to replace them."
+                    )
         else:  # TARGET
             overlapping = set(data_ds.data_vars).intersection(set(ts.features.names))
             if overlapping:
                 raise ValueError(
                     f"Passed data contains '{overlapping}' that match feature names. Rename before adding."
                 )
+            # Check for overlaps within same category if not overwriting
+            if not overwrite:
+                existing_overlaps = set(data_ds.data_vars).intersection(set(ts.targets.names))
+                if existing_overlaps:
+                    raise ValueError(
+                        f"Target(s) '{existing_overlaps}' already exist. Set overwrite=True to replace them."
+                    )
 
         # Create new timeseries with added items
         ts_copy = ts.copy()
@@ -91,9 +120,9 @@ class TimeseriesModifier:
         else:
             ts_copy.targets.add_items(data_ds)
 
-        # Add attributes if provided
-        if attrs:
-            ts_copy.attr_manager.update_all_item_attrs(attrs)
+        # Apply merged attributes
+        if data_attrs:
+            ts_copy.set_item_attrs(data_attrs)
 
         return ts_copy
 

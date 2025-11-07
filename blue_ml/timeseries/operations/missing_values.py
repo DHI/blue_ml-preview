@@ -2,6 +2,7 @@
 
 This module handles all missing value operations including filling, dropping, and gap detection.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Tuple, Union
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
 
 class MissingValueHandler:
     """Handles missing value operations for Timeseries.
-    
+
     Responsibility: Fill, drop, and detect missing values in timeseries data.
     """
 
@@ -96,7 +97,9 @@ class MissingValueHandler:
         )
 
     @staticmethod
-    def detect_gaps(ts: Timeseries, mode: str = "all") -> Tuple[pd.DataFrame, pd.DataFrame]:
+    def detect_gaps(
+        ts: Timeseries, mode: str = "all"
+    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
         """Detect gaps in features and targets.
 
         Parameters

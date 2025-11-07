@@ -1,4 +1,5 @@
 """Window generator for time series data."""
+
 import numpy as np
 import tensorflow as tf
 

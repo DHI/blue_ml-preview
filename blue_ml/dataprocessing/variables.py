@@ -1,4 +1,5 @@
 """Variable definitions and metadata for ocean and wave data."""
+
 from typing import Any, Dict, Optional
 
 from blue_ml.dataprocessing.categories import (

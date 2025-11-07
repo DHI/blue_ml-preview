@@ -1,4 +1,5 @@
 """Base class for regression models."""
+
 from abc import abstractmethod
 from typing import Optional
 

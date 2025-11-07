@@ -4,6 +4,7 @@ This module handles all attribute-related operations for Timeseries objects,
 following the Single Responsibility Principle by separating attribute management
 from the core Timeseries data structure.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Union
@@ -13,7 +14,7 @@ from blue_ml.dataprocessing.utils import match_attrs_wildcard
 
 class AttributeManager:
     """Manages item and global attributes for Timeseries.
-    
+
     Responsibility: Handle all attribute storage, retrieval, and manipulation.
     """
 

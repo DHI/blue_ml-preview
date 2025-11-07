@@ -4,6 +4,7 @@ This module handles all format conversions between different data representation
 following the Single Responsibility Principle by separating conversion logic
 from the core Timeseries data structure.
 """
+
 from __future__ import annotations
 
 import warnings
@@ -20,7 +21,7 @@ from blue_ml._utils import warn
 
 class FormatConverter:
     """Handles conversion between different data formats.
-    
+
     Responsibility: Convert data between numpy, pandas, xarray, mikeio, and darts formats.
     """
 
@@ -217,8 +218,14 @@ class FormatConverter:
         UserWarning
             If names or time are provided for already-named/indexed data
         """
-        if ((not isinstance(data, FormatConverter._UNNAMED_TYPES)) and (names is not None)) or (
-            isinstance(data, pd.Series) and data.name is not None and names is not None and names != [data.name]
+        if (
+            (not isinstance(data, FormatConverter._UNNAMED_TYPES))
+            and (names is not None)
+        ) or (
+            isinstance(data, pd.Series)
+            and data.name is not None
+            and names is not None
+            and names != [data.name]
         ):
             warn(
                 f"The data passed is of type {type(data)}."
@@ -226,7 +233,9 @@ class FormatConverter:
                 UserWarning,
             )
 
-        if (not isinstance(data, FormatConverter._UNINDEXED_TYPES)) and (time is not None):
+        if (not isinstance(data, FormatConverter._UNINDEXED_TYPES)) and (
+            time is not None
+        ):
             warn(
                 f"The data passed is of type {type(data)}."
                 "This type already contains time index, so the passed 'time' argument will be ignored.",

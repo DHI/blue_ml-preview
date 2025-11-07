@@ -2,6 +2,7 @@
 
 This module handles adding, dropping, and renaming items in Timeseries objects.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Dict, List, Optional, Union
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
 
 class TimeseriesModifier:
     """Handles modification operations for Timeseries.
-    
+
     Responsibility: Add, drop, and rename items in timeseries.
     """
 
@@ -65,7 +66,6 @@ class TimeseriesModifier:
             New Timeseries with items added
         """
         from blue_ml.timeseries.converters import FormatConverter
-        from blue_ml.timeseries.timeseries import Timeseries
         from blue_ml.timeseries.timeseries_item import ItemClass
 
         data_ds = FormatConverter.to_dataset(data, names=names, time=time)
@@ -84,7 +84,7 @@ class TimeseriesModifier:
                     data_attrs[key].update(value)
                 else:
                     data_attrs[key] = value
-        
+
         # Check for overlaps with opposite category (features vs targets)
         if item_class == ItemClass.FEATURE:
             overlapping = set(data_ds.data_vars).intersection(set(ts.targets.names))
@@ -94,7 +94,9 @@ class TimeseriesModifier:
                 )
             # Check for overlaps within same category if not overwriting
             if not overwrite:
-                existing_overlaps = set(data_ds.data_vars).intersection(set(ts.features.names))
+                existing_overlaps = set(data_ds.data_vars).intersection(
+                    set(ts.features.names)
+                )
                 if existing_overlaps:
                     raise ValueError(
                         f"Feature(s) '{existing_overlaps}' already exist. Set overwrite=True to replace them."
@@ -107,7 +109,9 @@ class TimeseriesModifier:
                 )
             # Check for overlaps within same category if not overwriting
             if not overwrite:
-                existing_overlaps = set(data_ds.data_vars).intersection(set(ts.targets.names))
+                existing_overlaps = set(data_ds.data_vars).intersection(
+                    set(ts.targets.names)
+                )
                 if existing_overlaps:
                     raise ValueError(
                         f"Target(s) '{existing_overlaps}' already exist. Set overwrite=True to replace them."
@@ -172,9 +176,7 @@ class TimeseriesModifier:
 
         # Filter attributes for kept items
         attrs = {
-            k: v
-            for k, v in ts.attrs.items()
-            if k in features_to_keep + targets_to_keep
+            k: v for k, v in ts.attrs.items() if k in features_to_keep + targets_to_keep
         }
 
         return Timeseries(

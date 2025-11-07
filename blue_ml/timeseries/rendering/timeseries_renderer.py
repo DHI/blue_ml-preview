@@ -4,12 +4,12 @@ This module handles all string and HTML rendering for Timeseries objects,
 following the Single Responsibility Principle by separating display concerns
 from the core Timeseries data structure.
 """
+
 from __future__ import annotations
 
 from html import escape
 from typing import TYPE_CHECKING
 
-import xarray as xr
 from xarray.core.formatting import (
     _calculate_col_width,
     attrs_repr,
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
 class TimeseriesRenderer:
     """Handles string and HTML rendering for Timeseries.
-    
+
     Responsibility: Generate text and HTML representations of Timeseries objects.
     """
 

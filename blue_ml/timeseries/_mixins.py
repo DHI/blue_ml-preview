@@ -12,7 +12,6 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from blue_ml._utils import warn
 
 if TYPE_CHECKING:
     # These attributes are expected to exist on classes that use these mixins
@@ -135,7 +134,7 @@ class _TSDataFormatMapperMixin:
 
     DEPRECATED: This mixin is deprecated. Use FormatConverter directly instead.
     Kept for backward compatibility only.
-    
+
     Provides methods to convert numpy arrays, pandas DataFrames/Series,
     xarray DataArray/Dataset, and mikeio DataArray/Dataset to a standard
     xarray Dataset format with time dimension.
@@ -166,10 +165,11 @@ class _TSDataFormatMapperMixin:
         time: Optional[pd.DatetimeIndex] = None,
     ):
         """Convert various data types to xarray Dataset.
-        
+
         DEPRECATED: Use FormatConverter.to_dataset() instead.
         """
         from blue_ml.timeseries.converters import FormatConverter
+
         return FormatConverter.to_dataset(data, names=names, time=time)
 
     @staticmethod
@@ -185,10 +185,11 @@ class _TSDataFormatMapperMixin:
         ],
     ) -> List[str]:
         """Extract variable names from data object.
-        
+
         DEPRECATED: Use FormatConverter.get_data_names() instead.
         """
         from blue_ml.timeseries.converters import FormatConverter
+
         return FormatConverter.get_data_names(data)
 
 

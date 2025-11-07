@@ -2,6 +2,7 @@
 
 This module handles temporal resampling of timeseries data.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
@@ -12,7 +13,7 @@ if TYPE_CHECKING:
 
 class TimeseriesResampler:
     """Handles resampling operations for Timeseries.
-    
+
     Responsibility: Resample timeseries data to different temporal frequencies.
     """
 

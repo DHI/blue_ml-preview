@@ -1,4 +1,5 @@
 """Core Timeseries class implementation."""
+
 from __future__ import annotations
 
 import os
@@ -239,7 +240,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                         }
                 except (AttributeError, TypeError):
                     pass
-                # Note: We don't extract global attrs here as they should be 
+                # Note: We don't extract global attrs here as they should be
                 # handled separately and not mixed with per-item attrs
                 if isinstance(tsdata, pd.Series):
                     tsdata = tsdata.to_frame()
@@ -381,16 +382,18 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         if item_attrs is None:
             item_attrs = {}
         item_attrs = prepare_item_attrs(item_attrs, _item_attrs, self.names)
-        
+
         # Initialize attribute manager with SOLID principles
         from blue_ml.timeseries.attributes import AttributeManager
+
         self.attr_manager = AttributeManager(item_attrs, global_attrs)
-        
+
         # Apply the prepared attributes to the actual items
         self.set_item_attrs(item_attrs)
-        
+
         # Initialize renderer for display
         from blue_ml.timeseries.rendering import TimeseriesRenderer
+
         self._renderer = TimeseriesRenderer()
 
         self.report = TimeseriesReport(self)
@@ -492,7 +495,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             True if valid, False otherwise
         """
         from blue_ml.timeseries.ml import MLAdapter
-        
+
         return MLAdapter.is_valid_for_ml(self)
 
     @classmethod
@@ -519,7 +522,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             Timeseries object
         """
         from blue_ml.timeseries.io import TimeseriesReader
-        
+
         # Validate force_unspecified parameter
         if force_unspecified is not None and force_unspecified not in [
             "target",
@@ -532,7 +535,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             validated_force_unspecified: Literal["target", "feature"] = "feature"
         else:
             validated_force_unspecified = force_unspecified  # type: ignore[assignment]
-        
+
         ds = TimeseriesReader.read(filename, validated_force_unspecified, **xr_kwargs)
         return cls.from_dataset(ds, force_unspecified=validated_force_unspecified)
 
@@ -550,7 +553,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             See `xarray.Dataset.to_netcdf`
         """
         from blue_ml.timeseries.io import TimeseriesWriter
-        
+
         TimeseriesWriter.write(self, filename, **kwargs)
 
     def resample(
@@ -561,11 +564,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         ] = "mean",
     ) -> Self:
         """Resample timeseries to a different frequency.
-        
+
         Delegates to TimeseriesResampler for SRP compliance.
         """
         from blue_ml.timeseries.operations import TimeseriesResampler
-        
+
         result = TimeseriesResampler.resample(self, rule, method)
         return cast(Self, result)
 
@@ -851,9 +854,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     def set_item_attrs(self, new_attrs: Dict[str, dict]) -> None:
         """Set metadata for items in Timeseries.
-        
+
         Delegates to AttributeManager for SRP compliance.
-        
+
         Parameters
         ----------
         new_attrs : dict[str, dict]
@@ -861,7 +864,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         """
         # Update both the attribute manager and the actual data structures
         self.attr_manager.update_all_item_attrs(new_attrs)
-        
+
         # Also update the actual TimeseriesData objects
         feature_attrs = {k: v for k, v in new_attrs.items() if k in self.features.names}
         self.features.update_item_attrs(feature_attrs)
@@ -872,7 +875,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     @property
     def attrs(self) -> dict[str, dict]:
         """Get all item attributes.
-        
+
         Returns combined attributes from features and targets.
         """
         return self.features.attrs | self.targets.attrs
@@ -891,29 +894,29 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self, fill: Union[str, float] = "auto", **interpolate_kwargs
     ):
         """Fill missing values in the timeseries.
-        
+
         Delegates to MissingValueHandler for SRP compliance.
         """
         from blue_ml.timeseries.operations import MissingValueHandler
-        
+
         return MissingValueHandler.fill_missing_values(self, fill, **interpolate_kwargs)
 
     def gaps(self, mode="all") -> Tuple[pd.DataFrame, pd.DataFrame]:
         """Detect gaps in features and targets.
-        
+
         Delegates to MissingValueHandler for SRP compliance.
         """
         from blue_ml.timeseries.operations import MissingValueHandler
-        
+
         return MissingValueHandler.detect_gaps(self, mode)
 
     def dropna(self, how: Literal["any", "all"] = "any", thresh: "int | None" = None):
         """Drop missing values.
-        
+
         Delegates to MissingValueHandler for SRP compliance.
         """
         from blue_ml.timeseries.operations import MissingValueHandler
-        
+
         return MissingValueHandler.dropna(self, how, thresh)
 
     def add_features(
@@ -933,9 +936,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         overwrite: bool = False,
     ):
         """Add features to the timeseries.
-        
+
         Delegates to TimeseriesModifier for SRP compliance.
-        
+
         Parameters
         ----------
         data : various
@@ -950,7 +953,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             Whether to overwrite existing features
         """
         from blue_ml.timeseries.operations import TimeseriesModifier
-        
+
         result = TimeseriesModifier.add_items(
             self, data, ItemClass.FEATURE, names, time, attrs, overwrite
         )
@@ -975,9 +978,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         overwrite: bool = False,
     ):
         """Add targets to the timeseries.
-        
+
         Delegates to TimeseriesModifier for SRP compliance.
-        
+
         Parameters
         ----------
         data : various
@@ -992,7 +995,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             Whether to overwrite existing targets
         """
         from blue_ml.timeseries.operations import TimeseriesModifier
-        
+
         result = TimeseriesModifier.add_items(
             self, data, ItemClass.TARGET, names, time, attrs, overwrite
         )
@@ -1004,25 +1007,25 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self, renamer_dict: Dict[str, str], inplace: bool = False
     ) -> None | Timeseries:
         """Rename items in the timeseries.
-        
+
         Delegates to TimeseriesModifier for SRP compliance.
-        
+
         Parameters
         ----------
         renamer_dict : dict[str, str]
             Mapping of old names to new names
         inplace : bool, default=False
             Whether to rename in place or return a new Timeseries
-            
+
         Returns
         -------
         Timeseries or None
             New Timeseries if inplace=False, None otherwise
         """
         from blue_ml.timeseries.operations import TimeseriesModifier
-        
+
         result = TimeseriesModifier.rename_items(self, renamer_dict)
-        
+
         if inplace:
             self.features = result.features
             self.targets = result.targets
@@ -1042,28 +1045,28 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self, vars: Union[str, List[str]], inplace: bool = False
     ) -> Optional[Timeseries]:
         """Drop items from the timeseries.
-        
+
         Delegates to TimeseriesModifier for SRP compliance.
-        
+
         Parameters
         ----------
         vars : str or list of str
             Names of items to drop
         inplace : bool, default=False
             Whether to drop in place or return a new Timeseries
-            
+
         Returns
         -------
         Timeseries or None
             New Timeseries if inplace=False, None otherwise
         """
         from blue_ml.timeseries.operations import TimeseriesModifier
-        
+
         # Check if we're allowing empty targets (for prediction scenarios)
         allow_empty_targets = not self.has_targets
-        
+
         result = TimeseriesModifier.drop_items(self, vars, allow_empty_targets)
-        
+
         if inplace:
             self.features = result.features
             self.targets = result.targets
@@ -1080,12 +1083,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         **indexers_kwargs,
     ) -> Timeseries:
         """Select data using label-based indexing.
-        
+
         Delegates to TimeseriesSelector for SRP compliance.
         """
         from blue_ml.timeseries.operations import TimeseriesSelector
-        
-        return TimeseriesSelector.sel(self, indexers, method, tolerance, drop, **indexers_kwargs)
+
+        return TimeseriesSelector.sel(
+            self, indexers, method, tolerance, drop, **indexers_kwargs
+        )
 
     def isel(
         self,
@@ -1095,12 +1100,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         **indexers_kwargs,
     ) -> Timeseries:
         """Select data using integer-based indexing.
-        
+
         Delegates to TimeseriesSelector for SRP compliance.
         """
         from blue_ml.timeseries.operations import TimeseriesSelector
-        
-        return TimeseriesSelector.isel(self, indexers, drop, missing_dims, **indexers_kwargs)
+
+        return TimeseriesSelector.isel(
+            self, indexers, drop, missing_dims, **indexers_kwargs
+        )
 
     @property
     def n_features(self) -> int:
@@ -1109,11 +1116,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     @property
     def n_targets(self) -> int:
         return len(self.targets.names)
-    
+
     @property
     def has_targets(self) -> bool:
         """Check if timeseries has meaningful targets.
-        
+
         Returns
         -------
         bool
@@ -1123,29 +1130,29 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     def sel_from_attrs(self, **attr_equals) -> Timeseries:
         """Select items based on their attributes.
-        
+
         Delegates to TimeseriesSelector for SRP compliance.
         """
         from blue_ml.timeseries.operations import TimeseriesSelector
-        
+
         return TimeseriesSelector.sel_from_attrs(self, **attr_equals)
 
     def get_item_names_from_attrs(self, **attr_equals) -> List[str]:
         """Get item names matching the specified attributes.
-        
+
         Delegates to TimeseriesSelector for SRP compliance.
         """
         from blue_ml.timeseries.operations import TimeseriesSelector
-        
+
         return TimeseriesSelector.get_item_names_from_attrs(self, **attr_equals)
 
     def set_multihorizon_target(self, horizon: int) -> Timeseries:
         """Set up multihorizon targets for forecasting.
-        
+
         Delegates to MLAdapter for SRP compliance.
         """
         from blue_ml.timeseries.ml import MLAdapter
-        
+
         return MLAdapter.set_multihorizon_target(self, horizon)
         horizon += 1
         n_timesteps = self.n_time

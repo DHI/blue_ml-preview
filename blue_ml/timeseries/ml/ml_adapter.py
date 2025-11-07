@@ -2,6 +2,7 @@
 
 This module handles ML-specific operations like validation and multihorizon targets.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -12,7 +13,7 @@ if TYPE_CHECKING:
 
 class MLAdapter:
     """Handles ML-specific operations for Timeseries.
-    
+
     Responsibility: Provide ML-specific transformations and validations.
     """
 

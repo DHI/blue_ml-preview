@@ -1,4 +1,5 @@
 """Utility functions for time series preprocessing."""
+
 import xarray as xr
 from darts import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
 from darts.utils.missing_values import (  # type: ignore[import-untyped]
@@ -23,6 +24,7 @@ def fill_gaps_with_darts(ts: Timeseries, freq: str) -> Timeseries:
     Timeseries
         Time series with filled gaps
     """
+
     def fill_gaps_of_view(ts: TimeseriesData) -> xr.Dataset:
         datavars = ts.names
         attributes = {var: ts[var].attrs for var in datavars}

@@ -1,11 +1,11 @@
 """Time series data container and operations."""
+
 from __future__ import annotations
 
 import os
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
-import warnings
 from collections.abc import Iterable
 from typing import Dict, List, Optional, Self, Union
 
@@ -305,13 +305,14 @@ class TimeseriesData(
 
     def to_darts(self) -> DartsTimeSeries:
         """Convert to Darts TimeSeries.
-        
+
         Returns
         -------
         DartsTimeSeries
             Converted Darts time series
         """
         from blue_ml.timeseries.converters import FormatConverter
+
         return FormatConverter.to_darts(self.as_xarray())
 
     def gaps(self, mode: str = "all") -> pd.DataFrame:

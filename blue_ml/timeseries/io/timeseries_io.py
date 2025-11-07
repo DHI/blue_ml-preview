@@ -4,6 +4,7 @@ This module handles all file I/O operations for Timeseries objects,
 following the Single Responsibility Principle by separating I/O concerns
 from the core Timeseries data structure.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Union
@@ -12,12 +13,11 @@ import xarray as xr
 
 if TYPE_CHECKING:
     from blue_ml.timeseries.timeseries import Timeseries
-    from blue_ml.timeseries.timeseries_item import ItemClass
 
 
 class TimeseriesReader:
     """Handles reading Timeseries from files.
-    
+
     Responsibility: Read Timeseries data from various file formats.
     """
 
@@ -77,7 +77,7 @@ class TimeseriesReader:
 
 class TimeseriesWriter:
     """Handles writing Timeseries to files.
-    
+
     Responsibility: Write Timeseries data to various file formats.
     """
 

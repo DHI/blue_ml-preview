@@ -1,4 +1,5 @@
 """Category definitions for wave data processing."""
+
 from enum import Enum
 
 

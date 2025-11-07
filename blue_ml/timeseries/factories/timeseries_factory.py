@@ -2,6 +2,7 @@
 
 This module provides factory methods for creating Timeseries from various data sources.
 """
+
 from __future__ import annotations
 
 from typing import Dict, List, Literal, Optional, Union
@@ -14,7 +15,7 @@ from darts.timeseries import TimeSeries as DartsTimeSeries  # type: ignore[impor
 
 class TimeseriesFactory:
     """Factory for creating Timeseries objects from various sources.
-    
+
     Responsibility: Construct Timeseries objects from different data formats and sources.
     """
 
@@ -211,7 +212,7 @@ class TimeseriesFactory:
         global_attrs: Optional[Dict] = None,
     ):
         """Create Timeseries for model training (with both features and targets).
-        
+
         This factory method makes it explicit that you're creating a timeseries
         for model training, where both features and targets are required.
 
@@ -230,13 +231,13 @@ class TimeseriesFactory:
         -------
         Timeseries
             Timeseries configured for training with both features and targets
-            
+
         Examples
         --------
         >>> import pandas as pd
         >>> import numpy as np
         >>> from blue_ml.timeseries.factories import TimeseriesFactory
-        >>> 
+        >>>
         >>> # Create training data
         >>> time = pd.date_range('2020-01-01', periods=100, freq='H')
         >>> features_df = pd.DataFrame({
@@ -246,7 +247,7 @@ class TimeseriesFactory:
         >>> targets_df = pd.DataFrame({
         ...     'output': np.random.randn(100)
         ... }, index=time)
-        >>> 
+        >>>
         >>> # Create timeseries for training
         >>> ts = TimeseriesFactory.for_training(
         ...     features=features_df,
@@ -275,7 +276,7 @@ class TimeseriesFactory:
         global_attrs: Optional[Dict] = None,
     ):
         """Create Timeseries for prediction (features only, no targets needed).
-        
+
         This factory method makes it explicit that you're creating a timeseries
         for making predictions in production, where only features are available
         and no target values exist yet.
@@ -293,20 +294,20 @@ class TimeseriesFactory:
         -------
         Timeseries
             Timeseries configured for prediction (features only, empty targets)
-            
+
         Examples
         --------
         >>> import pandas as pd
         >>> import numpy as np
         >>> from blue_ml.timeseries.factories import TimeseriesFactory
-        >>> 
+        >>>
         >>> # Create new data for prediction (no targets)
         >>> time = pd.date_range('2020-06-01', periods=24, freq='H')
         >>> features_df = pd.DataFrame({
         ...     'temp': np.random.randn(24),
         ...     'pressure': np.random.randn(24)
         ... }, index=time)
-        >>> 
+        >>>
         >>> # Create timeseries for prediction only
         >>> ts = TimeseriesFactory.for_prediction(features=features_df)
         >>> assert ts.has_targets is False

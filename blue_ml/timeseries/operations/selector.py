@@ -2,6 +2,7 @@
 
 This module handles selection operations like sel, isel, and attribute-based selection.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Literal, Optional, Sequence, Union
@@ -12,7 +13,7 @@ if TYPE_CHECKING:
 
 class TimeseriesSelector:
     """Handles selection operations for Timeseries.
-    
+
     Responsibility: Select subsets of timeseries data based on various criteria.
     """
 

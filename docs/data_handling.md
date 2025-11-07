@@ -1,5 +1,17 @@
 # Data Handling
 
+## Overview
+
+BlueML's data handling capabilities center around the `Timeseries` class, which explicitly separates features (inputs) and targets (outputs) throughout the entire workflow. This design ensures clarity when building machine learning models for metocean data.
+
+## API Reference
+
+## Timeseries Factory
+
+::: blue_ml.timeseries.factories.TimeseriesFactory
+    options:
+      heading_level: 3
+
 ## Timeseries
 
 ::: blue_ml.timeseries.timeseries.Timeseries

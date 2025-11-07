@@ -1,5 +1,29 @@
 # Machine Learning
 
+## Overview
+
+BlueML provides a unified interface for training and deploying multiple model architectures. All models follow the same fit/predict pattern and can be easily compared.
+
+### Available Architectures
+
+#### Linear Models
+- **`BlueLinearModel`**: Simple linear regression
+- **`BlueRidge`**: Ridge regression with L2 regularization
+
+#### Tree-Based Models
+- **`BlueForest`**: Random Forest regressor
+- **`BlueGBoost`**: Gradient Boosting regressor  
+- **`BlueHGBoost`**: Histogram-based Gradient Boosting (faster for large datasets)
+
+#### Neural Networks
+- **`BlueDense`**: Fully connected neural network
+- **`BlueLSTM`**: Long Short-Term Memory network for sequential data
+
+#### ONNX Models
+- **`BlueOnnx`**: Load and use pre-trained ONNX models
+
+## API Reference
+
 ## Core Interface
 
 ::: blue_ml.machinelearning.interface

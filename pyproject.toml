@@ -13,6 +13,7 @@ dependencies = [
     "h5netcdf>=1.4.1",
     "modelskill>=1.2.0",
     "tensorflow>=2.20.0",
+    "protobuf>=5.28.2,<6.0.0",  # TensorFlow 2.20+ requires protobuf <6.0.0
     "mikeio>=2.4.0",
     "darts<=0.35.0",
     "plotly",

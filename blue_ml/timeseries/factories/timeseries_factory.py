@@ -315,6 +315,7 @@ class TimeseriesFactory:
         from blue_ml.timeseries.timeseries import Timeseries
 
         # Create empty targets based on features type
+        empty_targets: Union[pd.DataFrame, xr.Dataset]
         if isinstance(features, pd.DataFrame):
             empty_targets = pd.DataFrame(index=features.index)
         elif isinstance(features, pd.Series):

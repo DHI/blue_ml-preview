@@ -6,7 +6,6 @@ import os
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
-from html import escape
 from typing import (
     Any,
     Dict,
@@ -28,30 +27,6 @@ import xarray as xr
 from darts.timeseries import (  # type: ignore[import-untyped]
     TimeSeries as DartsTimeSeries,
 )
-from darts.utils.missing_values import (  # type: ignore[import-untyped]
-    fill_missing_values,
-)
-from xarray.core.formatting import (
-    _calculate_col_width,
-    attrs_repr,
-    coords_repr,
-    data_vars_repr,
-    dim_summary_limited,
-    filter_nondefault_indexes,
-    indexes_repr,
-    pretty_print,
-    render_human_readable_nbytes,
-    unindexed_dims_repr,
-)
-from xarray.core.formatting_html import (
-    _get_indexes_dict,
-    _obj_repr,
-    attr_section,
-    coord_section,
-    datavar_section,
-    dim_section,
-)
-from xarray.core.options import OPTIONS, _get_boolean_with_default
 
 from blue_ml.dataprocessing.utils import match_attrs_wildcard
 from blue_ml.timeseries._mixins import (
@@ -876,7 +851,19 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         return cast(Self, ts)
 
     def set_item_attrs(self, new_attrs: Dict[str, dict]) -> None:
-        """Set metadata for items in Timeseries."""
+        """Set metadata for items in Timeseries.
+        
+        Delegates to AttributeManager for SRP compliance.
+        
+        Parameters
+        ----------
+        new_attrs : dict[str, dict]
+            Dictionary mapping item names to their attributes
+        """
+        # Update both the attribute manager and the actual data structures
+        self.attr_manager.update_all_item_attrs(new_attrs)
+        
+        # Also update the actual TimeseriesData objects
         feature_attrs = {k: v for k, v in new_attrs.items() if k in self.features.names}
         self.features.update_item_attrs(feature_attrs)
 
@@ -885,6 +872,10 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
     @property
     def attrs(self) -> dict[str, dict]:
+        """Get all item attributes.
+        
+        Returns combined attributes from features and targets.
+        """
         return self.features.attrs | self.targets.attrs
 
     def as_xarray(self) -> xr.Dataset:
@@ -926,73 +917,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         
         return MissingValueHandler.dropna(self, how, thresh)
 
-    def _add_items(
-        self,
-        data: xr.Dataset,
-        item_class: ItemClass,
-        attrs: Optional[Dict] = None,
-        overwrite: bool = False,
-    ):
-        """Non-public method to add features or targets to the dataset."""
-
-        def create_item_lists():
-            """Important to preserve order of names."""
-            incoming_item_names = list(data.data_vars)
-            names_already_present = [
-                name for name in self.names if name in incoming_item_names
-            ]
-
-            return names_already_present, incoming_item_names
-
-        def overwrite_items(items):
-            if len(items) > 0:
-                if overwrite:
-                    for item in items:
-                        self[item] = data[item].values.ravel()
-                else:
-                    raise ValueError(
-                        f"'{items}' already exist in data, and 'overwrite' is set to {overwrite}."
-                    )
-
-            return xr.merge(
-                [data, self.as_xarray()],
-                join=self._join_method,
-                compat="override",
-                combine_attrs="drop_conflicts",
-            )
-
-        def update_timeseries_data(new: xr.Dataset):
-            if item_class == ItemClass.TARGET:
-                self.targets.add_items(new)
-            elif item_class == ItemClass.FEATURE:
-                self.features.add_items(new)
-
-        def set_data_attrs(
-            data: Union[xr.Dataset, xr.DataArray], attrs: Dict[str, Any]
-        ) -> Dict:
-            data_attrs = {var: data[var].attrs for var in data.data_vars}
-            if len(attrs) > 0:
-                vars_in_attrs = set(attrs.keys()).intersection(set(data.data_vars))
-                if vars_in_attrs == {}:
-                    # Option 1: passed attrs apply to all variables in data (attrs.keys() does not intersect with data.data_vars)
-                    for k in data_attrs.keys():
-                        data_attrs[k].update(attrs)
-                else:
-                    # Option 2: passed attrs are specified per variable
-                    for var in vars_in_attrs:
-                        data_attrs[var].update(attrs[var])
-            return data_attrs
-
-        present_items, incoming_items = create_item_lists()
-        overwrite_items(present_items)
-        update_timeseries_data(data[incoming_items])
-
-        if attrs is None:
-            attrs = {}
-        matched_attrs = match_attrs_wildcard(attrs, incoming_items)
-        data_attrs = set_data_attrs(data, matched_attrs)
-        self.set_item_attrs(data_attrs)
-
     def add_features(
         self,
         data: Union[
@@ -1009,21 +933,31 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
     ):
-        data = self._type_to_ds(data, names=names, time=time)
-        # _type_to_ds should always return xr.Dataset
-        assert isinstance(data, xr.Dataset), "Expected _type_to_ds to return xr.Dataset"
-        overlapping_targets = set(data.data_vars).intersection(set(self.targets.names))
-        if len(overlapping_targets) == 0:
-            self._add_items(
-                data,
-                item_class=ItemClass.FEATURE,
-                attrs=attrs,
-                overwrite=overwrite,
-            )
-        else:
-            raise ValueError(
-                f"Passed data contains the following '{overlapping_targets}' that match target names in the current Timeseries. Rename before adding."
-            )
+        """Add features to the timeseries.
+        
+        Delegates to TimeseriesModifier for SRP compliance.
+        
+        Parameters
+        ----------
+        data : various
+            Data to add as features
+        names : list of str, optional
+            Names for the new features
+        time : pd.DatetimeIndex, optional
+            Time index for the data
+        attrs : dict, optional
+            Attributes for the new features
+        overwrite : bool, default=False
+            Whether to overwrite existing features
+        """
+        from blue_ml.timeseries.operations import TimeseriesModifier
+        
+        result = TimeseriesModifier.add_items(
+            self, data, ItemClass.FEATURE, names, time, attrs, overwrite
+        )
+        # Update self for consistency with mutable pattern
+        self.features = result.features
+        self.targets = result.targets
 
     def add_targets(
         self,
@@ -1041,47 +975,61 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         attrs: Optional[Dict] = None,
         overwrite: bool = False,
     ):
-        data = self._type_to_ds(data, names=names, time=time)
-        # _type_to_ds should always return xr.Dataset
-        assert isinstance(data, xr.Dataset), "Expected _type_to_ds to return xr.Dataset"
-        overlapping_features = set(data.data_vars).intersection(
-            set(self.features.names)
+        """Add targets to the timeseries.
+        
+        Delegates to TimeseriesModifier for SRP compliance.
+        
+        Parameters
+        ----------
+        data : various
+            Data to add as targets
+        names : list of str, optional
+            Names for the new targets
+        time : pd.DatetimeIndex, optional
+            Time index for the data
+        attrs : dict, optional
+            Attributes for the new targets
+        overwrite : bool, default=False
+            Whether to overwrite existing targets
+        """
+        from blue_ml.timeseries.operations import TimeseriesModifier
+        
+        result = TimeseriesModifier.add_items(
+            self, data, ItemClass.TARGET, names, time, attrs, overwrite
         )
-        if len(overlapping_features) == 0:
-            self._add_items(
-                data,
-                item_class=ItemClass.TARGET,
-                attrs=attrs,
-                overwrite=overwrite,
-            )
-        else:
-            raise ValueError(
-                f"Passed data contains the following '{overlapping_features}' that match feature names in the current Timeseries. Rename before adding."
-            )
+        # Update self for consistency with mutable pattern
+        self.features = result.features
+        self.targets = result.targets
 
     def rename(
         self, renamer_dict: Dict[str, str], inplace: bool = False
     ) -> None | Timeseries:
-        renamer_features = {
-            k: v for k, v in renamer_dict.items() if k in self.features.names
-        }
-        renamer_targets = {
-            k: v for k, v in renamer_dict.items() if k in self.targets.names
-        }
-
-        renamed_features = self.features.rename(renamer_features)
-        renamed_targets = self.targets.rename(renamer_targets)
-
+        """Rename items in the timeseries.
+        
+        Delegates to TimeseriesModifier for SRP compliance.
+        
+        Parameters
+        ----------
+        renamer_dict : dict[str, str]
+            Mapping of old names to new names
+        inplace : bool, default=False
+            Whether to rename in place or return a new Timeseries
+            
+        Returns
+        -------
+        Timeseries or None
+            New Timeseries if inplace=False, None otherwise
+        """
+        from blue_ml.timeseries.operations import TimeseriesModifier
+        
+        result = TimeseriesModifier.rename_items(self, renamer_dict)
+        
         if inplace:
-            self.features = renamed_features
-            self.targets = renamed_targets
+            self.features = result.features
+            self.targets = result.targets
             return None
         else:
-            return Timeseries(
-                features=renamed_features,
-                targets=renamed_targets,
-                item_attrs=self.attrs,
-            )
+            return result
 
     @overload
     def drop(
@@ -1094,52 +1042,35 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     def drop(
         self, vars: Union[str, List[str]], inplace: bool = False
     ) -> Optional[Timeseries]:
-        if isinstance(vars, str):
-            vars = [vars]
-        features_to_keep = [f for f in self.features.names if f not in vars]
-        targets_to_keep = [t for t in self.targets.names if t not in vars]
-
-        if len(features_to_keep) == 0:
-            raise ValueError(
-                "You are removing all features, there should be at least one left."
-            )
-        if len(targets_to_keep) == 0:
-            raise ValueError(
-                "You are removing all targets, there should be at least one left."
-            )
-
-        # We select only the attributes of the items that are kept
-        attrs = {
-            k: v
-            for k, v in self.attrs.items()
-            if k in features_to_keep + targets_to_keep
-        }
-
-        if not inplace:
-            return Timeseries(
-                self.as_xarray(),
-                features=features_to_keep,
-                targets=targets_to_keep,
-                item_attrs=attrs,
-            )
-
-        else:
-            features_result = self.features[features_to_keep]
-            targets_result = self.targets[targets_to_keep]
-
-            # Ensure we have TimeseriesData objects
-            from blue_ml.timeseries.timeseries_data import TimeseriesData
-
-            assert isinstance(
-                features_result, TimeseriesData
-            ), "Expected TimeseriesData for features"
-            assert isinstance(
-                targets_result, TimeseriesData
-            ), "Expected TimeseriesData for targets"
-
-            self.features = features_result
-            self.targets = targets_result
+        """Drop items from the timeseries.
+        
+        Delegates to TimeseriesModifier for SRP compliance.
+        
+        Parameters
+        ----------
+        vars : str or list of str
+            Names of items to drop
+        inplace : bool, default=False
+            Whether to drop in place or return a new Timeseries
+            
+        Returns
+        -------
+        Timeseries or None
+            New Timeseries if inplace=False, None otherwise
+        """
+        from blue_ml.timeseries.operations import TimeseriesModifier
+        
+        # Check if we're allowing empty targets (for prediction scenarios)
+        allow_empty_targets = not self.has_targets
+        
+        result = TimeseriesModifier.drop_items(self, vars, allow_empty_targets)
+        
+        if inplace:
+            self.features = result.features
+            self.targets = result.targets
             return None
+        else:
+            return result
 
     def sel(
         self,

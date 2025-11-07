@@ -195,52 +195,138 @@ class TimeseriesFactory:
 
     @staticmethod
     def for_training(
-        features: pd.DataFrame,
-        targets: pd.DataFrame,
-        attrs: Optional[Dict] = None,
+        features: Union[
+            pd.DataFrame,
+            pd.Series,
+            xr.Dataset,
+            xr.DataArray,
+        ],
+        targets: Union[
+            pd.DataFrame,
+            pd.Series,
+            xr.Dataset,
+            xr.DataArray,
+        ],
+        item_attrs: Optional[Dict] = None,
+        global_attrs: Optional[Dict] = None,
     ):
         """Create Timeseries for model training (with both features and targets).
+        
+        This factory method makes it explicit that you're creating a timeseries
+        for model training, where both features and targets are required.
 
         Parameters
         ----------
-        features : pd.DataFrame
+        features : pd.DataFrame | pd.Series | xr.Dataset | xr.DataArray
             Feature data
-        targets : pd.DataFrame
+        targets : pd.DataFrame | pd.Series | xr.Dataset | xr.DataArray
             Target data
-        attrs : dict, optional
-            Attributes for the items
+        item_attrs : dict, optional
+            Attributes for individual items
+        global_attrs : dict, optional
+            Global attributes for the entire timeseries
 
         Returns
         -------
         Timeseries
-            Timeseries configured for training
+            Timeseries configured for training with both features and targets
+            
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import numpy as np
+        >>> from blue_ml.timeseries.factories import TimeseriesFactory
+        >>> 
+        >>> # Create training data
+        >>> time = pd.date_range('2020-01-01', periods=100, freq='H')
+        >>> features_df = pd.DataFrame({
+        ...     'temp': np.random.randn(100),
+        ...     'pressure': np.random.randn(100)
+        ... }, index=time)
+        >>> targets_df = pd.DataFrame({
+        ...     'output': np.random.randn(100)
+        ... }, index=time)
+        >>> 
+        >>> # Create timeseries for training
+        >>> ts = TimeseriesFactory.for_training(
+        ...     features=features_df,
+        ...     targets=targets_df
+        ... )
+        >>> assert ts.has_targets is True
         """
         from blue_ml.timeseries.timeseries import Timeseries
 
-        return Timeseries(features=features, targets=targets, item_attrs=attrs)
+        return Timeseries(
+            features=features,
+            targets=targets,
+            item_attrs=item_attrs,
+            global_attrs=global_attrs,
+        )
 
     @staticmethod
     def for_prediction(
-        features: pd.DataFrame,
-        attrs: Optional[Dict] = None,
+        features: Union[
+            pd.DataFrame,
+            pd.Series,
+            xr.Dataset,
+            xr.DataArray,
+        ],
+        item_attrs: Optional[Dict] = None,
+        global_attrs: Optional[Dict] = None,
     ):
-        """Create Timeseries for prediction (features only, empty targets).
+        """Create Timeseries for prediction (features only, no targets needed).
+        
+        This factory method makes it explicit that you're creating a timeseries
+        for making predictions in production, where only features are available
+        and no target values exist yet.
 
         Parameters
         ----------
-        features : pd.DataFrame
+        features : pd.DataFrame | pd.Series | xr.Dataset | xr.DataArray
             Feature data
-        attrs : dict, optional
-            Attributes for the items
+        item_attrs : dict, optional
+            Attributes for individual items
+        global_attrs : dict, optional
+            Global attributes for the entire timeseries
 
         Returns
         -------
         Timeseries
-            Timeseries configured for prediction
+            Timeseries configured for prediction (features only, empty targets)
+            
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import numpy as np
+        >>> from blue_ml.timeseries.factories import TimeseriesFactory
+        >>> 
+        >>> # Create new data for prediction (no targets)
+        >>> time = pd.date_range('2020-06-01', periods=24, freq='H')
+        >>> features_df = pd.DataFrame({
+        ...     'temp': np.random.randn(24),
+        ...     'pressure': np.random.randn(24)
+        ... }, index=time)
+        >>> 
+        >>> # Create timeseries for prediction only
+        >>> ts = TimeseriesFactory.for_prediction(features=features_df)
+        >>> assert ts.has_targets is False
         """
         from blue_ml.timeseries.timeseries import Timeseries
 
-        # Create empty targets DataFrame with same index
-        empty_targets = pd.DataFrame(index=features.index)
+        # Create empty targets based on features type
+        if isinstance(features, pd.DataFrame):
+            empty_targets = pd.DataFrame(index=features.index)
+        elif isinstance(features, pd.Series):
+            empty_targets = pd.DataFrame(index=features.index)
+        elif isinstance(features, (xr.Dataset, xr.DataArray)):
+            # Create empty xarray Dataset with same time coordinate
+            empty_targets = xr.Dataset(coords={"time": features.coords["time"]})
+        else:
+            raise TypeError(f"Unsupported features type: {type(features)}")
 
-        return Timeseries(features=features, targets=empty_targets, item_attrs=attrs)
+        return Timeseries(
+            features=features,
+            targets=empty_targets,
+            item_attrs=item_attrs,
+            global_attrs=global_attrs,
+        )

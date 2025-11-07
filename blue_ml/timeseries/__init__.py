@@ -11,6 +11,8 @@ from blue_ml.timeseries.operations import (
     TimeseriesModifier,
     TimeseriesResampler,
     TimeseriesSelector,
+    train_val_test_split,
+    train_test_split,
 )
 from blue_ml.timeseries.rendering import TimeseriesRenderer
 from blue_ml.timeseries.attributes import AttributeManager
@@ -34,4 +36,7 @@ __all__ = [
     "AttributeManager",
     "TimeseriesFactory",
     "MLAdapter",
+    # Splitting utilities
+    "train_val_test_split",
+    "train_test_split",
 ]

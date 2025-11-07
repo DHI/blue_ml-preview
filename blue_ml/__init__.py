@@ -26,11 +26,13 @@ from blue_ml.machinelearning.windowgenerator import WindowGenerator
 from blue_ml.timeseries import transforms
 from blue_ml.timeseries.pipeline import BluePipeline
 from blue_ml.timeseries.timeseries import Timeseries
+from blue_ml.timeseries.factories import TimeseriesFactory
 
 __version__ = get_version(__package__)
 
 __all__ = [
     "Timeseries",
+    "TimeseriesFactory",
     "WindowGenerator",
     "BluePipeline",
     "transforms",

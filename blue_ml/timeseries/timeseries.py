@@ -17,6 +17,7 @@ from typing import (
     Sequence,
     Tuple,
     Union,
+    cast,
     overload,
 )
 
@@ -409,7 +410,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         if item_attrs is None:
             item_attrs = {}
         item_attrs = prepare_item_attrs(item_attrs, _item_attrs, self.names)
-        self.set_item_attrs(item_attrs)
+        
+        # Initialize attribute manager with SOLID principles
+        from blue_ml.timeseries.attributes import AttributeManager
+        self.attr_manager = AttributeManager(item_attrs, global_attrs)
+        
+        # Initialize renderer for display
+        from blue_ml.timeseries.rendering import TimeseriesRenderer
+        self._renderer = TimeseriesRenderer()
 
         self.report = TimeseriesReport(self)
         self.plot = Timeseries.plotter(self)
@@ -490,89 +498,28 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         raise StopIteration
 
     def __repr__(self) -> str:
-        ds = self.as_xarray()
-
-        nbytes_str = render_human_readable_nbytes(ds.nbytes)
-        summary = [f"<blue_ml.Timeseries> Size: {nbytes_str}"]
-
-        col_width = _calculate_col_width(ds.variables)
-        max_rows = OPTIONS["display_max_rows"]
-
-        dims_start = pretty_print("Dimensions:", col_width)
-        dims_values = dim_summary_limited(
-            ds.sizes, col_width=col_width + 1, max_rows=max_rows
-        )
-        summary.append(f"{dims_start}({dims_values})")
-
-        if ds.coords:
-            summary.append(
-                coords_repr(ds.coords, col_width=col_width, max_rows=max_rows)
-            )
-
-        unindexed_dims_str = unindexed_dims_repr(ds.dims, ds.coords, max_rows=max_rows)
-        if unindexed_dims_str:
-            summary.append(unindexed_dims_str)
-
-        summary.append(
-            data_vars_repr(
-                self.features.to_dataset(),
-                col_width=col_width,
-                max_rows=max_rows,
-                title="Features",
-            )
-        )
-
-        summary.append(
-            data_vars_repr(
-                self.targets.to_dataset(),
-                col_width=col_width,
-                max_rows=max_rows,
-                title="Targets",
-            )
-        )
-
-        display_default_indexes = _get_boolean_with_default(
-            "display_default_indexes", False
-        )
-        xindexes = filter_nondefault_indexes(
-            _get_indexes_dict(ds.xindexes), not display_default_indexes
-        )
-        if xindexes:
-            summary.append(indexes_repr(xindexes, max_rows=max_rows))
-
-        if ds.attrs:
-            summary.append(attrs_repr(ds.attrs, max_rows=max_rows))
-
-        return "\n".join(summary)
+        """String representation using TimeseriesRenderer."""
+        return self._renderer.to_string(self)
 
     def _repr_html_(self) -> str:
-        """xr.core.formatting_html."""
-        ds = self.as_xarray()
-
-        obj_type = "blue_ml.Timeseries"
-        header_components = [f"<div class='xr-obj-type'>{escape(obj_type)}</div>"]
-        sections = [
-            dim_section(ds),
-            coord_section(ds.coords),
-            datavar_section(self.features.to_dataset(), name="Features"),
-            datavar_section(self.targets.to_dataset(), name="Targets"),
-            attr_section(ds.attrs),
-        ]
-
-        return _obj_repr(ds, header_components, sections)
+        """HTML representation using TimeseriesRenderer."""
+        return self._renderer.to_html(self)
 
     @property
     def is_valid_for_ml(self) -> bool:
         """Check if the dataset is valid for ML use.
 
-        see `self.report` for details
+        Delegates to MLAdapter for SRP compliance.
+        See `self.report` for details
 
         Returns
         -------
         bool
             True if valid, False otherwise
         """
-        return self.report.warnings.is_valid
+        from blue_ml.timeseries.ml import MLAdapter
+        
+        return MLAdapter.is_valid_for_ml(self)
 
     @classmethod
     def read(
@@ -597,19 +544,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         Timeseries
             Timeseries object
         """
-        try:
-            ds = xr.open_dataset(filename, **xr_kwargs)
-        except (RuntimeError, OSError) as e:
-            # Handle NETCDF3 files that may have been written with scipy backend
-            # The netCDF4 backend may complain about endian encoding in NETCDF3 files
-            if "only endian='native' allowed for NETCDF3 files" in str(e):
-                ds = xr.open_dataset(filename, engine="scipy", **xr_kwargs)
-            # Handle HDF errors - fall back to h5netcdf
-            elif "HDF error" in str(e):
-                ds = xr.open_dataset(filename, engine="h5netcdf", **xr_kwargs)
-            else:
-                raise
-
+        from blue_ml.timeseries.io import TimeseriesReader
+        
         # Validate force_unspecified parameter
         if force_unspecified is not None and force_unspecified not in [
             "target",
@@ -622,7 +558,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             validated_force_unspecified: Literal["target", "feature"] = "feature"
         else:
             validated_force_unspecified = force_unspecified  # type: ignore[assignment]
-
+        
+        ds = TimeseriesReader.read(filename, validated_force_unspecified, **xr_kwargs)
         return cls.from_dataset(ds, force_unspecified=validated_force_unspecified)
 
     def write(self, filename: str, **kwargs) -> None:
@@ -638,34 +575,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             Additional keyword arguments to be passed to the writer
             See `xarray.Dataset.to_netcdf`
         """
-        # We need to add the _vartype attribute to the data variables
-        # in order for the .read() function to work properly
-        # We save  target/feature tags as a _vartype attribute
-
-        ds = self.as_xarray()
-
-        for name in self.features.names:
-            ds[name].attrs.update({"_vartype": ItemClass.FEATURE.name.lower()})
-        for name in self.targets.names:
-            ds[name].attrs.update({"_vartype": ItemClass.TARGET.name.lower()})
-
-        # Convert any dict-type attributes to strings for netCDF compatibility
-        for var in ds.data_vars:
-            for attr_key, attr_val in ds[var].attrs.items():
-                if isinstance(attr_val, dict):
-                    ds[var].attrs[attr_key] = str(attr_val)
-        for attr_key, attr_val in ds.attrs.items():
-            if isinstance(attr_val, dict):
-                ds.attrs[attr_key] = str(attr_val)
-
-        if filename.split(".")[-1] != "nc":
-            filename = filename + ".nc"
-
-        try:
-            ds.to_netcdf(filename, **kwargs)
-        except RuntimeError:
-            # Fallback to h5netcdf if default engine fails
-            ds.to_netcdf(filename, engine="h5netcdf", **kwargs)
+        from blue_ml.timeseries.io import TimeseriesWriter
+        
+        TimeseriesWriter.write(self, filename, **kwargs)
 
     def resample(
         self,
@@ -674,38 +586,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
             "mean", "sum", "max", "min", "median", "std", "first", "last"
         ] = "mean",
     ) -> Self:
-        supported_functions = [
-            "mean",
-            "sum",
-            "max",
-            "min",
-            "median",
-            "std",
-            "first",
-            "last",
-        ]
-
-        df = self.to_dataframe()
-
-        if method.lower() in supported_functions:
-            # Using pandas resample since xarray's is too slow in the current implementation
-            df = df.resample(rule).apply(method)
-        else:
-            raise ValueError(
-                f"Method '{method}' not supported, Supported methods include: {supported_functions}"
-            )
-
-        ts = Timeseries.from_index_and_values(
-            values=df.values,
-            index=df.index,
-            column_names=self.names,
-            target_names=self.targets.names,
-            attrs=self.attrs,
-        )
-        # Type checkers expect Self, but we're returning the same class type
-        from typing import cast
-
-        return cast(Self, ts)
+        """Resample timeseries to a different frequency.
+        
+        Delegates to TimeseriesResampler for SRP compliance.
+        """
+        from blue_ml.timeseries.operations import TimeseriesResampler
+        
+        result = TimeseriesResampler.resample(self, rule, method)
+        return cast(Self, result)
 
     def contains_item(
         self,
@@ -1012,72 +900,31 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     def fill_missing_values(
         self, fill: Union[str, float] = "auto", **interpolate_kwargs
     ):
+        """Fill missing values in the timeseries.
+        
+        Delegates to MissingValueHandler for SRP compliance.
         """
-        Fills missing values in the provided time series.
-
-        wraps the `darts.utils.missing_values.fill_missing_values` method
-
-        Parameters
-        ----------
-        fill
-            The value used to replace the missing values.
-            If set to 'auto', will auto-fill missing values using the `pandas.Dataframe.interpolate()` method.
-        interpolate_kwargs
-            Keyword arguments for `pandas.Dataframe.interpolate()`, only used when fit is set to 'auto'.
-            See `the documentation
-            <https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.interpolate.html>`_
-            for the list of supported parameters.
-
-        Returns
-        -------
-        Timeseries
-            A new Timeseries with all missing values filled according to the rules above.
-        """
-        features_as_darts_ts = self.features.to_darts()
-        targets_as_darts_ts = self.targets.to_darts()
-        darts_ts = features_as_darts_ts.concatenate(
-            targets_as_darts_ts, axis="component"
-        )
-
-        return Timeseries.from_darts(
-            fill_missing_values(darts_ts, fill=fill, **interpolate_kwargs),
-            feature_names=self.features.names,
-            target_names=self.targets.names,
-            attrs=self.attrs,
-        )
+        from blue_ml.timeseries.operations import MissingValueHandler
+        
+        return MissingValueHandler.fill_missing_values(self, fill, **interpolate_kwargs)
 
     def gaps(self, mode="all") -> Tuple[pd.DataFrame, pd.DataFrame]:
-        # TODO: unify gaps
-        features_gaps = self.features.gaps(mode)
-        targets_gaps = self.targets.gaps(mode)
-        return features_gaps, targets_gaps
+        """Detect gaps in features and targets.
+        
+        Delegates to MissingValueHandler for SRP compliance.
+        """
+        from blue_ml.timeseries.operations import MissingValueHandler
+        
+        return MissingValueHandler.detect_gaps(self, mode)
 
     def dropna(self, how: Literal["any", "all"] = "any", thresh: "int | None" = None):
+        """Drop missing values.
+        
+        Delegates to MissingValueHandler for SRP compliance.
         """
-        Drop missing values.
-
-        Parameters
-        ----------
-        how : {'any', 'all'}, optional
-            If 'any', drop the row if any of the values is missing.
-            If 'all', drop the row if all of the values are missing.
-            Default is 'any'.
-        thresh : int, optional
-            Require that many non-NA values, by default None
-
-        Returns
-        -------
-        Timeseries
-            A new Timeseries with missing values dropped.
-        """
-        ts = self.copy()
-        ds_without_na = ts.as_xarray().dropna(dim="time", how=how, thresh=thresh)
-        return Timeseries(
-            data=ds_without_na,
-            features=self.features.names,
-            targets=self.targets.names,
-            item_attrs=self.attrs,
-        )
+        from blue_ml.timeseries.operations import MissingValueHandler
+        
+        return MissingValueHandler.dropna(self, how, thresh)
 
     def _add_items(
         self,
@@ -1302,18 +1149,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         drop: bool = False,
         **indexers_kwargs,
     ) -> Timeseries:
-        ds = self.as_xarray().sel(
-            indexers=indexers,
-            method=method,
-            tolerance=tolerance,
-            drop=drop,
-            **indexers_kwargs,
-        )
-        return Timeseries(
-            features=ds[self.features.names],
-            targets=ds[self.targets.names],
-            item_attrs=self.attrs,
-        )
+        """Select data using label-based indexing.
+        
+        Delegates to TimeseriesSelector for SRP compliance.
+        """
+        from blue_ml.timeseries.operations import TimeseriesSelector
+        
+        return TimeseriesSelector.sel(self, indexers, method, tolerance, drop, **indexers_kwargs)
 
     def isel(
         self,
@@ -1322,14 +1164,13 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         missing_dims: Literal["raise", "warn", "ignore"] = "raise",
         **indexers_kwargs,
     ) -> Timeseries:
-        ds = self.as_xarray().isel(
-            indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
-        )
-        return Timeseries(
-            features=ds[self.features.names],
-            targets=ds[self.targets.names],
-            item_attrs=self.attrs,
-        )
+        """Select data using integer-based indexing.
+        
+        Delegates to TimeseriesSelector for SRP compliance.
+        """
+        from blue_ml.timeseries.operations import TimeseriesSelector
+        
+        return TimeseriesSelector.isel(self, indexers, drop, missing_dims, **indexers_kwargs)
 
     @property
     def n_features(self) -> int:
@@ -1338,25 +1179,44 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
     @property
     def n_targets(self) -> int:
         return len(self.targets.names)
+    
+    @property
+    def has_targets(self) -> bool:
+        """Check if timeseries has meaningful targets.
+        
+        Returns
+        -------
+        bool
+            True if targets exist and are not empty
+        """
+        return not self.targets.is_empty and len(self.targets.names) > 0
 
     def sel_from_attrs(self, **attr_equals) -> Timeseries:
-        name_list = _find_names_by_attr(self.as_xarray(), attr_equals)
-        # Filter names into features and targets
-        feature_names = [name for name in name_list if name in self.features.names]
-        target_names = [name for name in name_list if name in self.targets.names]
-
-        # Create new Timeseries with selected names
-        return Timeseries(
-            data=self.as_xarray(),
-            features=feature_names,
-            targets=target_names,
-            item_attrs=self.attrs,
-        )
+        """Select items based on their attributes.
+        
+        Delegates to TimeseriesSelector for SRP compliance.
+        """
+        from blue_ml.timeseries.operations import TimeseriesSelector
+        
+        return TimeseriesSelector.sel_from_attrs(self, **attr_equals)
 
     def get_item_names_from_attrs(self, **attr_equals) -> List[str]:
-        return _find_names_by_attr(self.as_xarray(), attr_equals)
+        """Get item names matching the specified attributes.
+        
+        Delegates to TimeseriesSelector for SRP compliance.
+        """
+        from blue_ml.timeseries.operations import TimeseriesSelector
+        
+        return TimeseriesSelector.get_item_names_from_attrs(self, **attr_equals)
 
     def set_multihorizon_target(self, horizon: int) -> Timeseries:
+        """Set up multihorizon targets for forecasting.
+        
+        Delegates to MLAdapter for SRP compliance.
+        """
+        from blue_ml.timeseries.ml import MLAdapter
+        
+        return MLAdapter.set_multihorizon_target(self, horizon)
         horizon += 1
         n_timesteps = self.n_time
 

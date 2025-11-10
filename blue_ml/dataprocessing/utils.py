@@ -1,5 +1,4 @@
 """Utility functions for data processing and variable selection."""
-import os
 import re
 from fnmatch import fnmatch
 from typing import Any, Dict, List, Literal, Optional, Union
@@ -40,28 +39,6 @@ def create_column_shorthand(variable_name: str) -> str:
 
     # If single word, return first 3-4 characters
     return variable_name[:4].upper()
-
-
-def pickle_exists(filename: str, folder: str, format: Optional[str] = "pkl"):
-    """
-    Check if a pickle file exists.
-
-    Parameters
-    ----------
-    filename : str
-        Name of the file without extension.
-    folder : str
-        Folder path where the file is located.
-    format : str or None, optional
-        File extension. Default is "pkl".
-
-    Returns
-    -------
-    bool
-        True if file exists, False otherwise.
-    """
-    path_to_file = f"{folder}{filename}.{format}"
-    return os.path.isfile(path_to_file)
 
 
 def extract_parentheses(text):

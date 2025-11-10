@@ -63,6 +63,55 @@ h1, h2, h3, h4, h5, h6,
   font-weight: 600;
 }
 
+/* H1 Headers - Enhanced Visibility */
+[data-md-color-scheme="default"] .md-typeset h1 {
+  color: #000000;
+  font-size: 2.5em;
+  font-weight: 700;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+[data-md-color-scheme="slate"] .md-typeset h1 {
+  color: #ffffff;
+  font-size: 2.5em;
+  font-weight: 700;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+/* H2 Headers - Method Names - Enhanced Visibility */
+[data-md-color-scheme="default"] .md-typeset h2 {
+  color: #000000;
+  font-size: 2em;
+  font-weight: 600;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--dhi-gray-light);
+  margin-top: 2rem;
+}
+
+[data-md-color-scheme="slate"] .md-typeset h2 {
+  color: #ffffff;
+  font-size: 2em;
+  font-weight: 600;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+  margin-top: 2rem;
+}
+
+/* H3 Headers - Sub-methods - Enhanced Visibility */
+[data-md-color-scheme="default"] .md-typeset h3 {
+  color: #000000;
+  font-size: 1.6em;
+  font-weight: 600;
+}
+
+[data-md-color-scheme="slate"] .md-typeset h3 {
+  color: #ffffff;
+  font-size: 1.6em;
+  font-weight: 600;
+}
+
 /* Code blocks - keep monospace */
 code, pre, .md-typeset code {
   font-family: 'Roboto Mono', 'Courier New', monospace;

@@ -30,6 +30,25 @@
       border: 1px solid rgba(255, 255, 255, 0.2);
     }
     
+    .md-header__beta {
+      display: inline-flex;
+      align-items: center;
+      position: absolute;
+      left: 35%;
+      font-family: 'Karbon', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+      background-color: #F68B1F;
+      color: #000000;
+      padding: 0.3em 0.7em;
+      border-radius: 3px;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      z-index: 1;
+    }
+    
     /* Make header buttons container flex to align items horizontally */
     .md-header__source {
       display: inline-flex;
@@ -37,9 +56,16 @@
     }
     
     /* Hide on smaller screens */
-    @media screen and (max-width: 76.234375em) {
+    @media screen and (max-width: 1200px) {
       .md-header__version {
         display: none;
+      }
+    }
+    
+    /* Always show beta badge on all screen sizes */
+    @media screen and (max-width: 76.234375em) {
+      .md-header__beta {
+        left: 20%;
       }
     }
   </style>
@@ -52,7 +78,19 @@
       // Get version from config
       let version = "{{ config.extra.version_number | default('0.1.4') }}";
       
-      // Find the source repository link (GitHub icon)
+      // Find the header element
+      const header = document.querySelector('.md-header__inner');
+      
+      // Create beta badge and append directly to header
+      const betaBadge = document.createElement('div');
+      betaBadge.className = 'md-header__beta';
+      betaBadge.textContent = 'Beta Pre-Release';
+      
+      if (header) {
+        header.appendChild(betaBadge);
+      }
+      
+      // Find the source repository link (GitHub icon) for version
       const sourceLink = document.querySelector('a[href*="github.com"]');
       
       if (sourceLink) {

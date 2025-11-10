@@ -1,4 +1,4 @@
-site_name: BlueML - Currently in Beta
+site_name: BlueML
 site_description: DHI Machine Learning and Time Series Analysis Library
 site_author: DHI
 copyright: Copyright &copy; 2025 DHI
@@ -94,6 +94,14 @@ plugins:
           show_source: false
           heading_level: 2
           docstring_style: "numpy"
+          filters:
+            - "!^__"
+            - "!^_[^_]"
+          members_order: "source"
+          show_root_heading: true
+          show_root_toc_entry: true
+          show_symbol_type_heading: true
+          show_symbol_type_toc: true
 - search
 - mkdocs-jupyter:
     ignore_h1_titles: True
@@ -104,7 +112,10 @@ nav:
   - Examples:
       - Basic Workflow: notebooks/Examples/01_Basic_Workflow_Example.ipynb
       - Lagged Data Example: notebooks/Examples/01_Workflow_Example_LaggedTargets.ipynb
+      - Timeseries Example: notebooks/Timeseries/01_Timeseries_Example.ipynb
   - API Reference:
-      - Timeseries: timeseries.md
+      - Overview: overview.md
+      - Data Handling: data_handling.md
+      - Preprocessing: preprocessing.md
       - Machine Learning: machinelearning.md
       - Analysis: analysis.md

@@ -599,11 +599,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         """
         try:
             ds = xr.open_dataset(filename, **xr_kwargs)
-        except RuntimeError as e:
+        except (RuntimeError, OSError) as e:
             # Handle NETCDF3 files that may have been written with scipy backend
             # The netCDF4 backend may complain about endian encoding in NETCDF3 files
             if "only endian='native' allowed for NETCDF3 files" in str(e):
                 ds = xr.open_dataset(filename, engine="scipy", **xr_kwargs)
+            # Handle HDF errors - fall back to h5netcdf
+            elif "HDF error" in str(e):
+                ds = xr.open_dataset(filename, engine="h5netcdf", **xr_kwargs)
             else:
                 raise
 
@@ -658,20 +661,11 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         if filename.split(".")[-1] != "nc":
             filename = filename + ".nc"
 
-        # Write - try netCDF4 engine first, fall back to scipy if it fails
         try:
-            ds.to_netcdf(filename, engine="netcdf4", **kwargs)
-        except RuntimeError as e:
-            if "NetCDF: HDF error" in str(e):
-                # Fall back to scipy engine when netCDF4/HDF5 compatibility issues occur
-                # The scipy backend doesn't accept encoding parameters except _FillValue
-                # So we clear all encoding from variables to let scipy handle it
-                ds_clean = ds.copy(deep=True)
-                for var in ds_clean.variables:
-                    ds_clean[var].encoding.clear()
-                ds_clean.to_netcdf(filename, engine="scipy", format="NETCDF3_64BIT")
-            else:
-                raise
+            ds.to_netcdf(filename, **kwargs)
+        except RuntimeError:
+            # Fallback to h5netcdf if default engine fails
+            ds.to_netcdf(filename, engine="h5netcdf", **kwargs)
 
     def resample(
         self,

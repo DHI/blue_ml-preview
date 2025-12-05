@@ -52,9 +52,32 @@ def test_init_from_features_and_targets_as_df(single_column_df, simple_df):
     assert ts["a"].values[0] == simple_df["a"].values[0]
 
 
-@pytest.mark.skip()
-def test_init_from_features_and_targets_as_mio():
-    pass
+def test_init_from_features_as_mikeio_dataset(simple_df, single_column_df):
+    import mikeio
+
+    # Create a mikeio.Dataset from numpy arrays with time index
+    time = simple_df.index
+    data_a = simple_df["a"].values
+    data_b = simple_df["b"].values
+    data_c = simple_df["c"].values
+
+    mio_dataset = mikeio.Dataset(
+        data=[data_a, data_b, data_c],
+        time=time,
+        items=[
+            mikeio.ItemInfo("a"),
+            mikeio.ItemInfo("b"),
+            mikeio.ItemInfo("c"),
+        ],
+    )
+
+    ts = Timeseries(features=mio_dataset, targets=single_column_df)
+    assert set(ts.features.names) == {"a", "b", "c"}
+    assert set(ts.targets.names) == {"z"}
+    assert ts.n_time == 10
+    assert np.allclose(ts["a"].values, data_a)
+    assert np.allclose(ts["b"].values, data_b)
+    assert np.allclose(ts["c"].values, data_c)
 
 
 def test_init_from_features_and_targets_as_ds(dataset_10x3, dataset_10x1):

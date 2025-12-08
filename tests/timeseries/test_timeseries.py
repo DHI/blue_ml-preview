@@ -61,7 +61,7 @@ def test_init_from_features_as_mikeio_dataset(simple_df, single_column_df):
     data_b = simple_df["b"].values
     data_c = simple_df["c"].values
 
-    mio_dataset = mikeio.Dataset(
+    mio_dataset = mikeio.Dataset.from_numpy(
         data=[data_a, data_b, data_c],
         time=time,
         items=[

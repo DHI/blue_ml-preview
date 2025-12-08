@@ -1,20 +1,16 @@
 LIB = blue_ml
 
 dev-install:
-	uv venv
-	uv pip install -e . 
-	uv pip install --group dev
+	uv sync --group dev
 
 test-install:
-	uv venv
-	uv pip install -e .
-	uv pip install --group test
+	uv sync --group test
 
 check: lint typecheck test docs
 # removed doctest for now because not priority
 
 build: typecheck test
-	python -m build
+	uv build
 
 gitruff:
 	uv run ruff format $(LIB) --check

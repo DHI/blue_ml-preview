@@ -1,11 +1,11 @@
 """Time series data container and operations."""
+
 from __future__ import annotations
 
 import os
 
 os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
-import warnings
 from collections.abc import Iterable
 from typing import Dict, List, Optional, Self, Union
 
@@ -304,62 +304,16 @@ class TimeseriesData(
         return ItemAlias.from_variable_name(name=item_name)
 
     def to_darts(self) -> DartsTimeSeries:
-        def _ds_to_darts(ds: xr.Dataset):
-            def find_freq(time_coord: Union[xr.DataArray, np.ndarray]) -> str:
-                # Convert to pandas DatetimeIndex for frequency inference
-                if isinstance(time_coord, xr.DataArray):
-                    # It's an xarray DataArray
-                    time_values: np.ndarray = time_coord.values
-                else:
-                    # It's already a numpy array
-                    time_values = time_coord
+        """Convert to Darts TimeSeries.
 
-                time_index = pd.DatetimeIndex(time_values)
-                inferred_freq = pd.infer_freq(time_index)
+        Returns
+        -------
+        DartsTimeSeries
+            Converted Darts time series
+        """
+        from blue_ml.timeseries.converters import FormatConverter
 
-                if inferred_freq is None:
-                    n_obs = len(time_index)
-                    step_sizes_in_seconds = (
-                        pd.Series(time_index)
-                        .diff()
-                        .dropna()
-                        .apply(lambda x: x.total_seconds())
-                    )
-                    timestep_counts = step_sizes_in_seconds.value_counts()
-                    most_frequent_step_size = timestep_counts.idxmax()
-                    n_obs_1 = timestep_counts[most_frequent_step_size]
-                    timestep_counts.pop(most_frequent_step_size)
-
-                    inferred_freq = f"{int(most_frequent_step_size) // 3600}h"
-                    # We want to check whether the most frequent step size and its double take more
-                    # than 99% of the observations. The reason of including the double is that the interpolation
-                    # will be most reliable. In case they do not take the 99%, we will raise a warning.
-                    next_step_size = 2 * most_frequent_step_size
-                    if next_step_size in timestep_counts.index:
-                        n_obs_2 = timestep_counts[next_step_size]
-                    else:
-                        n_obs_2 = 0
-                    if (n_obs_1 + n_obs_2) / n_obs < 0.99:
-                        fraction = 1 - round((n_obs_1 + n_obs_2) / n_obs, 1)
-                        warnings.warn(
-                            f"Time step is non-equidistant. {fraction}% of samples are separated by gaps "
-                            f"wider than ({int(most_frequent_step_size)}) or ({int(next_step_size)})",
-                            UserWarning,
-                        )
-
-                return inferred_freq
-
-            xa_ = ds.to_dataarray("component")
-            xa_ = xa_.expand_dims({"sample": 1}).transpose(
-                "time", "component", "sample"
-            )  # Correct order
-            inferred_freq = find_freq(
-                xa_["time"]
-            )  # If no frequency is found, an error is raised by darts
-
-            return DartsTimeSeries.from_xarray(xa_, freq=inferred_freq)
-
-        return _ds_to_darts(self.as_xarray())
+        return FormatConverter.to_darts(self.as_xarray())
 
     def gaps(self, mode: str = "all") -> pd.DataFrame:
         # Cast mode to the expected literal type

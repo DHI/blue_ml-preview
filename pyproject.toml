@@ -13,6 +13,7 @@ dependencies = [
     "h5netcdf>=1.4.1",
     "modelskill>=1.2.0",
     "tensorflow>=2.20.0",
+    "protobuf>=5.28.2,<6.0.0",  # TensorFlow 2.20+ requires protobuf <6.0.0
     "mikeio>=2.4.0",
     "darts<=0.35.0",
     "plotly",
@@ -60,6 +61,7 @@ dev = [
     "mkdocs-material>=9.6.22",
     "mkdocs-jupyter>=0.25.1",
     "mkdocs>=1.6.1",
+    "mypy>=1.18.2",
 ]
 test = [
     "pytest",
@@ -97,4 +99,8 @@ lint.ignore = ["D102", "D105", "D401"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
+
+[tool.uv]
+# Minimum uv version required
+required-version = ">=0.9.8"
 

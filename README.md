@@ -23,7 +23,9 @@ pip install blue_ml
 
 ## Development
 
-### Quick Setup
+### On Linux: 
+
+#### Quick Setup
 
 1. **Clone and install:**
    ```bash
@@ -37,7 +39,11 @@ pip install blue_ml
    make check  # Runs lint, typecheck, test, doctest
    ```
 
-### Essential Commands
+### On Windows: 
+
+Don't. 
+
+### Essential Makefile Commands
 
 - `make format` - Format code
 - `make test` - Run tests

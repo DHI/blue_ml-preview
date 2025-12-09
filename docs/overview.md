@@ -1,49 +1,220 @@
 # Overview
 
-BlueML is a comprehensive library designed for machine learning applications on metocean (meteorological and oceanographic) time series data. The library provides tools for data processing, model training, and analysis workflows.
+BlueML is a comprehensive library designed for machine learning applications on metocean (meteorological and oceanographic) time series data. The library provides tools for data processing, model training, and analysis workflows, specifically optimized for downscaling numerical weather and ocean models.
 
 ## Core Components
 
 ### Timeseries
-#### Understanding the Core Classes
 
-BlueML uses three main classes for organizing timeseries data, each serving a specific purpose:
+The `Timeseries` class is the central data structure in BlueML, designed to handle both training features (input data) and prediction targets (output data) in a unified way. It explicitly separates **features** and **targets** throughout the entire workflow.
 
-- **`TimeseriesItem`**: The fundamental unit representing a single timeseries with its associated metadata. Each item must define **features** (input variables) and **targets** (variables to predict). Think of this as a single dataset or observation station.
+#### Key Concepts
 
-- **`TimeseriesData`**: A collection of multiple `TimeseriesItem` objects. This allows you to work with data from multiple locations, sensors, or related timeseries simultaneously while maintaining their individual properties.
+- **Features**: Input variables used for prediction (e.g., global model outputs, historical observations)
+- **Targets**: Variables to predict or forecast (e.g., local high-resolution measurements)
+- **Attributes**: Metadata attached to each variable (e.g., source, units, measurement type) used for selective transformations
 
-- **`Timeseries`**: The main interface that wraps `TimeseriesData` and provides high-level methods for data manipulation, preprocessing, and model preparation. This is typically the entry point for most workflows and includes utilities for splitting data, applying transformations, and generating training windows.
+#### Creating Timeseries
 
-All three classes require you to specify which columns are **features** and which are **targets**, ensuring clear separation between input and output variables throughout your analysis pipeline.
+You can create a `Timeseries` from various data sources:
 
-The timeseries module also provides specialized data structures and utilities for handling time-indexed data. It includes:
+```python
+import blue_ml
 
-- **Data Management**: Store, manipulate, and organize time series datasets
-- **Preprocessing**: Clean, transform, and prepare data for analysis
-- **Pipeline Operations**: Chain multiple data transformations together
+
+# For model training (this includes the train, validation and test subsets which we split later)
+ts = blue_ml.TimeseriesFactory.for_training(
+    features=features_df,
+    targets=targets_df
+)
+
+# For prediction (no targets available yet)
+ts = blue_ml.TimeseriesFactory.for_prediction(
+    features=new_features_df
+)
+```
+
+### Transforms and Pipelines
+
+BlueML uses `BluePipeline` to chain multiple transformations:
+
+```python
+pipe = blue_ml.BluePipeline([
+    # Decompose directional data (e.g., wave direction) into U/V components
+    ("spddir2uv", blue_ml.transforms.DecomposeDirections(
+        attr_equals={"units": "degree"}
+    )),
+    
+    # Add temporal features
+    ('time-of-year', blue_ml.transforms.TimeAsFeature(period='365.25d')),
+    
+    # Create lagged features for sequential prediction
+    ("lag_features", blue_ml.transforms.IncludeLaggedFeatures(
+        attr_equals={"source": "Global wave model"}, 
+        lags=list(range(-6, 6)),
+        replace=True
+    )),
+    
+    # Data cleaning and preparation
+    ('cast2float', blue_ml.transforms.CastTransformer(dtype=np.float32)),
+    ('drop_nans', blue_ml.transforms.DropNaN()),
+])
+
+# Fit on training data and transform
+pipe.fit(ts_train)
+ts_transformed = pipe.transform(ts_train)
+```
+
+#### Attribute-Based Selection
+
+Transformations can target specific variables using metadata attributes:
+
+```python
+# Set attributes on variables
+ts.set_item_attrs({
+    'wave_height': {'source': 'Global wave model', 'units': 'm'},
+    'wave_direction': {'source': 'Global wave model', 'units': 'degree'}
+})
+
+# Transform only variables matching attributes
+blue_ml.transforms.IncludeLaggedFeatures(
+    attr_equals={"source": "Global wave model"},
+    lags=[-3, -2, -1, 0, 1, 2, 3]
+)
+```
+
+### Scaling
+
+Separate scalers for features and targets maintain data integrity:
+
+```python
+# Scale features
+scaler_features = blue_ml.transforms.RobustScaler()
+scaled_features = scaler_features.fit_transform(ts_train.features, fixed_names=True)
+
+# Scale targets separately
+scaler_targets = blue_ml.transforms.RobustScaler()
+scaled_targets = scaler_targets.fit_transform(ts_train.targets, fixed_names=True)
+
+# Combine back into Timeseries
+ts_scaled = blue_ml.Timeseries(
+    features=scaled_features,
+    targets=scaled_targets
+)
+```
 
 ### Machine Learning
-The machine learning module offers a unified interface for building and training predictive models. It supports:
 
-- **Multiple Model Types**: Linear models, tree-based models (Random Forest, Gradient Boosting), neural networks (Keras/LSTM), and ONNX models
-- **Window Generation**: Create sliding windows for sequential data modeling
-- **Model Management**: Save, load, and deploy trained models
-- **Baseline Models**: Compare against simple baseline predictions
+BlueML provides a unified interface for multiple model architectures:
 
-### Analysis
-The analysis module provides tools for evaluating model performance and understanding results:
+```python
+# Create models
+models = {
+    "dense": blue_ml.machinelearning.architectures.BlueDense
+        .start_multi()
+        .add_multi(64, activation='relu'),
+    "forest": blue_ml.machinelearning.architectures.BlueForest(),
+    "gboost": blue_ml.machinelearning.architectures.BlueGBoost(),
+}
 
-- **Performance Metrics**: Calculate accuracy, error statistics, and model quality measures
-- **Visualization**: Generate plots comparing predictions with observations
-- **Statistical Analysis**: Assess model behavior across different conditions
+# Train
+for model_name, model in models.items():
+    model.fit(ts_train_scaled, epochs=10)
+
+# Predict
+predictions = model.predict(ts_validation_scaled)
+
+# Inverse transform predictions
+predictions_original = scaler_targets.inverse_transform(predictions.targets)
+```
+
+#### Supported Models
+
+- **Linear Models**: `BlueLinearModel`, `BlueRidge`
+- **Tree-Based**: `BlueForest` (Random Forest), `BlueGBoost`, `BlueHGBoost` (Gradient Boosting)
+- **Neural Networks**: `BlueDense`, `BlueLSTM`
+- **ONNX**: `BlueOnnx` for deployment and interoperability
+
+### Model Export and Deployment
+
+Models can be exported for operational use:
+
+```python
+# Export pipeline
+pipe.write("transform_pipeline.zip")
+
+# Export model (automatically converts to ONNX when needed)
+model.to_onnx_model().write("model.zip")
+
+# Export scalers
+scaler_features.write("scaler_features.zip")
+scaler_targets.write("scaler_targets.zip")
+```
 
 ## Typical Workflow
 
-1. **Load and prepare data** using the Timeseries API
-2. **Apply transformations** via the preprocessing and pipeline tools
-3. **Train models** using the Machine Learning interface
-4. **Evaluate results** with the Analysis tools
-5. **Deploy models** for operational predictions
+A complete BlueML workflow for downscaling numerical models:
+
+1. **Load Data**: Import features (global model) and targets (local observations)
+   ```python
+   ts = blue_ml.Timeseries(features=global_model_data, targets=local_observations)
+   ```
+
+2. **Split Data**: Create training, validation, and test sets
+   ```python
+   n_time = len(ts.time)
+   ts_train = ts.isel(time=slice(0, int(n_time*0.7)))
+   ts_val = ts.isel(time=slice(int(n_time*0.7), int(n_time*0.9)))
+   ts_test = ts.isel(time=slice(int(n_time*0.9), None))
+   ```
+
+3. **Feature Engineering**: Apply transformations via pipeline
+   ```python
+   pipe = blue_ml.BluePipeline([...])
+   pipe.fit(ts_train)
+   ts_train_transformed = pipe.transform(ts_train)
+   ```
+
+4. **Scale Data**: Normalize features and targets independently
+   ```python
+   scaler_features.fit_transform(ts_train.features)
+   scaler_targets.fit_transform(ts_train.targets)
+   ```
+
+5. **Train Model**: Fit machine learning model
+   ```python
+   model.fit(ts_train_scaled, epochs=10)
+   ```
+
+6. **Validate**: Transform validation data and make predictions
+   ```python
+   ts_val_transformed = pipe.transform(ts_val)
+   predictions = model.predict(ts_val_scaled)
+   predictions_unscaled = scaler_targets.inverse_transform(predictions.targets)
+   ```
+
+7. **Export**: Save pipeline and model for deployment
+   ```python
+   pipe.write("pipeline.zip")
+   model.to_onnx_model().write("model.zip")
+   ```
+
+8. **Predict**: Use trained model on new data for future predictions
+    ```python
+    ts_new = blue_ml.TimeseriesFactory.for_prediction(features=new_global_model_data)
+    ts_new_transformed = pipe.transform(ts_new)
+    ts_new_scaled = scaler_features.transform(ts_new_transformed.features)
+    predictions = model.predict(ts_new_scaled)
+    predictions_final = scaler_targets.inverse_transform(predictions.targets)
+    ```
+
+## Key Features
+
+- **Feature-Target Separation**: Explicit separation throughout the entire workflow
+- **Attribute-Based Selection**: Apply transformations to specific variables using metadata
+- **Pipeline Management**: Chain transformations with fit/transform semantics
+- **Multiple Data Sources**: Support for pandas, xarray, mikeio, and numpy
+- **Model Flexibility**: Easy comparison of different model architectures
+- **Production Ready**: Export pipelines and models for operational deployment
 
 

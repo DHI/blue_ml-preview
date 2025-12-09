@@ -1,4 +1,5 @@
 """Keras neural network model implementations."""
+
 from enum import Enum
 from typing import Any, Dict, List, Optional, Self, Tuple, cast
 

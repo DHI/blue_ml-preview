@@ -1,4 +1,5 @@
 """High-level interface for machine learning operations."""
+
 from enum import Enum
 
 from blue_ml.machinelearning import architectures

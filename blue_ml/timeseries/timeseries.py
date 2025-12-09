@@ -84,7 +84,7 @@ def _find_names_by_attr(
     items : list of str
         List of matching items
     """
-    attrs = match_attrs_wildcard(attrs, list(ds.data_vars))
+    attrs = match_attrs_wildcard(attrs, [str(v) for v in ds.data_vars])
 
     items: List[str] = []
     for varname in ds.data_vars:

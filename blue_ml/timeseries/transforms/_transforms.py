@@ -315,7 +315,7 @@ class DeLagTargets(LimitedVariableTransformer):
         df_out = self._get_forecast_ts(x.targets.copy())
         return Timeseries(features=x.features, targets=df_out)
 
-    def fit_transform(self, X: Timeseries, y=None, fixed_names=False, **params):  # type: ignore[override]
+    def fit_transform(self, X: Timeseries, y=None, apply_to_all=False, **params):  # type: ignore[override]
         raise NotImplementedError("DeLagTargets does not support fit_transform")
 
     def _to_forecast_dataframe(self, ts_pred_T):
@@ -900,14 +900,26 @@ class DropVars(LimitedVariableTransformer):
         assert x_out is not None, "Transform should return a valid Timeseries"
         return x_out
 
-
-# TODO: Reconsider the fixed_names attr https://github.com/DHI/blue_ml/issues/90
 class _SkScalerWrapper(GenericVariableTransformer):
     """Wrapper for sklearn scalers to work with Timeseries objects.
 
     While we are technically able to use SkLearn scalers directly,
     by using this wrapper we are able to fit on a Timeseries of (features, targets)
     and transform on the features only or targets only.
+
+    Parameters
+    ----------
+    apply_to_all : bool, default=False
+        Controls how the scaler is applied to items in the Timeseries:
+
+        - If False (default): Each item (column) gets its own independent scaler instance.
+          The scaler parameters are stored per item name, allowing flexible transformation
+          even when item order changes. Best for cases where items may vary between datasets.
+
+        - If True: A single scaler is fitted on all items together, treating them as a
+          unified dataset. The scaler expects the same number and order of items during
+          transform. Best for preserving relationships between items and ensuring
+          consistent scaling across the entire dataset.
     """
 
     def __init__(
@@ -928,7 +940,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
         self._load_items_and_attr_equals(kwargs)
         self.method = method
         self.method_args = method_args if method_args is not None else {}
-        self._fixed_names = True
+        self._apply_to_all = True
         # Type hints for the item_method attribute
         self.item_method: Union[
             Dict[
@@ -953,7 +965,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
         ]
 
     def _set_item_method(self, x: Timeseries, items: List[str]):
-        if not self._fixed_names:
+        if not self._apply_to_all:
             item_method = {}
             for item in items:
                 item_method[item] = self.method(**self.method_args)
@@ -962,7 +974,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
             self.item_method = item_method
         else:
             item_method = self.method(**self.method_args)
-            # Type narrowing: when _fixed_names is True, item_method is a single scaler
+            # Type narrowing: when _apply_to_all is True, item_method is a single scaler
             scaler = cast(
                 sk_scalers.StandardScaler, item_method
             )  # Cast to any sklearn scaler type
@@ -973,8 +985,8 @@ class _SkScalerWrapper(GenericVariableTransformer):
             self.item_method = scaler
 
     def _replace_ts_values(self, x: Timeseries, inverse: bool = False):
-        if not self._fixed_names:
-            # item_method is a dict when _fixed_names is False
+        if not self._apply_to_all:
+            # item_method is a dict when _apply_to_all is False
             if isinstance(self.item_method, dict):
                 for item, method_i in self.item_method.items():
                     if inverse:
@@ -985,7 +997,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
                         f = lambda arr: method_i.transform(arr.reshape(-1, 1)).ravel()  # noqa: E731
                     x[item] = f(x[item].values)
         else:
-            # item_method is a single scaler when _fixed_names is True
+            # item_method is a single scaler when _apply_to_all is True
             if not isinstance(self.item_method, dict):
                 scaler = self.item_method
                 if inverse:
@@ -1032,16 +1044,20 @@ class _SkScalerWrapper(GenericVariableTransformer):
             Input samples.
         y : None, optional
             Ignored, exists for compatibility with scikit-learn API.
-        fixed_names : bool, default=False
-            If True, names are ignored and the transformer is applied to all items with strict ordering.
-            If False, names are preserved and the transformer is applied to each item independently.
+        apply_to_all : bool, default=False
+            If True, a single scaler is fitted on all items together, treating them as a
+            unified dataset. The scaler expects the same number and order of items during
+            transform.
+            If False, each item gets its own independent scaler instance, allowing flexible
+            transformation even when item order changes.
         **params : dict
             Additional fit parameters.
         """
-        fixed_names = params.get("fixed_names", False)
-        self._fixed_names = fixed_names
+        apply_to_all = params.get("apply_to_all", False)
+        self._apply_to_all = apply_to_all
         items = self._get_items_to_transform(x)
         self._set_item_method(x, items)
+        self._is_fitted = True
         return self
 
     def transform(self, x: Timeseries, **params):
@@ -1064,7 +1080,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
         x_out = self._replace_ts_values(x.copy())
         return x_out
 
-    def fit_transform(self, X: Timeseries, y=None, fixed_names=False, **params):  # type: ignore[override]
+    def fit_transform(self, X: Timeseries, y=None, apply_to_all=False, **params):  # type: ignore[override]
         """
         Fit to data, then transform it.
 
@@ -1079,9 +1095,12 @@ class _SkScalerWrapper(GenericVariableTransformer):
         y : None, optional
             Target values (ignored).
 
-        fixed_names : bool, default=False
-            If True, names are ignored and the transformer is applied to all items with strict ordering.
-            If False, names are preserved and the transformer is applied to each item independently.
+        apply_to_all : bool, default=False
+            If True, a single scaler is fitted on all items together, treating them as a
+            unified dataset. The scaler expects the same number and order of items during
+            transform.
+            If False, each item gets its own independent scaler instance, allowing flexible
+            transformation even when item order changes.
 
         **params : dict
             Additional fit parameters.
@@ -1091,7 +1110,7 @@ class _SkScalerWrapper(GenericVariableTransformer):
         X_new : Timeseries
             Transformed Timeseries.
         """
-        self.fit(X, fixed_names=fixed_names)
+        self.fit(X, apply_to_all=apply_to_all)
         return self.transform(X)
 
     def inverse_transform(self, x: Timeseries):

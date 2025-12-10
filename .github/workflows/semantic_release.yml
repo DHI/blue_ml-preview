@@ -1,0 +1,121 @@
+name: Semantic Release
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  # Runs on PRs - validates title before merge is allowed
+  validate-pr-title:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR title
+        run: |
+          PR_TITLE="${{ github.event.pull_request.title }}"
+          echo "PR title: $PR_TITLE"
+          
+          # Regex for Conventional Commits
+          PATTERN="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\(.+\))?\!?: .+"
+          
+          if echo "$PR_TITLE" | grep -qE "$PATTERN"; then
+            echo "✅ PR title follows Conventional Commits format"
+          else
+            echo "❌ PR title does not follow Conventional Commits format"
+            echo ""
+            echo "Expected format: <type>(<optional scope>): <description>"
+            echo "Valid types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert"
+            echo ""
+            echo "Examples:"
+            echo "  feat: add new feature"
+            echo "  fix(api): resolve bug in endpoint"
+            echo "  docs: update readme"
+            echo "  feat!: breaking change"
+            exit 1
+          fi
+
+  # Runs on push to main (after merge) - handles version, changelog, and release
+  release:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency: release
+    outputs:
+      released: ${{ steps.release.outputs.released }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Configure git
+        run: |
+          git config --local user.email "github-actions@github.com"
+          git config --local user.name "GitHub Actions"
+          # Ensure we use SSH for pushing (deploy key)
+          git remote set-url origin git@github.com:${{ github.repository }}.git
+
+      - name: Fetch all tags
+        run: git fetch --tags origin
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install python-semantic-release
+        run: uv tool install python-semantic-release
+
+      - name: Python Semantic Release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Verify SSH remote is configured (for deploy key bypass)
+          echo "Git remote URL: $(git remote get-url origin)"
+          
+          # Check if a new version should be released
+          VERSION_OUTPUT=$(uvx python-semantic-release version --print 2>&1) || true
+          LAST_VERSION=$(uvx python-semantic-release version --print-last-released 2>&1) || true
+          
+          echo "Last version: $LAST_VERSION"
+          echo "Next version: $VERSION_OUTPUT"
+          
+          # Check if versions are different (new release needed)
+          if [ "$VERSION_OUTPUT" != "$LAST_VERSION" ] && [ -n "$VERSION_OUTPUT" ]; then
+            echo "released=true" >> $GITHUB_OUTPUT
+            echo "New version $VERSION_OUTPUT will be released"
+            
+            # Run semantic release:
+            # - Bumps version in pyproject.toml
+            # - Updates CHANGELOG.md
+            # - Creates commit and tag
+            # - Pushes to main (requires DEPLOY_KEY with bypass permissions)
+            uvx python-semantic-release version
+            
+            # Publish GitHub release
+            uvx python-semantic-release publish
+          else
+            echo "released=false" >> $GITHUB_OUTPUT
+            echo "No new version to release"
+          fi
+
+  # Trigger docs publication only if a release was made
+  trigger-docs:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger documentation workflow
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          event-type: release-published

@@ -145,3 +145,4 @@ dmypy.json
 
 # uv lock
 uv.lock
+bin/act

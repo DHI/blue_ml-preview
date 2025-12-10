@@ -446,3 +446,146 @@ class TestScalers:
         ts_T_mem = trans_mem.transform(simple_timeseries)
 
         assert np.allclose(ts_T.values, ts_T_mem.values)
+
+
+class TestScalerApplyToAll:
+    """Tests for the apply_to_all parameter in scalers.
+
+    When apply_to_all=False (default): Each item gets its own independent scaler.
+    When apply_to_all=True: A single scaler is fitted on all items together.
+    """
+
+    @pytest.mark.parametrize(
+        "scaler_class",
+        [
+            StandardScaler,
+            MinMaxScaler,
+            RobustScaler,
+            MaxAbsScaler,
+        ],
+    )
+    def test_apply_to_all_false_creates_per_item_scalers(
+        self, scaler_class, simple_timeseries
+    ):
+        """When apply_to_all=False, each item should have its own scaler."""
+        scaler = scaler_class()
+        scaler.fit_transform(simple_timeseries, apply_to_all=False)
+
+        assert scaler._apply_to_all is False
+        assert isinstance(scaler.item_method, dict)
+        assert set(scaler.item_method.keys()) == set(simple_timeseries.names)
+
+    @pytest.mark.parametrize(
+        "scaler_class",
+        [
+            StandardScaler,
+            MinMaxScaler,
+            RobustScaler,
+            MaxAbsScaler,
+        ],
+    )
+    def test_apply_to_all_true_creates_single_scaler(
+        self, scaler_class, simple_timeseries
+    ):
+        """When apply_to_all=True, a single scaler should be used for all items."""
+        scaler = scaler_class()
+        scaler.fit_transform(simple_timeseries, apply_to_all=True)
+
+        assert scaler._apply_to_all is True
+        assert not isinstance(scaler.item_method, dict)
+
+    @pytest.mark.parametrize(
+        "scaler_class",
+        [
+            StandardScaler,
+            MinMaxScaler,
+            RobustScaler,
+            MaxAbsScaler,
+        ],
+    )
+    def test_apply_to_all_inverse_transform_roundtrip(
+        self, scaler_class, simple_timeseries
+    ):
+        """Inverse transform should recover original data for both apply_to_all modes."""
+        # Test with apply_to_all=False
+        scaler_false = scaler_class()
+        ts_T_false = scaler_false.fit_transform(simple_timeseries, apply_to_all=False)
+        ts_iT_false = scaler_false.inverse_transform(ts_T_false)
+        assert simple_timeseries == ts_iT_false
+
+        # Test with apply_to_all=True
+        scaler_true = scaler_class()
+        ts_T_true = scaler_true.fit_transform(simple_timeseries, apply_to_all=True)
+        ts_iT_true = scaler_true.inverse_transform(ts_T_true)
+        assert simple_timeseries == ts_iT_true
+
+    def test_apply_to_all_default_is_false(self, simple_timeseries):
+        """Default behavior should be apply_to_all=False."""
+        scaler = StandardScaler()
+        scaler.fit_transform(simple_timeseries)
+
+        assert scaler._apply_to_all is False
+        assert isinstance(scaler.item_method, dict)
+
+    def test_apply_to_all_via_fit_method(self, simple_timeseries):
+        """apply_to_all should work when passed to fit() directly."""
+        scaler = StandardScaler()
+        scaler.fit(simple_timeseries, apply_to_all=True)
+
+        assert scaler._apply_to_all is True
+        assert not isinstance(scaler.item_method, dict)
+
+    def test_apply_to_all_true_uses_unified_scaler_state(self):
+        """apply_to_all=True uses a single sklearn scaler with multi-column state."""
+        import pandas as pd
+
+        features_df = pd.DataFrame(
+            {
+                "a": [1, 2, 3, 4, 5],
+                "b": [100, 150, 200, 400, 500],
+            },
+            index=pd.date_range("2020-01-01", periods=5, freq="h"),
+        )
+        targets_df = pd.DataFrame(
+            {"target": [10, 20, 30, 40, 50]},
+            index=pd.date_range("2020-01-01", periods=5, freq="h"),
+        )
+        ts = Timeseries(features=features_df, targets=targets_df)
+
+        # With apply_to_all=True, the scaler stores state for multiple columns
+        scaler = MinMaxScaler()
+        scaler.fit_transform(ts.features, apply_to_all=True)
+
+        # Check that the underlying sklearn scaler has feature-wise min/max
+        # (not stored as separate per-item scalers)
+        assert hasattr(scaler.item_method, "data_min_")
+        assert hasattr(scaler.item_method, "data_max_")
+        assert len(scaler.item_method.data_min_) == 2  # Two features
+        assert len(scaler.item_method.data_max_) == 2
+
+    def test_apply_to_all_false_uses_separate_scaler_states(self):
+        """apply_to_all=False uses separate sklearn scaler instances per item."""
+        import pandas as pd
+
+        features_df = pd.DataFrame(
+            {
+                "a": [1, 2, 3, 4, 5],
+                "b": [100, 150, 200, 400, 500],
+            },
+            index=pd.date_range("2020-01-01", periods=5, freq="h"),
+        )
+        targets_df = pd.DataFrame(
+            {"target": [10, 20, 30, 40, 50]},
+            index=pd.date_range("2020-01-01", periods=5, freq="h"),
+        )
+        ts = Timeseries(features=features_df, targets=targets_df)
+
+        # With apply_to_all=False, each item has its own scaler
+        scaler = MinMaxScaler()
+        scaler.fit_transform(ts.features, apply_to_all=False)
+
+        # Each item's scaler only knows about its single feature
+        assert "a" in scaler.item_method
+        assert "b" in scaler.item_method
+        assert len(scaler.item_method["a"].data_min_) == 1  # Single feature per scaler
+        assert len(scaler.item_method["b"].data_min_) == 1

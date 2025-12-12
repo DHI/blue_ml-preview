@@ -374,6 +374,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         self.features = TimeseriesData(features, ItemClass.FEATURE)  # type: ignore[arg-type]
         self.targets = TimeseriesData(targets, ItemClass.TARGET)  # type: ignore[arg-type]
 
+        # Check for time alignment between features and targets
+        self._check_time_alignment()
+
         if global_attrs is None:
             global_attrs = {}
         global_attrs.update(_global_attrs)
@@ -398,6 +401,44 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
         self.report = TimeseriesReport(self)
         self.plot = Timeseries.plotter(self)
+
+    def _check_time_alignment(self) -> None:
+        """Check if features and targets have aligned time axes and warn if not.
+
+        Issues a warning when:
+        - Features and targets have different time axes
+        - There is partial or no overlap between feature and target timesteps
+
+        This helps users identify potential issues when using misaligned data for ML.
+        """
+        import warnings
+
+        features_time = set(self.features.time)
+        targets_time = set(self.targets.time)
+
+        if features_time != targets_time:
+            overlap = features_time.intersection(targets_time)
+            n_features = len(features_time)
+            n_targets = len(targets_time)
+            n_overlap = len(overlap)
+
+            if n_overlap == 0:
+                warnings.warn(
+                    f"Features and targets have NO overlapping timesteps. "
+                    f"Features: {n_features} timesteps, Targets: {n_targets} timesteps. "
+                    f"This data cannot be used for supervised learning without alignment.",
+                    UserWarning,
+                    stacklevel=3,
+                )
+            else:
+                warnings.warn(
+                    f"Features and targets have different time axes. "
+                    f"Features: {n_features} timesteps, Targets: {n_targets} timesteps, "
+                    f"Overlap: {n_overlap} timesteps. "
+                    f"Only {n_overlap} samples will be valid for supervised learning.",
+                    UserWarning,
+                    stacklevel=3,
+                )
 
     def _get_single_item(self, item: str) -> TimeseriesItem:
         try:

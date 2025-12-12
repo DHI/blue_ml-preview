@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.1.12 (2025-12-12)
+
+### Bug Fixes
+
+- Time alignment issue - Adding warning to inform user
+  ([#132](https://github.com/DHI/blue_ml/pull/132),
+  [`cc14a8c`](https://github.com/DHI/blue_ml/commit/cc14a8c5b7ee5536b59f076605e60ff97b31feb0))
+
+### Continuous Integration
+
+- Use gh cli to create GitHub release
+  ([`d07820a`](https://github.com/DHI/blue_ml/commit/d07820a5ebd2c3fce07d16cdebc0eea7731c1815))
+
+
 ## v0.1.11 (2025-12-12)
 
 ### Chores

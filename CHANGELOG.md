@@ -2,6 +2,59 @@
 
 <!-- version list -->
 
+## v0.1.11 (2025-12-12)
+
+### Chores
+
+- **release**: 1.0.0 [skip ci]
+  ([`fecc181`](https://github.com/DHI/blue_ml/commit/fecc181a21397f9cd1a789bb7f56ade94e529289))
+
+### Continuous Integration
+
+- Adding new semantic release workflow ([#135](https://github.com/DHI/blue_ml/pull/135),
+  [`890d2a9`](https://github.com/DHI/blue_ml/commit/890d2a9225bdbd47403d7258a6594e7c4717abfe))
+
+- Another ci update ([#148](https://github.com/DHI/blue_ml/pull/148),
+  [`420fe4e`](https://github.com/DHI/blue_ml/commit/420fe4ed1e6eee8e42736c1b554081f1c1e64845))
+
+- Another test getting the workflow to run ([#144](https://github.com/DHI/blue_ml/pull/144),
+  [`0e6447f`](https://github.com/DHI/blue_ml/commit/0e6447f667a46d5dbb2262e484b9437eb2434f5d))
+
+- Another test to get automated releasing ([#147](https://github.com/DHI/blue_ml/pull/147),
+  [`50f8ff0`](https://github.com/DHI/blue_ml/commit/50f8ff02419f9c26a079b9c72e39fc5d583deb14))
+
+- Change workflow to ssh use ([#146](https://github.com/DHI/blue_ml/pull/146),
+  [`fad86cd`](https://github.com/DHI/blue_ml/commit/fad86cd7a4ca4dd25a58120b1fbf73787d9f5182))
+
+- Final changes to the continuous integration and deployment workflow
+  ([#143](https://github.com/DHI/blue_ml/pull/143),
+  [`ed985b3`](https://github.com/DHI/blue_ml/commit/ed985b3627479740b4f1c75cdb9ea09612bd6ecb))
+
+- Fix continuous integration and release workflow ([#142](https://github.com/DHI/blue_ml/pull/142),
+  [`c7b79b2`](https://github.com/DHI/blue_ml/commit/c7b79b291d138586cd6455ec2c3dd25e71377cb6))
+
+- Fix semantic-release config and add debug output
+  ([`f5b1ce6`](https://github.com/DHI/blue_ml/commit/f5b1ce6d67a679080d2e00f085839e7db09cd691))
+
+- Force ssh instead of https
+  ([`f4a54b6`](https://github.com/DHI/blue_ml/commit/f4a54b66af0ba07f4a046857ced6565f9eed0ef4))
+
+- Force SSH URL in semantic-release remote config
+  ([`e644176`](https://github.com/DHI/blue_ml/commit/e6441765a25b7bed7610177e4415f8e140244e8f))
+
+- Implement new CI workflow ([#141](https://github.com/DHI/blue_ml/pull/141),
+  [`6dc8d42`](https://github.com/DHI/blue_ml/commit/6dc8d42fca5ef0ccd16dcc91fbeb9e1e10ca140f))
+
+- Improve semantic release workflow ([#151](https://github.com/DHI/blue_ml/pull/151),
+  [`fb6bb57`](https://github.com/DHI/blue_ml/commit/fb6bb5762a613ce6e0483c0b5364759ba0ddf6c9))
+
+- Patch release setup one more time ([#150](https://github.com/DHI/blue_ml/pull/150),
+  [`2696a00`](https://github.com/DHI/blue_ml/commit/2696a003a70db34760139bd9c4d22345d82ec651))
+
+- Use manual git push for deploy key bypass
+  ([`b4d29ef`](https://github.com/DHI/blue_ml/commit/b4d29efc3a2e3add28930ed8d1cfaca952a8a05d))
+
+
 ## v1.0.0 (2025-12-10)
 
 

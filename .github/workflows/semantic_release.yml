@@ -94,12 +94,13 @@ jobs:
             echo "released=true" >> $GITHUB_OUTPUT
             echo "New version $VERSION_OUTPUT will be released"
             
-            # Run semantic release:
-            # - Bumps version in pyproject.toml
-            # - Updates CHANGELOG.md
-            # - Creates commit and tag
-            # - Pushes to main (requires DEPLOY_KEY with bypass permissions)
-            uvx python-semantic-release version
+            # Run semantic release with --no-push (we'll push manually via SSH)
+            # This bumps version, updates changelog, creates commit and tag locally
+            uvx python-semantic-release version --no-push
+            
+            # Push commit and tags manually using git (uses SSH remote with deploy key)
+            git push origin main
+            git push origin --tags
             
             # Publish GitHub release
             uvx python-semantic-release publish

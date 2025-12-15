@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal, Tuple, Union
 
 import pandas as pd
+import xarray as xr
 from darts.utils.missing_values import fill_missing_values  # type: ignore[import-untyped]
 
 if TYPE_CHECKING:
@@ -44,10 +45,28 @@ class MissingValueHandler:
         -------
         Timeseries
             A new Timeseries with missing values filled
+
+        Notes
+        -----
+        When targets are empty (prediction mode), only features are filled.
         """
         from blue_ml.timeseries.timeseries import Timeseries
 
         features_as_darts_ts = ts.features.to_darts()
+
+        # Handle empty targets case
+        if not ts.has_targets:
+            filled_darts = fill_missing_values(
+                features_as_darts_ts, fill=fill, **interpolate_kwargs
+            )
+            filled_features = filled_darts.to_dataframe()
+            empty_targets = xr.Dataset(coords={"time": filled_features.index})
+            return Timeseries(
+                features=filled_features,
+                targets=empty_targets,
+                item_attrs=ts.attrs,
+            )
+
         targets_as_darts_ts = ts.targets.to_darts()
         darts_ts = features_as_darts_ts.concatenate(
             targets_as_darts_ts, axis="component"
@@ -84,11 +103,34 @@ class MissingValueHandler:
         -------
         Timeseries
             A new Timeseries with missing values dropped
+
+        Notes
+        -----
+        When targets are empty (prediction mode), only features are considered
+        for determining which rows to drop.
         """
         from blue_ml.timeseries.timeseries import Timeseries
 
-        ts_copy = ts.copy()
-        ds_without_na = ts_copy.as_xarray().dropna(dim="time", how=how, thresh=thresh)
+        # Only consider features for dropna when targets are empty
+        if ts.has_targets:
+            ds_to_check = ts.as_xarray()
+        else:
+            ds_to_check = ts.features.as_xarray()
+
+        ds_without_na = ds_to_check.dropna(dim="time", how=how, thresh=thresh)
+
+        # Get the valid time indices
+        valid_times = ds_without_na.coords["time"]
+
+        # Handle empty targets - create empty dataset with filtered time coord
+        if not ts.has_targets:
+            empty_targets = xr.Dataset(coords={"time": valid_times})
+            return Timeseries(
+                features=ds_without_na,
+                targets=empty_targets,
+                item_attrs=ts.attrs,
+            )
+
         return Timeseries(
             data=ds_without_na,
             features=ts.features.names,

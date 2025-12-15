@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Literal, Optional, Sequence, Union
 
+import xarray as xr
+
 if TYPE_CHECKING:
     from blue_ml.timeseries.timeseries import Timeseries
 
@@ -57,6 +59,16 @@ class TimeseriesSelector:
             drop=drop,
             **indexers_kwargs,
         )
+
+        # Handle empty targets case
+        if not ts.has_targets:
+            empty_targets = xr.Dataset(coords={"time": ds.coords["time"]})
+            return Timeseries(
+                features=ds[ts.features.names],
+                targets=empty_targets,
+                item_attrs=ts.attrs,
+            )
+
         return Timeseries(
             features=ds[ts.features.names],
             targets=ds[ts.targets.names],
@@ -96,6 +108,16 @@ class TimeseriesSelector:
         ds = ts.as_xarray().isel(
             indexers=indexers, drop=drop, missing_dims=missing_dims, **indexers_kwargs
         )
+
+        # Handle empty targets case
+        if not ts.has_targets:
+            empty_targets = xr.Dataset(coords={"time": ds.coords["time"]})
+            return Timeseries(
+                features=ds[ts.features.names],
+                targets=empty_targets,
+                item_attrs=ts.attrs,
+            )
+
         return Timeseries(
             features=ds[ts.features.names],
             targets=ds[ts.targets.names],

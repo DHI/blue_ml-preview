@@ -39,6 +39,8 @@ class ItemList:
         self._items = {
             name: TimeseriesItem(data[name], str(name)) for name in data.data_vars
         }
+        # Preserve the time coordinate for empty datasets
+        self._time_coord = data.coords.get("time")
 
     def add(self, data: xr.Dataset):
         """
@@ -74,7 +76,11 @@ class ItemList:
         items_as_ds = {
             key: value._ds for key, value in self._items.items() if key in subset
         }
-        return xr.Dataset(items_as_ds)
+        ds = xr.Dataset(items_as_ds)
+        # Preserve time coordinate for empty datasets
+        if not items_as_ds and self._time_coord is not None:
+            ds = ds.assign_coords(time=self._time_coord)
+        return ds
 
     def __getitem__(self, key: str) -> TimeseriesItem:
         return self._items[key]

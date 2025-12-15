@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.2 (2025-12-15)
+
+### Performance Improvements
+
+- Performance degradation tests ([#140](https://github.com/DHI/blue_ml/pull/140),
+  [`997e270`](https://github.com/DHI/blue_ml/commit/997e270d4e1c9f8b96b0c5d3210c3b91cc226675))
+
+
 ## v0.2.1 (2025-12-15)
 
 ### Bug Fixes

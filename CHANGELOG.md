@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.2.0 (2025-12-15)
+
+### Chores
+
+- **ci**: Final semantic release fix [skip ci]
+  ([`0549725`](https://github.com/DHI/blue_ml/commit/0549725080b6f85138a8099e43c0ea65029922a1))
+
+### Features
+
+- Add support for TimeseriesData as feature/target for TimeseriesFactory
+  ([#134](https://github.com/DHI/blue_ml/pull/134),
+  [`d6367f7`](https://github.com/DHI/blue_ml/commit/d6367f79f57fbbf6d7e11913155e082968264730))
+
+
 ## v0.1.12 (2025-12-12)
 
 ### Bug Fixes

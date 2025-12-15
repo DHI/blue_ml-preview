@@ -7,10 +7,13 @@ from __future__ import annotations
 
 from typing import Dict, List, Literal, Optional, Union
 
+import mikeio
 import numpy as np
 import pandas as pd
 import xarray as xr
 from darts.timeseries import TimeSeries as DartsTimeSeries  # type: ignore[import-untyped]
+
+from blue_ml.timeseries.timeseries_data import TimeseriesData
 
 
 class TimeseriesFactory:
@@ -197,16 +200,22 @@ class TimeseriesFactory:
     @staticmethod
     def for_training(
         features: Union[
+            mikeio.DataArray,
+            mikeio.Dataset,
             pd.DataFrame,
             pd.Series,
             xr.Dataset,
             xr.DataArray,
+            TimeseriesData,
         ],
         targets: Union[
+            mikeio.DataArray,
+            mikeio.Dataset,
             pd.DataFrame,
             pd.Series,
             xr.Dataset,
             xr.DataArray,
+            TimeseriesData,
         ],
         item_attrs: Optional[Dict] = None,
         global_attrs: Optional[Dict] = None,
@@ -218,9 +227,9 @@ class TimeseriesFactory:
 
         Parameters
         ----------
-        features : pd.DataFrame | pd.Series | xr.Dataset | xr.DataArray
+        features : mikeio.DataArray | mikeio.Dataset | pd.DataFrame | pd.Series | xr.Dataset | xr.DataArray | TimeseriesData
             Feature data
-        targets : pd.DataFrame | pd.Series | xr.Dataset | xr.DataArray
+        targets : mikeio.DataArray | mikeio.Dataset | pd.DataFrame | pd.Series | xr.Dataset | xr.DataArray | TimeseriesData
             Target data
         item_attrs : dict, optional
             Attributes for individual items
@@ -267,10 +276,13 @@ class TimeseriesFactory:
     @staticmethod
     def for_prediction(
         features: Union[
+            mikeio.DataArray,
+            mikeio.Dataset,
             pd.DataFrame,
             pd.Series,
             xr.Dataset,
             xr.DataArray,
+            TimeseriesData,
         ],
         item_attrs: Optional[Dict] = None,
         global_attrs: Optional[Dict] = None,
@@ -283,7 +295,7 @@ class TimeseriesFactory:
 
         Parameters
         ----------
-        features : pd.DataFrame | pd.Series | xr.Dataset | xr.DataArray
+        features : mikeio.DataArray | mikeio.Dataset | pd.DataFrame | pd.Series | xr.Dataset | xr.DataArray | TimeseriesData
             Feature data
         item_attrs : dict, optional
             Attributes for individual items
@@ -323,6 +335,12 @@ class TimeseriesFactory:
         elif isinstance(features, (xr.Dataset, xr.DataArray)):
             # Create empty xarray Dataset with same time coordinate
             empty_targets = xr.Dataset(coords={"time": features.coords["time"]})
+        elif isinstance(features, (mikeio.Dataset, mikeio.DataArray)):
+            # Create empty xarray Dataset with same time index as mikeio data
+            empty_targets = xr.Dataset(coords={"time": features.time})
+        elif isinstance(features, TimeseriesData):
+            # Create empty xarray Dataset with same time coordinate as TimeseriesData
+            empty_targets = xr.Dataset(coords={"time": features.time})
         else:
             raise TypeError(f"Unsupported features type: {type(features)}")
 

@@ -111,6 +111,8 @@ class TimeseriesData(
     ):
         self._item_class = item_class
         ds = self._type_to_ds(data)
+        # Store the time coordinate to preserve it even when there are no data variables
+        self._time_coord = ds.coords.get("time")
         self.items = ItemList(ds)
 
     def contains_item(self, name: str) -> bool:
@@ -249,7 +251,12 @@ class TimeseriesData(
         }
 
     def as_xarray(self) -> xr.Dataset:
-        return self.items.to_dataset()
+        ds = self.items.to_dataset()
+        # If the dataset has no data variables but we have a stored time coordinate,
+        # add it back to preserve time information for empty TimeseriesData
+        if len(ds.data_vars) == 0 and self._time_coord is not None:
+            ds = ds.assign_coords(time=self._time_coord)
+        return ds
 
     def copy_item_attributes(
         self,

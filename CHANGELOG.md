@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.1 (2025-12-15)
+
+### Bug Fixes
+
+- Implement empty timeseries fix ([#136](https://github.com/DHI/blue_ml/pull/136),
+  [`52a174c`](https://github.com/DHI/blue_ml/commit/52a174cf83c6d7e9c0ff1816a0c90b5d116e3e06))
+
+
 ## v0.2.0 (2025-12-15)
 
 ### Chores

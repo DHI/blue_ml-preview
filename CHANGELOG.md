@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.3 (2025-12-15)
+
+### Bug Fixes
+
+- Xarray join/merge error fix ([#139](https://github.com/DHI/blue_ml/pull/139),
+  [`1baa73b`](https://github.com/DHI/blue_ml/commit/1baa73b54f82597a18d00a4e079465333705a2da))
+
+
 ## v0.2.2 (2025-12-15)
 
 ### Performance Improvements

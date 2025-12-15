@@ -1,7 +1,40 @@
+import warnings
 import pytest
 import numpy as np
+import pandas as pd
 from blue_ml import Timeseries
 from blue_ml.timeseries.timeseries import TimeseriesData, TimeseriesItem
+
+
+def test_as_xarray_with_misaligned_time_indices_no_warning():
+    """Test that as_xarray does not raise FutureWarning with misaligned time indices."""
+    # Create features with one time range
+    features_time = pd.date_range(start="2020-01-01", periods=10, freq="D")
+    features_df = pd.DataFrame(
+        {"a": np.random.randn(10), "b": np.random.randn(10)},
+        index=features_time
+    )
+
+    # Create targets with a different (overlapping but not identical) time range
+    targets_time = pd.date_range(start="2020-01-03", periods=10, freq="D")
+    targets_df = pd.DataFrame(
+        {"z": np.random.randn(10)},
+        index=targets_time
+    )
+
+    ts = Timeseries(features=features_df, targets=targets_df)
+
+    # Ensure no FutureWarning is raised about xr.merge join parameter
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        ds = ts.as_xarray()
+
+    # Verify the result is valid
+    assert "a" in ds.data_vars
+    assert "b" in ds.data_vars
+    assert "z" in ds.data_vars
+    # With outer join, we should have all unique timestamps
+    assert len(ds.time) == 12  # 10 + 10 - 8 overlapping = 12
 
 
 def test_init_from_data_and_names(simple_dataset):

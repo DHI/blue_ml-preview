@@ -925,7 +925,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         features = self.features.to_dataset()
         targets = self.targets.to_dataset()
 
-        return xr.merge([features, targets])
+        return xr.merge([features, targets], join="outer", compat="no_conflicts")
 
     @property
     def names(self) -> List[str]:

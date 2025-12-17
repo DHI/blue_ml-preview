@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.4 (2025-12-17)
+
+### Chores
+
+- **ci**: Adding PR template ([#152](https://github.com/DHI/blue_ml/pull/152),
+  [`485443d`](https://github.com/DHI/blue_ml/commit/485443d541b633a5432cc18bcf664f399538d8ce))
+
+
 ## v0.2.3 (2025-12-15)
 
 ### Bug Fixes

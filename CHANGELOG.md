@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.2.5 (2025-12-17)
+
+### Continuous Integration
+
+- Add cache to continuous integration workflow to speed up ci workflow in PR
+  ([#156](https://github.com/DHI/blue_ml/pull/156),
+  [`2d9a86a`](https://github.com/DHI/blue_ml/commit/2d9a86a4582bf09e7afc6f9a3359383cc71f74f5))
+
+
 ## v0.2.4 (2025-12-17)
 
 ### Chores

@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.2.6 (2025-12-17)
+
+### Chores
+
+- **ci**: Removing bumpversion and devcontainer since we weren't using them
+  ([#157](https://github.com/DHI/blue_ml/pull/157),
+  [`2ee000a`](https://github.com/DHI/blue_ml/commit/2ee000a9b336948ba2fc8debef19f907c54eb26d))
+
+
 ## v0.2.5 (2025-12-17)
 
 ### Continuous Integration

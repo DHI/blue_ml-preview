@@ -21,6 +21,17 @@ jobs:
     - name: Set up Python ${{ matrix.python-version }}
       run: uv python install ${{ matrix.python-version }}
     
+    - name: Cache uv dependencies
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/uv
+          .venv
+        key: v1-${{ runner.os }}-uv-${{ matrix.python-version }}-${{ hashFiles('**/pyproject.toml') }}
+        restore-keys: |
+          v1-${{ runner.os }}-uv-${{ matrix.python-version }}-
+          v1-${{ runner.os }}-uv-
+    
     - name: Install dependencies
       run: make test-install
     
@@ -32,6 +43,12 @@ jobs:
     
     - name: Run tests
       run: make test
+    
+    - name: Cache MkDocs
+      uses: actions/cache@v4
+      with:
+        path: .cache
+        key: ${{ runner.os }}-mkdocs-${{ hashFiles('mkdocs.yml') }}
 
     - name: Build documentation
       run: make docs

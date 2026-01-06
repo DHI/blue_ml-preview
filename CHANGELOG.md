@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.2.8 (2026-01-06)
+
+### Testing
+
+- Performance improvements and reformatting to follow timeseries folder structure
+  ([#160](https://github.com/DHI/blue_ml/pull/160),
+  [`0406ee6`](https://github.com/DHI/blue_ml/commit/0406ee6e46b5b63b1f20e6ef190883b8a245bf3b))
+
+
 ## v0.2.7 (2026-01-06)
 
 ### Bug Fixes

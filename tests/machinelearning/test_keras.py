@@ -1,7 +1,5 @@
 import pytest
 from blue_ml import Timeseries
-from blue_ml.machinelearning.architectures import BlueDense
-from blue_ml.machinelearning.architectures.keras.keras import EdgeType
 
 
 def test_lstm_predict_returns_ts(fit_lstm_model):
@@ -20,6 +18,7 @@ def test_lstm_prediction_shape(fit_lstm_model, tstep_width):
 
 
 def test_dense_nn_alt_init():
+    from blue_ml.machinelearning.architectures import BlueDense
     dense_nn_model = BlueDense.start_multi().add_uni(12).add_multi(24)
     assert dense_nn_model.tree == ['N', 'One', 'N']
     assert dense_nn_model.seq_model_kwargs[0] == {"units": 12, "activation": "relu"}

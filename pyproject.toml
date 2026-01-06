@@ -87,6 +87,13 @@ notebooks = ["jupyter"]
 "Homepage" = "https://github.com/DHI/blue.ml"
 "Bug Tracker" = "https://github.com/DHI/blue.ml/issues"
 
+[tool.pytest.ini_options]
+markers = [
+    "perf_basic: Basic performance tests (run by default)",
+    "perf_advanced: Advanced performance tests (skipped by default, use -m perf_advanced to run)",
+]
+addopts = "-m 'not perf_advanced'"
+
 [tool.ruff]
 lint.select = ["F", "E4", "E7", "E9", "D"]
 # Select default and all Docstring checks (D)

@@ -1,8 +1,8 @@
-from blue_ml import machinelearning
 import numpy as np
 
 
 def assert_read_write_standard(tmpdir, fitted_model):
+    from blue_ml import machinelearning
     filepath = tmpdir.mkdir("sub").join("test_write_read.zip")
     fitted_model.write(filepath)
     model_from_memory = machinelearning.read(filepath)
@@ -14,6 +14,7 @@ def assert_read_write_standard(tmpdir, fitted_model):
 
 
 def assert_read_write_onnx(tmpdir, fitted_model):
+    from blue_ml import machinelearning
     fitted_onx = fitted_model.to_onnx_model()
 
     filepath = tmpdir.mkdir("sub").join("test_write_read.zip")

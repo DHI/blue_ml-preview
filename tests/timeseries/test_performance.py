@@ -116,24 +116,44 @@ class TestIncludeLaggedFeaturesPerformance:
     batches items into a single xr.Dataset before adding.
     """
 
+    @pytest.mark.perf_basic
+    def test_lagged_features_performance_basic(self):
+        """Basic performance test: 10 features × 5 lags = 50 new items."""
+        n_features, n_lags, max_time_seconds = 10, 5, 2.0
+        ts = create_synthetic_timeseries(n_features=n_features, n_timesteps=500)
+        lags = list(range(-n_lags, 0))
+        feature_names = ts.features.names
+
+        transformer = IncludeLaggedFeatures(items=feature_names, lags=lags)
+
+        start_time = time.perf_counter()
+        _ = transformer.transform(ts)
+        elapsed_time = time.perf_counter() - start_time
+
+        assert elapsed_time < max_time_seconds, (
+            f"IncludeLaggedFeatures took {elapsed_time:.2f}s for {n_features} features "
+            f"× {n_lags} lags, expected < {max_time_seconds}s. "
+            "Possible performance regression (see issue #73)."
+        )
+
+    @pytest.mark.perf_advanced
     @pytest.mark.parametrize(
         "n_features,n_lags,max_time_seconds",
         [
-            (10, 5, 2.0),  # 10 features × 5 lags = 50 new items
             (50, 5, 5.0),  # 50 features × 5 lags = 250 new items
             (100, 3, 8.0),  # 100 features × 3 lags = 300 new items
         ],
     )
-    def test_lagged_features_performance(
+    def test_lagged_features_performance_advanced(
         self, n_features: int, n_lags: int, max_time_seconds: float
     ):
-        """Test that IncludeLaggedFeatures completes within time limit.
+        """Advanced performance test with larger datasets.
 
         This test catches the regression from issue #73 where each lagged
         feature was added individually via xr.merge, causing O(n²) behavior.
         """
         ts = create_synthetic_timeseries(n_features=n_features, n_timesteps=500)
-        lags = list(range(-n_lags, 0))  # e.g., [-5, -4, -3, -2, -1]
+        lags = list(range(-n_lags, 0))
         feature_names = ts.features.names
 
         transformer = IncludeLaggedFeatures(items=feature_names, lags=lags)
@@ -149,6 +169,7 @@ class TestIncludeLaggedFeaturesPerformance:
         )
 
 
+@pytest.mark.perf_advanced
 class TestScalerPerformance:
     """Performance tests for scaler transforms.
 
@@ -217,6 +238,7 @@ class TestScalerPerformance:
         )
 
 
+@pytest.mark.perf_advanced
 class TestPipelinePerformance:
     """Performance tests for full pipeline operations."""
 
@@ -247,6 +269,7 @@ class TestPipelinePerformance:
         )
 
 
+@pytest.mark.perf_advanced
 class TestItemAssignmentPerformance:
     """Performance tests for item assignment operations.
 

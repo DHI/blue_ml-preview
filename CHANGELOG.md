@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.2.7 (2026-01-06)
+
+### Bug Fixes
+
+- **splitter**: Consolidating "train_val_test_split" and "train_test_split" and adding extra
+  documentation ([#158](https://github.com/DHI/blue_ml/pull/158),
+  [`cb2238c`](https://github.com/DHI/blue_ml/commit/cb2238c48584f15d3fd922f6f815f56c992bd840))
+
+
 ## v0.2.6 (2025-12-17)
 
 ### Chores

@@ -161,12 +161,14 @@ A complete BlueML workflow for downscaling numerical models:
    ```
 
 2. **Split Data**: Create training, validation, and test sets
-   ```python
-   n_time = len(ts.time)
-   ts_train = ts.isel(time=slice(0, int(n_time*0.7)))
-   ts_val = ts.isel(time=slice(int(n_time*0.7), int(n_time*0.9)))
-   ts_test = ts.isel(time=slice(int(n_time*0.9), None))
-   ```
+    ```python
+    from blue_ml.timeseries import train_val_test_split
+
+    ts_train, ts_val, ts_test = train_val_test_split(ts, train_size=0.7, val_size=0.2)
+
+    # or if you are not using the val dataset you can ignore it: 
+    ts_train, ts_test = train_val_test_split(ts, train_size=0.7, val_size=None)
+    ```
 
 3. **Feature Engineering**: Apply transformations via pipeline
    ```python

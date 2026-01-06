@@ -35,3 +35,26 @@ BlueML's data handling capabilities center around the `Timeseries` class, which 
 ::: blue_ml.io._timeseries
     options:
       heading_level: 3
+
+## Operations
+
+::: blue_ml.timeseries.operations.modifier.TimeseriesModifier
+    options:
+      heading_level: 3
+
+::: blue_ml.timeseries.operations.selector.TimeseriesSelector
+    options:
+      heading_level: 3
+
+::: blue_ml.timeseries.operations.missing_values.MissingValueHandler
+    options:
+      heading_level: 3
+
+::: blue_ml.timeseries.operations.resampler.TimeseriesResampler
+    options:
+      heading_level: 3
+
+
+::: blue_ml.timeseries.operations.splitter.train_val_test_split
+    options:
+      heading_level: 3

@@ -16,7 +16,7 @@ dependencies = [
     "tensorflow>=2.20.0",
     "protobuf>=5.28.2,<6.0.0",  # TensorFlow 2.20+ requires protobuf <6.0.0
     "mikeio>=2.6.0",
-    "darts<=0.35.0",
+    "darts>=0.29.0,<=0.35.0",  # darts 0.29.0+ supports Python 3.12
     "plotly",
     "optuna>=4.2.1",
     "seaborn",

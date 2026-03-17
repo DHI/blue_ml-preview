@@ -68,7 +68,7 @@ class ItemAlias:
         ItemAlias
             New ItemAlias instance.
         """
-        if CONFIG.strict_source_separator:
+        if CONFIG.variable_source_separator in name:
             variable, source = tuple(name.split(CONFIG.variable_source_separator))
         else:
             variable = name
@@ -77,7 +77,7 @@ class ItemAlias:
 
     def _generate_name(self, variable: str, source: str) -> str:
         """Generate a variable name for the Timeseries object."""
-        if CONFIG.strict_source_separator:
+        if CONFIG.variable_source_separator in source:
             return f"{variable}{CONFIG.variable_source_separator}{source}"
         else:
             return variable
@@ -128,7 +128,7 @@ class ItemAlias:
         ValueError
             If name doesn't contain exactly 2 parts when using strict separator.
         """
-        if CONFIG.strict_source_separator:
+        if CONFIG.variable_source_separator in self.name:
             parts = self.name.split(CONFIG.variable_source_separator)
             if len(parts) == 2:
                 return (parts[0], parts[1])

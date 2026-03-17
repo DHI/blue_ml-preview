@@ -15,9 +15,6 @@ class _CONFIG:
     variable_source_separator : str
         Separator used between variable name and source in variable identifiers.
         Default is " @ ".
-    strict_source_separator : bool
-        Whether to enforce strict separator usage in variable names.
-        Default is True.
     allow_invalid_timeseries : bool
         Whether to allow creation of invalid timeseries objects.
         Default is True.
@@ -28,10 +25,9 @@ class _CONFIG:
 
     # Defaults
     __conf = {
-        "variable_source_separator": " @ ",
-        "strict_source_separator": True,  # Fixed typo: seperator -> separator
         "allow_invalid_timeseries": True,
         "supress_warnings": False,
+        "variable_source_separator": " @ ",
     }
 
     def __init__(self):
@@ -59,7 +55,6 @@ class _CONFIG:
     # Add explicit type annotations for the dynamic attributes
     # This helps type checkers understand what attributes exist
     variable_source_separator: str
-    strict_source_separator: bool
     allow_invalid_timeseries: bool
     supress_warnings: bool
 

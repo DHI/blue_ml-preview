@@ -38,7 +38,6 @@ from blue_ml.timeseries.transforms import (
 
 from blue_ml.timeseries.pipeline import BluePipeline
 from blue_ml.machinelearning.architectures import BlueGBoost
-from blue_ml.config import CONFIG
 
 
 data_folder = (
@@ -50,8 +49,6 @@ filenames = [fn for fn in filenames if fn[-3:] == ".nc"]
 filename = filenames[0]
 
 filepath = f"{data_folder}{filename}"
-
-CONFIG.strict_source_separator = False
 
 
 # ============================================================================
@@ -189,7 +186,9 @@ class TestScalerPerformance:
             (StandardScaler, 200, 8.0),
         ],
     )
-    def test_scaler_performance(self, scaler_class, n_features: int, max_time_seconds: float):
+    def test_scaler_performance(
+        self, scaler_class, n_features: int, max_time_seconds: float
+    ):
         """Test that scalers complete within time limit.
 
         This test catches the regression from issue #73 where each scaled
@@ -252,7 +251,10 @@ class TestPipelinePerformance:
         feature_names = ts.features.names
 
         pipeline_steps = [
-            ("lags", IncludeLaggedFeatures(items=feature_names[:10], lags=[-3, -2, -1])),
+            (
+                "lags",
+                IncludeLaggedFeatures(items=feature_names[:10], lags=[-3, -2, -1]),
+            ),
             ("dropna", DropNaN()),
             ("minmax", MinMaxScaler()),
         ]

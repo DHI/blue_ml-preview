@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.3.0 (2026-03-17)
+
+### Features
+
+- Remove bool-spec for source seperator ([#165](https://github.com/DHI/blue_ml/pull/165),
+  [`ee56fef`](https://github.com/DHI/blue_ml/commit/ee56fef6a210c34602cf8624aa45110696126b56))
+
+
 ## v0.2.8 (2026-01-06)
 
 ### Testing

@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.4.0 (2026-03-18)
+
+### Features
+
+- Dummy Timeseries ([#167](https://github.com/DHI/blue_ml/pull/167),
+  [`0e812e8`](https://github.com/DHI/blue_ml/commit/0e812e8e9616814ae8628097c2f87198ffc48661))
+
+
 ## v0.3.0 (2026-03-17)
 
 ### Features

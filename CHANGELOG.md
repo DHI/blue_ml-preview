@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.5.0 (2026-03-23)
+
+### Features
+
+- BlueDense improvements and fixes ([#166](https://github.com/DHI/blue_ml/pull/166),
+  [`180e93f`](https://github.com/DHI/blue_ml/commit/180e93fa1746e7b88342dc95ed8101072bc5ac59))
+
+
 ## v0.4.0 (2026-03-18)
 
 ### Features

@@ -311,9 +311,9 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
 
             if data_is_passed:
                 # Type narrowing: we know data is not None and features/targets are by_item_types here
-                assert (
-                    data is not None
-                ), "data should not be None in data_is_passed branch"
+                assert data is not None, (
+                    "data should not be None in data_is_passed branch"
+                )
                 assert isinstance(features, (Dict, str, List)), "Type narrowing failed"
                 assert isinstance(targets, (Dict, str, List)), "Type narrowing failed"
 
@@ -444,18 +444,18 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         try:
             result = self.features[item]
             # When accessing with a string key, features[item] should return TimeseriesItem
-            assert isinstance(
-                result, TimeseriesItem
-            ), f"Expected TimeseriesItem, got {type(result)}"
+            assert isinstance(result, TimeseriesItem), (
+                f"Expected TimeseriesItem, got {type(result)}"
+            )
             return result
         except KeyError:
             pass
         try:
             result = self.targets[item]
             # When accessing with a string key, targets[item] should return TimeseriesItem
-            assert isinstance(
-                result, TimeseriesItem
-            ), f"Expected TimeseriesItem, got {type(result)}"
+            assert isinstance(result, TimeseriesItem), (
+                f"Expected TimeseriesItem, got {type(result)}"
+            )
             return result
         except KeyError:
             pass
@@ -489,12 +489,12 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 # Both features and targets are found - ensure they are TimeseriesData
                 from blue_ml.timeseries.timeseries_data import TimeseriesData
 
-                assert isinstance(
-                    features, TimeseriesData
-                ), f"Expected TimeseriesData for features, got {type(features)}"
-                assert isinstance(
-                    targets, TimeseriesData
-                ), f"Expected TimeseriesData for targets, got {type(targets)}"
+                assert isinstance(features, TimeseriesData), (
+                    f"Expected TimeseriesData for features, got {type(features)}"
+                )
+                assert isinstance(targets, TimeseriesData), (
+                    f"Expected TimeseriesData for targets, got {type(targets)}"
+                )
                 return type(self)(
                     features=features,
                     targets=targets,
@@ -759,15 +759,14 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
                 for name in all_names
                 if ds[name].attrs.get("_vartype") == item_class
             ]
-            matching_names = []
-            for name in names_of_matching_class:
-                if drop_tags:
+            # Drop attrs if specified, to avoid confusion after classification
+            if drop_tags:
+                for name in names_of_matching_class:
                     ds[name].attrs.pop("_vartype")
-                matching_names.append(name)
 
-            other_names = list(set(all_names).difference(matching_names))
+            other_names = list(set(all_names).difference(names_of_matching_class))
 
-            return matching_names, other_names
+            return names_of_matching_class, other_names
 
         target_names, non_target_names = classify_item_names(ItemClass.TARGET)
         feature_names, non_feature_names = classify_item_names(ItemClass.FEATURE)
@@ -775,7 +774,7 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         if force_unspecified is not None:
             parsed_force_unspecified = _parse_item_class(force_unspecified)
             unspecified_names = list(
-                set(non_target_names).symmetric_difference(non_feature_names)
+                set(non_target_names).intersection(non_feature_names)
             )
             if parsed_force_unspecified == ItemClass.FEATURE:
                 feature_names += unspecified_names

@@ -1,5 +1,6 @@
 """Base class for Keras model architectures."""
 
+import copy
 from typing import Optional, Union
 
 import keras  # type: ignore
@@ -11,7 +12,60 @@ from blue_ml.machinelearning.windowgenerator import WindowGenerator
 from blue_ml.timeseries import Timeseries
 
 
-class BlueKerasSequential(BlueMLModel):
+class BlueKerasModel(BlueMLModel):
+    """Base class for Keras neural network models.
+
+    This class provides common functionality for Keras models, including train/test
+    splitting, feature/target name management, and prediction handling. It serves
+    as a parent class for specific Keras architectures like sequential and functional models.
+    """
+
+    def __init__(self):
+        self._initialize_train_test_slices()
+        self._feature_names = []
+        self._target_names = []
+
+    @property
+    def loss(self):
+        """Get the loss function used by the model."""
+        return self._loss
+
+    @loss.setter
+    def loss(self, value):
+        """Set the loss function for the model."""
+        if isinstance(value, str):
+            if value == "mse":
+                self._loss = keras.losses.MeanSquaredError()
+            elif value == "mae":
+                self._loss = keras.losses.MeanAbsoluteError()
+            elif value == "huber":
+                self._loss = keras.losses.Huber()
+            else:
+                raise ValueError(f"Unsupported loss type: {value}")
+        elif isinstance(value, keras.losses.Loss):
+            self._loss = value
+        elif callable(value):
+            self._loss = value
+        else:
+            raise ValueError(f"Unsupported loss type: {value}")
+
+    def write(self, filename: str):
+        """Write the model to a file.
+
+        Parameters
+        ----------
+        filename : str
+            Path to the output file
+        """
+        self_copy = self.copy()
+        # Remove the loss function from the copy to avoid serialization issues
+        # We don't need the loss, as it will be a fitted model.
+        if hasattr(self_copy, "_loss"):
+            del self_copy._loss
+        return BlueMLModel.write(self_copy, filename)
+
+
+class BlueKerasSequential(BlueKerasModel):
     """Base class for sequential Keras neural network models.
 
     This class provides a wrapper for Keras sequential models with windowed
@@ -170,7 +224,7 @@ class BlueKerasSequential(BlueMLModel):
         return ts_out
 
 
-class BlueKerasFunctional(BlueMLModel):
+class BlueKerasFunctional(BlueKerasModel):
     """Base class for functional Keras neural network models.
 
     This class provides a wrapper for Keras functional API models with support
@@ -191,10 +245,9 @@ class BlueKerasFunctional(BlueMLModel):
     """
 
     def __init__(self) -> None:
-        self._initialize_train_test_slices()
+        super().__init__()
         self.tree: list[str] = ["1"]  # Default configuration
         self.output_names: list[str] = []
-        print(1)
 
     def compile(self, func_model) -> None:
         """Compile the functional model with loss, optimizer, and metrics.
@@ -213,11 +266,11 @@ class BlueKerasFunctional(BlueMLModel):
         # Initialize output names based on model outputs
         self.output_names = [f"output_{i}" for i in range(self.n_outputs)]
 
-        # loss = {n: keras.losses.MeanSquaredError() for n in self.output_names}
-        loss = [keras.losses.MeanSquaredError()] * self.n_outputs
+        # Use a dict mapping output names to independent loss instances to avoid
+        # shared-state issues with stateful or custom loss objects.
+        loss = {n: copy.deepcopy(self.loss) for n in self.output_names}
         optimizer = keras.optimizers.Adam()
-        # metrics = {n: keras.metrics.MeanAbsoluteError() for n in self.output_names}
-        metrics = [keras.metrics.MeanAbsoluteError()] * self.n_outputs
+        metrics = {n: keras.metrics.MeanAbsoluteError() for n in self.output_names}
 
         self.model.compile(loss=loss, optimizer=optimizer, metrics=metrics)
 
@@ -277,10 +330,7 @@ class BlueKerasFunctional(BlueMLModel):
             )
             callbacks = [early_stopping]
 
-        if self.tree[0] == "1":
-            x_train = [train_features.values]
-        else:
-            x_train = [train_features.values] * self.n_targets
+        x_train = [train_features.values]
 
         y_train_dict = {
             self.output_names[i]: train_targets.values[:, i]
@@ -296,10 +346,7 @@ class BlueKerasFunctional(BlueMLModel):
             val_features = ts_val.features
             val_targets = ts_val.targets
 
-            if self.tree[0] == "1":
-                x_val = [val_features.values]
-            else:
-                x_val = [val_features.values] * self.n_targets
+            x_val = [val_features.values]
 
             y_val_dict = {
                 self.output_names[i]: val_targets.values[:, i]
@@ -343,10 +390,9 @@ class BlueKerasFunctional(BlueMLModel):
         X_ = ts_feat.values
         # Predict
         ## Get data
-        if self.tree[0] == "1":
-            x_pred = [X_]
-        else:
-            x_pred = [X_] * self.n_targets
+
+        x_pred = [X_]
+
         ## Predict
         prediction = self.model.predict(x_pred)
         # shape(n_targets, sequence length, batch size?=1)

@@ -1,7 +1,8 @@
 """Keras neural network model implementations."""
 
+import warnings
 from enum import Enum
-from typing import Any, Dict, List, Optional, Self, Tuple, cast
+from typing import Any, Dict, List, Literal, Optional, Self, Tuple, cast
 
 from tensorflow.keras import Input, Model, Sequential  # type: ignore
 from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
@@ -46,7 +47,7 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
     ValueError
         If edge value is not valid
     """
-    if edge in [1, "1"]:
+    if edge in [1, "1", "one", "One"]:
         return EdgeType.One
     elif edge in ["n", "N"]:
         return EdgeType.N
@@ -141,8 +142,8 @@ def _functional_model(
     list_of_kwargs : List[Dict]
         Layer configuration dictionaries for each intermediate layer
     edges : List[EdgeType]
-        Edge structure for each step including input
-        Length should be len(list_of_kwargs) + 1
+        Edge structure for each intermediate step (not including the input)
+        Length should be len(list_of_kwargs)
     n_targets : int
         Number of target outputs
     n_features : int
@@ -154,24 +155,13 @@ def _functional_model(
         Compiled Keras functional model
     """
 
-    def initial_step(edge, n_targets, n_features) -> List[Input]:
+    def initial_step(n_features) -> List[Input]:
         """Create inputs with shape of (None, n_features).
 
-        Number of inputs can be 1 shared by all targets (dependant input layer, edge = "1") or
-            one for every target (independant input layers, edge = "N").
+        We have a single input layer for all targets.
         """
         # one (1) to many (N)
-        edge = parse_edge_type(edge)
-        if edge == EdgeType.One:
-            return [Input(shape=(n_features,), name="input")]
-        # many (N) to many (N)
-        elif edge == EdgeType.N:
-            return [
-                Input(shape=(n_features,), name="input_{0}".format(i))
-                for i in range(n_targets)
-            ]
-        else:
-            raise ValueError(f"Unsupported edge type: {edge}")
+        return [Input(shape=(n_features,), name="input")]
 
     def intermediate_step(
         previous_edges, edge, n_targets, layer_args, step_no
@@ -210,7 +200,7 @@ def _functional_model(
         """Create final output layers with N outputs of shape (None, 1)."""
         final_edges = []
         for i in range(n_targets):
-            name = f"ouput_{i}"
+            name = f"output_{i}"
             if len(edge) > 1:
                 final_edges.append(Dense(1, name=name)(edge[i]))
             else:
@@ -218,7 +208,7 @@ def _functional_model(
         return final_edges
 
     # 1. Inputs is not an actual Layer but a list of inputs
-    input_edges = initial_step(edges[0], n_targets, n_features)
+    input_edges = initial_step(n_features)
 
     # 2. Here we define the layers
     output_edges = input_edges
@@ -281,34 +271,35 @@ class BlueDense(BlueKerasFunctional):
         Number of units per layer, by default [64, 64]
         If a single value is passed, a single layer is created
         Excludes the final Dense layer of 1 unit
-    edges  : list(str), optional
-        Edge structure of the model, by default ["N", "N", "N"]
-        First edge is the input layer, thus have one element more than units_per_layer
-        Each element in the list is either "N" or "1"
-        "N" indicates that the edge will have one input per target
-        "1" indicates that the edge will have a single input shared by all targets
     activation : str or list(str), optional
         Activation function for each layer, by default "relu"
         If a single value is passed, the same activation is used for all layers
+    loss : {"mse", "mae", "huber"}, optional
+        Loss function to use during training, by default "mse"
     **kwargs : dict
         Additional keyword arguments to be passed to the Dense layers
     """
 
     def __init__(
         self,
-        units_per_layer: List[int] = [],
-        edges: Optional[List[EdgeType]] = None,
+        units_per_layer: Optional[List[int]] = None,
         activation: str = "relu",
+        loss: Literal["mse", "mae", "huber"] = "mse",
         **kwargs,
     ):
+        if units_per_layer is None:
+            units_per_layer = []
         self.seq_model_kwargs = _process_kwargs(
             units=units_per_layer,
             activation=activation,
             **kwargs,
         )
 
+        self.loss = loss
+
         super().__init__()
 
+        edges = None
         self.tree = [edge.name for edge in self._parse_tree(edges)]
 
     def _parse_tree(
@@ -317,11 +308,11 @@ class BlueDense(BlueKerasFunctional):
     ) -> List[EdgeType]:
         n_layers = len(self.seq_model_kwargs)
         if edges is None:
-            return [EdgeType.N] * (n_layers + 1)
+            return [EdgeType.N] * n_layers
         else:
-            if len(edges) != n_layers + 1:
+            if len(edges) != n_layers:
                 raise ValueError(
-                    f"Length of edges ({len(edges)}) must be 1 longer than length of units_per_layer ({n_layers})"
+                    f"Length of edges ({len(edges)}) must be equal to length of units_per_layer ({n_layers})"
                 )
             return [parse_edge_type(edge) for edge in edges]
 
@@ -417,14 +408,18 @@ class BlueDense(BlueKerasFunctional):
 
         return self
 
-    def add_multi(self, units: int = 64, activation: str = "relu") -> Self:
+    def add_multi(
+        self,
+        units: int = 64,
+        activation: Literal["relu", "sigmoid", "tanh", "softmax", "linear"] = "relu",
+    ) -> Self:
         """Add a multi-output layer to the model.
 
         Parameters
         ----------
         units : int
             Number of units in the layer
-        activation : str
+        activation : Literal["relu", "sigmoid", "tanh", "softmax", "linear"]
             Activation function for the layer.
 
         Returns
@@ -434,14 +429,18 @@ class BlueDense(BlueKerasFunctional):
         """
         return self._add(EdgeType.N, units, activation)
 
-    def add_uni(self, units: int = 64, activation: str = "relu") -> Self:
+    def add_single(
+        self,
+        units: int = 64,
+        activation: Literal["relu", "sigmoid", "tanh", "softmax", "linear"] = "relu",
+    ) -> Self:
         """Add a single-output layer to the model.
 
         Parameters
         ----------
         units : int
             Number of units in the layer
-        activation : str
+        activation : Literal["relu", "sigmoid", "tanh", "softmax", "linear"]
             Activation function for the layer.
 
         Returns
@@ -451,24 +450,72 @@ class BlueDense(BlueKerasFunctional):
         """
         return self._add(EdgeType.One, units, activation)
 
-    @classmethod
-    def start_multi(cls):
-        """Start a new BlueDense model with one input per target.
+    def add_uni(
+        self,
+        units: int = 64,
+        activation: Literal["relu", "sigmoid", "tanh", "softmax", "linear"] = "relu",
+    ) -> Self:
+        """Add a single-output layer to the model.
+
+        .. deprecated:: 0.3.0
+            Use :meth:`add_single` instead.
+
+        Parameters
+        ----------
+        units : int
+            Number of units in the layer
+        activation : Literal["relu", "sigmoid", "tanh", "softmax", "linear"]
+            Activation function for the layer.
 
         Returns
         -------
         BlueDense
-            New instance of BlueDense with with one input per target.
+            New instance of BlueDense with the added layer
         """
+        warnings.warn(
+            "add_uni is deprecated since version 0.3.0 and will be removed in a future release. "
+            "Use add_single instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.add_single(units, activation)
+
+    @classmethod
+    def start_multi(cls) -> "BlueDense":
+        """Start a new BlueDense model with one input per target.
+
+        .. deprecated:: 0.3.0
+            Instantiate :class:`BlueDense` directly instead.
+
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with one input per target.
+        """
+        warnings.warn(
+            "start_multi is deprecated since version 0.3.0 and will be removed in a future release. "
+            "Use BlueDense(units_per_layer=[], edges=[EdgeType.N]) instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return cls(units_per_layer=[], edges=[EdgeType.N])
 
     @classmethod
-    def start_uni(cls):
+    def start_uni(cls) -> "BlueDense":
         """Start a new BlueDense model with a single input shared by all targets.
+
+        .. deprecated:: 0.3.0
+            Instantiate :class:`BlueDense` directly instead.
 
         Returns
         -------
         BlueDense
-            New instance of BlueDense with with a single input shared by all targets.
+            New instance of BlueDense with a single input shared by all targets.
         """
+        warnings.warn(
+            "start_uni is deprecated since version 0.3.0 and will be removed in a future release. "
+            "Use BlueDense(units_per_layer=[], edges=[EdgeType.One]) instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return cls(units_per_layer=[], edges=[EdgeType.One])

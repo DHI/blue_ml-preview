@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.5.1 (2026-03-26)
+
+### Bug Fixes
+
+- Functional LSTM ([#178](https://github.com/DHI/blue_ml/pull/178),
+  [`befcd4d`](https://github.com/DHI/blue_ml/commit/befcd4deaa9bfbbc74825f28bdf94c6f5cf66a27))
+
+
 ## v0.5.0 (2026-03-23)
 
 ### Features

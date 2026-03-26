@@ -1,15 +1,26 @@
 """Keras neural network model implementations."""
 
 import warnings
+from abc import abstractmethod
 from enum import Enum
-from typing import Any, Dict, List, Literal, Optional, Self, Tuple, cast
+from typing import (
+    Any,
+    Dict,
+    List,
+    Literal,
+    Mapping,
+    Optional,
+    Self,
+    Sequence,
+    Tuple,
+    cast,
+)
 
-from tensorflow.keras import Input, Model, Sequential  # type: ignore
+from tensorflow.keras import Input, Model  # type: ignore
 from tensorflow.keras.layers import LSTM, Concatenate, Dense, Layer  # type: ignore
 
 from blue_ml.machinelearning.architectures.keras.base_class import (
-    BlueKerasFunctional,
-    BlueKerasSequential,
+    BlueKerasModel,
 )
 from blue_ml.timeseries.timeseries import Timeseries
 
@@ -27,6 +38,14 @@ class EdgeType(Enum):
 
     N = 1
     One = 2
+
+
+_EDGE_ALIAS_TO_TYPE = {
+    1: EdgeType.One,
+    "1": EdgeType.One,
+    "one": EdgeType.One,
+    "n": EdgeType.N,
+}
 
 
 def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
@@ -47,16 +66,14 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
     ValueError
         If edge value is not valid
     """
-    if edge in [1, "1", "one", "One"]:
-        return EdgeType.One
-    elif edge in ["n", "N"]:
-        return EdgeType.N
-    elif edge == EdgeType.N:
-        return EdgeType.N
-    elif edge == EdgeType.One:
-        return EdgeType.One
-    else:
-        raise ValueError(f"Invalid edge element '{edge}', should be one of ['1', 'N']")
+    if isinstance(edge, EdgeType):
+        return edge
+
+    normalized = edge.lower() if isinstance(edge, str) else edge
+    if normalized in _EDGE_ALIAS_TO_TYPE:
+        return _EDGE_ALIAS_TO_TYPE[normalized]
+
+    raise ValueError(f"Invalid edge element '{edge}', should be one of ['1', 'N']")
 
 
 def _process_kwargs(
@@ -75,7 +92,7 @@ def _process_kwargs(
     Returns
     -------
     List of dict
-        List of sequentual kwargs to be passed to each layer
+        List of sequential kwargs to be passed to each layer
     """
     if not isinstance(units, list | tuple):
         units = [units]
@@ -97,37 +114,12 @@ def _process_kwargs(
     return kwargs_out
 
 
-def _sequence_model(
-    layer_type: Layer, list_of_kwargs: List[Dict], add_final_dense: bool = True
-) -> Sequential:
-    """Create a sequence of keras layers of a given type.
-
-    Parameters
-    ----------
-    layer_type : `tensorflow.keras.layers.Layer`
-        Type of layer to be used in the model
-    list_of_kwargs : List of dict
-        Keyword arguments to be passed to each layer
-    add_final_dense : bool, optional
-        Whether to add a final Dense layer with 1 unit
-        Default is True
-
-    Returns
-    -------
-    List of `layer_type` layers
-        List of layers to be used in a keras model
-    """
-    seq_model = Sequential([layer_type(**kw) for kw in list_of_kwargs])
-    if add_final_dense:
-        seq_model.add(Dense(1))
-    return seq_model
-
-
 def _functional_model(
-    list_of_kwargs: List[Dict],
+    list_of_kwargs: Sequence[Mapping[str, Any]],
     edges: List[EdgeType],
     n_targets: int,
     n_features: int,
+    layer_type: type[Layer] = Dense,
 ) -> Model:
     """Create a functional Keras model with custom topology.
 
@@ -155,77 +147,162 @@ def _functional_model(
         Compiled Keras functional model
     """
 
-    def initial_step(n_features) -> List[Input]:
-        """Create inputs with shape of (None, n_features).
-
-        We have a single input layer for all targets.
-        """
-        # one (1) to many (N)
+    def _initial_step() -> List[Input]:
+        """Create shared model input tensors."""
+        if layer_type == LSTM:
+            return [Input(shape=(None, n_features), name="input")]
         return [Input(shape=(n_features,), name="input")]
 
-    def intermediate_step(
-        previous_edges, edge, n_targets, layer_args, step_no
+    def _return_sequences_kwargs(is_last_step: bool) -> Dict[str, Any]:
+        if layer_type == LSTM and not is_last_step:
+            return {"return_sequences": True}
+        return {}
+
+    def _intermediate_step(
+        previous_edges: List[Any],
+        edge: EdgeType,
+        layer_args: Mapping[str, Any],
+        step_no: int,
+        is_last_step: bool,
     ) -> List[Any]:
-        """Create intermediate layers.
-
-        There are four paths ([previous step] to [current step])
-        - one (1) to many (N) --<==
-        - one (1) to one (1) -----
-        - many (N) to many (N) =====
-        - many (N) to one (1)  ==>--.
-        """
-        next_edges = []
+        """Create one intermediate topology step."""
         basename = f"step{step_no}_layer"
-        # _ to many (N)
-        edge = parse_edge_type(edge)
+        return_sequences = _return_sequences_kwargs(is_last_step)
+
         if edge == EdgeType.N:
+            next_edges = []
             for i in range(n_targets):
-                name = f"{basename}{i}"
-                if len(previous_edges) > 1:  # many (N) to many (N).
-                    next_edges.append(Dense(name=name, **layer_args)(previous_edges[i]))
-                else:  # one (1) to many (N).
-                    next_edges.append(Dense(name=name, **layer_args)(previous_edges[0]))
-        elif edge == EdgeType.One:  # _ to one (1)
-            if len(previous_edges) > 1:  # many (N) to one (1)
-                concatenated = Concatenate(axis=1, name=f"step{step_no}_concat")(
-                    [previous_edges[j] for j in range(n_targets)]
+                edge_source = (
+                    previous_edges[i] if len(previous_edges) > 1 else previous_edges[0]
                 )
-                next_edges = [Dense(name=basename, **layer_args)(concatenated)]
-            else:  # one (1) to one (1)
-                next_edges = [Dense(name=basename, **layer_args)(previous_edges[0])]
+                name = f"{basename}{i}"
+                next_edges.append(
+                    layer_type(name=name, **return_sequences, **layer_args)(edge_source)
+                )
+            return next_edges
 
-        return next_edges
+        if len(previous_edges) > 1:
+            merged = Concatenate(axis=-1, name=f"step{step_no}_concat")(
+                [previous_edges[j] for j in range(n_targets)]
+            )
+            return [layer_type(name=basename, **return_sequences, **layer_args)(merged)]
 
-    def final_step(edge, n_targets) -> List[Any]:
+        return [
+            layer_type(name=basename, **return_sequences, **layer_args)(
+                previous_edges[0]
+            )
+        ]
+
+    def _final_step(edge_tensors: List[Any]) -> List[Any]:
         """Create final output layers with N outputs of shape (None, 1)."""
         final_edges = []
         for i in range(n_targets):
-            name = f"output_{i}"
-            if len(edge) > 1:
-                final_edges.append(Dense(1, name=name)(edge[i]))
-            else:
-                final_edges.append(Dense(1, name=name)(edge[0]))
+            source_tensor = (
+                edge_tensors[i] if len(edge_tensors) > 1 else edge_tensors[0]
+            )
+            final_edges.append(Dense(1, name=f"output_{i}")(source_tensor))
         return final_edges
 
     # 1. Inputs is not an actual Layer but a list of inputs
-    input_edges = initial_step(n_features)
+    input_edges = _initial_step()
 
     # 2. Here we define the layers
     output_edges = input_edges
     for step, layer_args in enumerate(list_of_kwargs):
-        # - Define edge from previous step to current step
-        output_edges = intermediate_step(
-            output_edges, edges[step], n_targets, layer_args, step
+        is_last_step = step == len(list_of_kwargs) - 1
+        output_edges = _intermediate_step(
+            output_edges,
+            parse_edge_type(edges[step]),
+            layer_args,
+            step,
+            is_last_step=is_last_step,
         )
 
     # 3. Create the final set of layers
-    output_edges = final_step(output_edges, n_targets)
+    output_edges = _final_step(output_edges)
 
     # Create the Functional Model
     return Model(inputs=input_edges, outputs=output_edges)
 
 
-class BlueLSTM(BlueKerasSequential):
+def _compile_from_series(
+    model: BlueKerasModel,
+    series: Timeseries,
+    *,
+    list_of_kwargs: List[Dict[str, Any]],
+    tree: List[str],
+    layer_type: type[Layer],
+) -> None:
+    """Build a functional model from series metadata and compile it."""
+    model._target_names = series.targets.names
+    model._feature_names = series.features.names
+
+    func_model = _functional_model(
+        list_of_kwargs=list_of_kwargs,
+        edges=cast(List[EdgeType], [parse_edge_type(edge) for edge in tree]),
+        n_targets=model.n_targets,
+        n_features=model.n_features,
+        layer_type=layer_type,
+    )
+
+    model.compile(func_model)
+
+
+class BlueKerasFunctionalTopologyModel(BlueKerasModel):
+    """Shared base class for functional Keras topology models."""
+
+    def __init__(
+        self,
+        units_per_layer: Optional[List[int]] = None,
+        activation: str = "relu",
+        loss: Literal["mse", "mae", "huber"] = "mse",
+        **kwargs,
+    ):
+        if units_per_layer is None:
+            units_per_layer = []
+
+        self.seq_model_kwargs = _process_kwargs(
+            units=units_per_layer,
+            activation=activation,
+            **kwargs,
+        )
+        self.loss = loss
+
+        super().__init__()
+
+        edges = None
+        self.tree = [edge.name for edge in self._parse_tree(edges)]
+
+    def _parse_tree(
+        self,
+        edges: Optional[List[str] | List[EdgeType]],
+    ) -> List[EdgeType]:
+        n_layers = len(self.seq_model_kwargs)
+        if edges is None:
+            return [EdgeType.N] * n_layers
+
+        if len(edges) != n_layers:
+            raise ValueError(
+                f"Length of edges ({len(edges)}) must be equal to length of units_per_layer ({n_layers})"
+            )
+        return [parse_edge_type(edge) for edge in edges]
+
+    @abstractmethod
+    def _layer_type(self) -> type[Layer]:
+        """Return the Keras layer class used for hidden layers."""
+
+    def compile_from_series(self, series: Timeseries) -> None:
+        """Build and compile the functional model from time series data."""
+        _compile_from_series(
+            model=self,
+            series=series,
+            list_of_kwargs=self.seq_model_kwargs,
+            tree=self.tree,
+            layer_type=self._layer_type(),
+        )
+
+
+class BlueLSTM(BlueKerasFunctionalTopologyModel):
     """LSTM neural network model.
 
     Parameters
@@ -244,25 +321,224 @@ class BlueLSTM(BlueKerasSequential):
     """
 
     def __init__(
-        self, timesteps_width=6, units_per_layer=[64, 64], activation="tanh", **kwargs
+        self,
+        timesteps_width=6,
+        units_per_layer: Optional[List[int]] = None,
+        activation: str = "relu",
+        loss: Literal["mse", "mae", "huber"] = "mse",
+        **kwargs,
     ):
-        seq_model_kwargs = _process_kwargs(
-            units=units_per_layer,
+        super().__init__(
+            units_per_layer=units_per_layer,
             activation=activation,
-            return_sequences=True,
+            loss=loss,
             **kwargs,
         )
-        # Override return_sequences for the last layer (e.g. True, True, False)
-        seq_model_kwargs[-1]["return_sequences"] = False
+        self.timesteps_width = timesteps_width
 
-        seq_model = _sequence_model(
-            LSTM, add_final_dense=True, list_of_kwargs=seq_model_kwargs
+    @property
+    def _describe(self) -> Optional[str]:
+        """Additional information to include in the model's string representation."""
+        window_width = self.timesteps_width
+        return f"tf.keras Functional LSTM, timesteps_width : {window_width}"
+
+        return None
+
+    def _layer_type(self) -> type[Layer]:
+        return LSTM
+
+    def fit(
+        self,
+        ts: Timeseries,
+        auto_split: bool = False,
+        ts_val: Optional[Timeseries] = None,
+        batch_size: int = 32,
+        epochs: int = 20,
+        callbacks=None,
+        early_stopping_patience: int = 2,
+    ):
+        """Train the LSTM neural network model.
+
+        Compiles the model from the series data structure and trains it.
+
+        Parameters
+        ----------
+        ts : Timeseries
+            Training time series data with features and targets
+        auto_split : bool, optional
+            Whether to automatically split the data into training and testing sets. Default is False.
+        ts_val : Timeseries, optional
+            Validation time series data, by default None
+        batch_size : int, optional
+            Number of samples per batch, by default 32
+        epochs : int, optional
+            Number of training epochs, by default 20
+        callbacks : list, optional
+            Keras callbacks to use during training, by default None
+        early_stopping_patience : int, optional
+            Number of epochs with no improvement before stopping, by default 2
+        """
+        self._fit_from_series(
+            ts=ts,
+            auto_split=auto_split,
+            ts_val=ts_val,
+            batch_size=batch_size,
+            epochs=epochs,
+            callbacks=callbacks,
+            early_stopping_patience=early_stopping_patience,
+            windowed=True,
         )
 
-        super().__init__(seq_model, timesteps_width=timesteps_width)
+    def predict(
+        self,
+        ts: Optional[Timeseries] = None,
+        *,
+        use_test: bool = False,
+    ):
+        return self._predict_impl(ts=ts, use_test=use_test, windowed=True)
+
+    def _add(self, edge_type: EdgeType, units: int, activation: str) -> Self:
+        """Add a layer to the model.
+
+        Parameters
+        ----------
+        edge_type : str
+            Type of layer to be added, either "N" or "1"
+        units : int
+
+            Number of units in the layer
+        activation : str
+            Activation function for the layer
+
+        Returns
+        -------
+        BlueLSTM
+            New instance of BlueLSTM with the added layer
+        """
+        self.tree.append(edge_type.name)
+        self.seq_model_kwargs.append(
+            {
+                "units": units,
+                "activation": activation,
+            }
+        )
+
+        return self
+
+    def add_multi(
+        self,
+        units: int = 64,
+        activation: Literal["relu", "sigmoid", "tanh", "softmax", "linear"] = "relu",
+    ) -> Self:
+        """Add a multi-output layer to the model.
+
+        Parameters
+        ----------
+        units : int
+            Number of units in the layer
+        activation : Literal["relu", "sigmoid", "tanh", "softmax", "linear"]
+            Activation function for the layer.
+
+        Returns
+        -------
+        BlueLSTM
+            New instance of BlueLSTM with the added layer
+        """
+        return self._add(EdgeType.N, units, activation)
+
+    def add_single(
+        self,
+        units: int = 64,
+        activation: Literal["relu", "sigmoid", "tanh", "softmax", "linear"] = "relu",
+    ) -> Self:
+        """Add a single-output layer to the model.
+
+        Parameters
+        ----------
+        units : int
+            Number of units in the layer
+        activation : Literal["relu", "sigmoid", "tanh", "softmax", "linear"]
+            Activation function for the layer.
+
+        Returns
+        -------
+        BlueLSTM
+            New instance of BlueLSTM with the added layer
+        """
+        return self._add(EdgeType.One, units, activation)
+
+    def add_uni(
+        self,
+        units: int = 64,
+        activation: Literal["relu", "sigmoid", "tanh", "softmax", "linear"] = "relu",
+    ) -> Self:
+        """Add a single-output layer to the model.
+
+        .. deprecated:: 0.3.0
+            Use :meth:`add_single` instead.
+
+        Parameters
+        ----------
+        units : int
+            Number of units in the layer
+        activation : Literal["relu", "sigmoid", "tanh", "softmax", "linear"]
+            Activation function for the layer.
+
+        Returns
+        -------
+        BlueLSTM
+            New instance of BlueLSTM with the added layer
+        """
+        warnings.warn(
+            "add_uni is deprecated since version 0.3.0 and will be removed in a future release. "
+            "Use add_single instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.add_single(units, activation)
+
+    @classmethod
+    def start_multi(cls) -> "BlueLSTM":
+        """Start a new BlueLSTM model with one input per target.
+
+        .. deprecated:: 0.3.0
+            Instantiate :class:`BlueLSTM` directly instead.
+
+        Returns
+        -------
+        BlueLSTM
+            New instance of BlueLSTM with one input per target.
+        """
+        warnings.warn(
+            "start_multi is deprecated since version 0.3.0 and will be removed in a future release. "
+            "Use BlueLSTM(timesteps_width=6, units_per_layer=[]) instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return cls(units_per_layer=[])
+
+    @classmethod
+    def start_uni(cls) -> "BlueLSTM":
+        """Start a new BlueLSTM model with a single input shared by all targets.
+
+        .. deprecated:: 0.3.0
+            Instantiate :class:`BlueLSTM` directly instead.
+
+        Returns
+        -------
+        BlueLSTM
+            New instance of BlueLSTM with a single input shared by all targets.
+        """
+        warnings.warn(
+            "start_uni is deprecated since version 0.3.0 and will be removed in a future release. "
+            "Use BlueLSTM(timesteps_width=6, units_per_layer=[]) instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return cls(units_per_layer=[])
 
 
-class BlueDense(BlueKerasFunctional):
+class BlueDense(BlueKerasFunctionalTopologyModel):
     """Dense neural network model.
 
     Parameters
@@ -287,67 +563,30 @@ class BlueDense(BlueKerasFunctional):
         loss: Literal["mse", "mae", "huber"] = "mse",
         **kwargs,
     ):
-        if units_per_layer is None:
-            units_per_layer = []
-        self.seq_model_kwargs = _process_kwargs(
-            units=units_per_layer,
+        super().__init__(
+            units_per_layer=units_per_layer,
             activation=activation,
+            loss=loss,
             **kwargs,
         )
 
-        self.loss = loss
+    @property
+    def _describe(self) -> Optional[str]:
+        """Additional information to include in the model's string representation."""
+        return "tf.keras Functional Dense"
 
-        super().__init__()
-
-        edges = None
-        self.tree = [edge.name for edge in self._parse_tree(edges)]
-
-    def _parse_tree(
-        self,
-        edges: Optional[List[str] | List[EdgeType]],
-    ) -> List[EdgeType]:
-        n_layers = len(self.seq_model_kwargs)
-        if edges is None:
-            return [EdgeType.N] * n_layers
-        else:
-            if len(edges) != n_layers:
-                raise ValueError(
-                    f"Length of edges ({len(edges)}) must be equal to length of units_per_layer ({n_layers})"
-                )
-            return [parse_edge_type(edge) for edge in edges]
-
-    def compile_from_series(self, series: Timeseries) -> None:
-        """Build and compile the functional model from time series data.
-
-        Extracts feature and target information from the series and constructs
-        the functional model based on the configured edge structure.
-
-        Parameters
-        ----------
-        series : Timeseries
-            Training time series containing features and targets
-        """
-        # This is a duplication in the super class fit() method, but we need to set the model before calling super().fit()
-        self._target_names = series.targets.names
-        self._feature_names = series.features.names
-
-        func_model = _functional_model(
-            list_of_kwargs=self.seq_model_kwargs,
-            edges=cast(List[EdgeType], [parse_edge_type(edge) for edge in self.tree]),
-            n_targets=self.n_targets,
-            n_features=self.n_features,
-        )
-
-        super().compile(func_model)
+    def _layer_type(self) -> type[Layer]:
+        return Dense
 
     def fit(
         self,
         ts: Timeseries,
+        auto_split: bool = False,
         ts_val: Optional[Timeseries] = None,
-        batch_size=32,
-        epochs=20,
+        batch_size: int = 32,
+        epochs: int = 20,
         callbacks=None,
-        early_stopping_patience=2,
+        early_stopping_patience: int = 2,
     ):
         """Train the dense neural network model.
 
@@ -357,6 +596,8 @@ class BlueDense(BlueKerasFunctional):
         ----------
         ts : Timeseries
             Training time series data with features and targets
+        auto_split : bool, optional
+            Whether to automatically split the data into training and testing sets. Default is False.
         ts_val : Timeseries, optional
             Validation time series data, by default None
         batch_size : int, optional
@@ -368,17 +609,24 @@ class BlueDense(BlueKerasFunctional):
         early_stopping_patience : int, optional
             Number of epochs with no improvement before stopping, by default 2
         """
-        self.train_test_split(ts)
-        self.compile_from_series(ts)
-
-        super().fit(
+        self._fit_from_series(
             ts=ts,
+            auto_split=auto_split,
             ts_val=ts_val,
             batch_size=batch_size,
             epochs=epochs,
             callbacks=callbacks,
             early_stopping_patience=early_stopping_patience,
+            windowed=False,
         )
+
+    def predict(
+        self,
+        ts: Optional[Timeseries] = None,
+        *,
+        use_test: bool = False,
+    ):
+        return self._predict_impl(ts=ts, use_test=use_test, windowed=False)
 
     def _add(self, edge_type: EdgeType, units: int, activation: str) -> Self:
         """Add a layer to the model.
@@ -494,11 +742,11 @@ class BlueDense(BlueKerasFunctional):
         """
         warnings.warn(
             "start_multi is deprecated since version 0.3.0 and will be removed in a future release. "
-            "Use BlueDense(units_per_layer=[], edges=[EdgeType.N]) instead.",
+            "Use BlueDense(units_per_layer=[]) instead.",
             DeprecationWarning,
             stacklevel=2,
         )
-        return cls(units_per_layer=[], edges=[EdgeType.N])
+        return cls(units_per_layer=[])
 
     @classmethod
     def start_uni(cls) -> "BlueDense":
@@ -514,8 +762,8 @@ class BlueDense(BlueKerasFunctional):
         """
         warnings.warn(
             "start_uni is deprecated since version 0.3.0 and will be removed in a future release. "
-            "Use BlueDense(units_per_layer=[], edges=[EdgeType.One]) instead.",
+            "Use BlueDense(units_per_layer=[]) instead.",
             DeprecationWarning,
             stacklevel=2,
         )
-        return cls(units_per_layer=[], edges=[EdgeType.One])
+        return cls(units_per_layer=[])

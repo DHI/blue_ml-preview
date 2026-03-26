@@ -42,14 +42,14 @@ class NumericalModelResults(BlueMLModel):
         self._initialize_train_test_slices()
 
         if item is None:
-            assert (
-                variable and reference_model
-            ), "If no item is passed, both reference_model and variable are required."
+            assert variable and reference_model, (
+                "If no item is passed, both reference_model and variable are required."
+            )
             self._reference_item = ItemAlias(variable, reference_model).name
         else:
             self._reference_item = item
 
-    def fit(self, ts: Timeseries):
+    def fit(self, ts: Timeseries, auto_split=False):
         """
         Fit the model (performs train/test split only).
 
@@ -57,8 +57,10 @@ class NumericalModelResults(BlueMLModel):
         ----------
         ts : Timeseries
             Timeseries object containing the reference item.
+        auto_split : bool, optional
+            Whether to automatically split the data into training and testing sets. Default is False.
         """
-        self.train_test_split(ts)
+        self.train_test_split(ts, split_train_test=auto_split)
 
     def predict(
         self, ts: Optional[Timeseries] = None, *, use_test: bool = False

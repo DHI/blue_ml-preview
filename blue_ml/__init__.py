@@ -22,12 +22,14 @@ if "CUDA_VISIBLE_DEVICES" not in os.environ:
 from importlib.metadata import version as get_version
 
 from blue_ml import machinelearning
+from blue_ml import datasets
 from blue_ml.config import CONFIG
 from blue_ml.machinelearning.windowgenerator import WindowGenerator
 from blue_ml.timeseries import transforms
 from blue_ml.timeseries.pipeline import BluePipeline
 from blue_ml.timeseries.timeseries import Timeseries
 from blue_ml.timeseries.factories import TimeseriesFactory
+from blue_ml.skill.modelskill import ModelSkillAssessor
 
 __version__ = get_version(__package__)
 
@@ -38,5 +40,7 @@ __all__ = [
     "BluePipeline",
     "transforms",
     "machinelearning",
+    "datasets",
+    "ModelSkillAssessor",
     "CONFIG",
 ]

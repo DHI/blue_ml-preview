@@ -80,11 +80,7 @@ BlueML provides a unified interface for training and deploying multiple model ar
 
 ### Base Keras Classes
 
-::: blue_ml.machinelearning.architectures.keras.base_class.BlueKerasSequential
-    options:
-      heading_level: 4
-
-::: blue_ml.machinelearning.architectures.keras.base_class.BlueKerasFunctional
+::: blue_ml.machinelearning.architectures.keras.base_class.BlueKerasModel
     options:
       heading_level: 4
 

@@ -900,6 +900,7 @@ class DropVars(LimitedVariableTransformer):
         assert x_out is not None, "Transform should return a valid Timeseries"
         return x_out
 
+
 class _SkScalerWrapper(GenericVariableTransformer):
     """Wrapper for sklearn scalers to work with Timeseries objects.
 

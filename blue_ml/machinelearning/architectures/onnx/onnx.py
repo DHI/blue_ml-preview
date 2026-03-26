@@ -120,7 +120,7 @@ class BlueOnnx(BlueMLModel):
 
         return blueonnx
 
-    def fit(self, ts: Timeseries):
+    def fit(self, ts: Timeseries, auto_split=False):
         """Training not supported for ONNX models.
 
         ONNX models are inference-only and must be converted from
@@ -130,6 +130,8 @@ class BlueOnnx(BlueMLModel):
         ----------
         ts : Timeseries
             Time series data (not used)
+        auto_split : bool, optional
+            Whether to automatically split the data into training and testing sets. Default is False.
 
         Raises
         ------

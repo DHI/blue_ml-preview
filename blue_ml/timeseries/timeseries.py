@@ -8,7 +8,6 @@ os.environ["DARTS_CONFIGURE_MATPLOTLIB"] = "0"
 
 import sys
 from typing import (
-    Any,
     Dict,
     Iterable,
     List,
@@ -29,7 +28,6 @@ from darts.timeseries import (  # type: ignore[import-untyped]
     TimeSeries as DartsTimeSeries,
 )
 
-from blue_ml.dataprocessing.utils import match_attrs_wildcard
 from blue_ml.timeseries._mixins import (
     _BaseFunctionsMixin,
     _DataPropertiesMixin,
@@ -38,6 +36,10 @@ from blue_ml.timeseries._mixins import (
 from blue_ml.timeseries._report import TimeseriesReport
 from blue_ml.timeseries.plotting._plot import _Plotter
 from blue_ml.timeseries.preprocessing import DatasetCollection, Dfs0Dataset
+from blue_ml.timeseries.preprocessing._parser import (
+    extract_features_and_targets,
+    prepare_item_attrs,
+)
 from blue_ml.timeseries.timeseries_data import TimeseriesData
 from blue_ml.timeseries.timeseries_item import (
     ItemAlias,
@@ -66,35 +68,6 @@ def _parse_item_class(item_class: Union[str, ItemClass]) -> ItemClass:
             raise ValueError("Invalid item class: try `target` or `feature`")
 
 
-def _find_names_by_attr(
-    ds: xr.Dataset | xr.DataArray, attrs: dict[str, str]
-) -> List[str]:
-    """For a given ds object, select the items that have the specified attributes.
-
-    Parameters
-    ----------
-    x : Timeseries
-        Timeseries instance
-    attr_equals : dict of str:str or str:list of str
-        All items with attribute attr_equals.key == attr_equals.value will be converted.
-        For more than one key-value pair or key-list pair, the union (i.e. all) of the matching items will be converted.
-
-    Returns
-    -------
-    items : list of str
-        List of matching items
-    """
-    attrs = match_attrs_wildcard(attrs, [str(v) for v in ds.data_vars])
-
-    items: List[str] = []
-    for varname in ds.data_vars:
-        for attr_key, attr_value in attrs.items():
-            if attr_key in ds[varname].attrs:  # Variable has attribute
-                if attr_value == ds[varname].attrs[attr_key]:  # Attribute matches value
-                    items.append(str(varname))
-    return items
-
-
 class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesMixin):
     """Xarray based timeseries data structure with features and targets.
 
@@ -108,6 +81,8 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         Data for Targets, by default None
     attrs : dict, optional
         Attributes for the dataset, by default None
+    global_attrs : dict, optional
+        Global attributes for the dataset, by default None
 
     Examples
     --------
@@ -173,199 +148,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         item_attrs: Optional[Dict] = None,
         global_attrs: Optional[Dict] = None,
     ):
-        def _get_item_names(
-            match: Optional[Union[str, List[str], Dict[str, Any]]],
-        ) -> List[str]:
-            """Retrieve names based on either a list of strings or attrs."""
-            if data is None:
-                raise ValueError("'data' should not be empty.")
-
-            if match is None:
-                return []
-            elif isinstance(match, Dict):
-                match = _find_names_by_attr(data, match)
-            elif isinstance(match, str):
-                match = [match]
-
-            return match
-
-        def prepare_item_attrs(
-            attrs: Dict[str, Any], other_attrs: Dict[str, Any], names: List[str]
-        ) -> Dict[str, Any]:
-            contains_wildcards = any("*" in k for k in attrs.keys())
-            if contains_wildcards:
-                attrs = match_attrs_wildcard(attrs, names)
-
-            # We check if the passed attributes are defined by item or apply to all
-            all_keys_are_names = set(attrs.keys()).issubset(set(names))
-            some_keys_are_names = len(set(attrs.keys()).intersection(set(names))) > 0
-            if some_keys_are_names and (not all_keys_are_names):
-                raise ValueError(
-                    "'item_attrs' should be specified per item (including wildcards) or without any item as key."
-                )
-
-            if not all_keys_are_names:  # The attrs will be applied to all items
-                attrs = {key: attrs for key in names}
-
-            shared_keys = set(other_attrs.keys()).intersection(attrs.keys())
-            if len(shared_keys) > 0:
-                for var in shared_keys:
-                    attrs[var].update(other_attrs.pop(var))
-            attrs.update(other_attrs)
-
-            return attrs
-
-        def transform_data_and_get_attrs(
-            tsdata: Union[
-                TimeseriesData,
-                mikeio.DataArray,
-                mikeio.Dataset,
-                pd.DataFrame,
-                pd.Series,
-                xr.Dataset,
-                xr.DataArray,
-            ],
-        ) -> Tuple[pd.DataFrame, Dict]:
-            # TODO: improve so we do not need to convert to DataFrame
-            # Currently, TimeseriesData objects cannot be initialized passing another
-            # TimeseriesData object, so we transform to df
-
-            attrs_by_item: Dict = {}
-            if not isinstance(tsdata, pd.DataFrame):
-                try:
-                    # Check if it's an xarray Dataset with data_vars
-                    if isinstance(tsdata, xr.Dataset):
-                        attrs_by_item = {
-                            str(var): tsdata[var].attrs for var in tsdata.data_vars
-                        }
-                except (AttributeError, TypeError):
-                    pass
-                # Note: We don't extract global attrs here as they should be
-                # handled separately and not mixed with per-item attrs
-                if isinstance(tsdata, pd.Series):
-                    tsdata = tsdata.to_frame()
-                else:
-                    # Use type ignore for the diverse types that all have to_dataframe
-                    tsdata = tsdata.to_dataframe()  # type: ignore[attr-defined]
-            return tsdata, attrs_by_item
-
-        def extract_features_and_targets(
-            data: Optional[xr.Dataset],
-            features: Optional[
-                Union[
-                    str,
-                    List[str],
-                    Dict[str, str],
-                    TimeseriesData,
-                    mikeio.DataArray,
-                    mikeio.Dataset,
-                    pd.DataFrame,
-                    pd.Series,
-                    xr.Dataset,
-                    xr.DataArray,
-                ]
-            ],
-            targets: Optional[
-                Union[
-                    str,
-                    List[str],
-                    Dict[str, str],
-                    TimeseriesData,
-                    mikeio.DataArray,
-                    mikeio.Dataset,
-                    pd.DataFrame,
-                    pd.Series,
-                    xr.Dataset,
-                    xr.DataArray,
-                ]
-            ],
-        ) -> Tuple[
-            Union[pd.DataFrame, xr.Dataset],
-            Union[pd.DataFrame, xr.Dataset],
-            Dict[str, Dict],
-            Dict[str, Any],
-        ]:
-            by_item_types = (Dict, str, List)
-            by_data_types = (
-                pd.DataFrame,
-                pd.Series,
-                TimeseriesData,
-                mikeio.DataArray,
-                mikeio.Dataset,
-                xr.DataArray,
-                xr.Dataset,
-            )
-
-            global_attrs: Dict[str, Any] = {}
-
-            data_is_passed = (
-                (data is not None)
-                and isinstance(features, by_item_types)
-                and isinstance(targets, by_item_types)
-            )
-            features_and_targets_only = (
-                (data is None)
-                and isinstance(features, by_data_types)
-                and isinstance(targets, by_data_types)
-            )
-
-            if data_is_passed:
-                # Type narrowing: we know data is not None and features/targets are by_item_types here
-                assert (
-                    data is not None
-                ), "data should not be None in data_is_passed branch"
-                assert isinstance(features, (Dict, str, List)), "Type narrowing failed"
-                assert isinstance(targets, (Dict, str, List)), "Type narrowing failed"
-
-                feature_names = _get_item_names(features)
-                target_names = _get_item_names(targets)
-
-                all_names = feature_names + target_names
-                all_names_in_data = all([name in data.data_vars for name in all_names])
-
-                if all_names_in_data:
-                    features_result = data[feature_names]
-                    targets_result = data[target_names]
-                else:
-                    raise ValueError("Not all names found in data")
-
-                global_attrs.update(data.attrs)
-                attrs_by_item = {var: data[var].attrs for var in all_names}
-
-                return features_result, targets_result, attrs_by_item, global_attrs
-
-            elif features_and_targets_only:
-                # Type narrowing: we know features and targets are by_data_types here
-                assert isinstance(features, by_data_types), "Type narrowing failed"
-                assert isinstance(targets, by_data_types), "Type narrowing failed"
-
-                try:
-                    # Safe attribute access with hasattr check
-                    features_attrs = getattr(features, "attrs", {})
-                    targets_attrs = getattr(targets, "attrs", {})
-                    if features_attrs and targets_attrs:
-                        global_attrs.update(features_attrs | targets_attrs)
-                except (AttributeError, TypeError):
-                    pass
-
-                features_df, feature_attrs_by_item = transform_data_and_get_attrs(
-                    features
-                )  # type: ignore[arg-type]
-                targets_df, target_attrs_by_item = transform_data_and_get_attrs(targets)  # type: ignore[arg-type]
-
-                feature_names = list(features_df.columns)
-                target_names = list(targets_df.columns)
-
-                all_names = feature_names + target_names
-                attrs_by_item = feature_attrs_by_item | target_attrs_by_item
-
-                return features_df, targets_df, attrs_by_item, global_attrs
-
-            else:
-                raise ValueError(
-                    f"Timeseries can only be initialized in two ways: passing 'data', and 'features'/'targets' as one of {by_item_types} or 'features'/'targets' as {by_data_types} and 'data' as None"
-                )
-
         features, targets, _item_attrs, _global_attrs = extract_features_and_targets(
             data, features, targets
         )
@@ -1194,37 +976,6 @@ class Timeseries(_BaseFunctionsMixin, _TSDataFormatMapperMixin, _DataPropertiesM
         from blue_ml.timeseries.ml import MLAdapter
 
         return MLAdapter.set_multihorizon_target(self, horizon)
-        horizon += 1
-        n_timesteps = self.n_time
-
-        if self.n_targets > 1:
-            # Currently, we can only expand from a single variable output
-            return self
-        else:
-            target_name = self.targets.names[0]
-            target_attrs = self[target_name].attrs
-            target_item = ItemAlias.from_variable_name(name=target_name)
-
-            original_targets = self.targets.to_dataframe().copy()[target_name]
-
-            next_elements = [
-                original_targets.iloc[i : i + horizon].tolist()
-                for i in range(n_timesteps - horizon)
-            ]
-            column_names = [
-                target_item.update_name(suffix=f"F{n}", appendix_sep=".")
-                for n in range(horizon)
-            ]
-            dfcast = pd.DataFrame(
-                next_elements,
-                columns=column_names,
-                index=original_targets.index[:-horizon],
-            )
-            new_attrs = {cn: target_attrs for cn in column_names}
-
-            ts = self.sel(time=dfcast.index).copy()
-            ts.add_targets(data=dfcast.iloc[:, 1:], attrs=new_attrs)
-            return ts
 
     def __setitem__(self, item: str, other: Union[float, Iterable, TimeseriesItem]):
         if isinstance(other, TimeseriesItem):

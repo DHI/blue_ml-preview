@@ -28,7 +28,7 @@ class NumericalModelResults(BlueMLModel):
 
     Raises
     ------
-    AssertionError
+    ValueError
         If item is None but variable or reference_model are not provided.
     """
 
@@ -42,9 +42,10 @@ class NumericalModelResults(BlueMLModel):
         self._initialize_train_test_slices()
 
         if item is None:
-            assert variable and reference_model, (
-                "If no item is passed, both reference_model and variable are required."
-            )
+            if not (variable and reference_model):
+                raise ValueError(
+                    "If no item is passed, both reference_model and variable are required."
+                )
             self._reference_item = ItemAlias(variable, reference_model).name
         else:
             self._reference_item = item

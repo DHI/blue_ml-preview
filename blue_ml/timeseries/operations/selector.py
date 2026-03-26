@@ -140,19 +140,21 @@ class TimeseriesSelector:
         Timeseries
             New Timeseries with items matching the attributes
         """
-        from blue_ml.timeseries.timeseries import Timeseries, _find_names_by_attr
+        from blue_ml.timeseries.timeseries import Timeseries
+        from blue_ml.timeseries.preprocessing._parser import find_names_by_attr
 
-        name_list = _find_names_by_attr(ts.as_xarray(), attr_equals)
+        name_list = find_names_by_attr(ts.as_xarray(), attr_equals)
         # Filter names into features and targets
         feature_names = [name for name in name_list if name in ts.features.names]
         target_names = [name for name in name_list if name in ts.targets.names]
+        item_attrs = {name: ts.attrs[name] for name in name_list if name in ts.attrs}
 
         # Create new Timeseries with selected names
         return Timeseries(
             data=ts.as_xarray(),
             features=feature_names,
             targets=target_names,
-            item_attrs=ts.attrs,
+            item_attrs=item_attrs,
         )
 
     @staticmethod
@@ -171,6 +173,6 @@ class TimeseriesSelector:
         list of str
             Names of items matching the attributes
         """
-        from blue_ml.timeseries.timeseries import _find_names_by_attr
+        from blue_ml.timeseries.preprocessing._parser import find_names_by_attr
 
-        return _find_names_by_attr(ts.as_xarray(), attr_equals)
+        return find_names_by_attr(ts.as_xarray(), attr_equals)

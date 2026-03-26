@@ -116,10 +116,37 @@ class TimeseriesData(
         item_class: ItemClass,
     ):
         self._item_class = item_class
-        ds = self._type_to_ds(data)
+        ds = self._to_ds_with_empty_fallback(data)
         # Store the time coordinate to preserve it even when there are no data variables
         self._time_coord = ds.coords.get("time")
         self.items = ItemList(ds)
+
+    def _to_ds_with_empty_fallback(
+        self,
+        data: Union[
+            pd.DataFrame, pd.Series, xr.DataArray, xr.Dataset, mikeio.DataArray
+        ],
+    ) -> xr.Dataset:
+        """Convert input data to Dataset, allowing empty timeless xarray inputs."""
+        try:
+            ds = self._type_to_ds(data)
+        except ValueError:
+            if self._is_empty_xarray_without_time(data):
+                return self._empty_ds.copy()
+            raise
+        return ds
+
+    @staticmethod
+    def _is_empty_xarray_without_time(
+        data: Union[
+            pd.DataFrame, pd.Series, xr.DataArray, xr.Dataset, mikeio.DataArray
+        ],
+    ) -> bool:
+        if isinstance(data, xr.Dataset):
+            return "time" not in data.dims and len(data.data_vars) == 0
+        if isinstance(data, xr.DataArray):
+            return "time" not in data.dims and data.size == 0
+        return False
 
     def contains_item(self, name: str) -> bool:
         """

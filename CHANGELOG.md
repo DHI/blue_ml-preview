@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.5.2 (2026-03-26)
+
+### Bug Fixes
+
+- Read-attrs for Mikeio ([#183](https://github.com/DHI/blue_ml/pull/183),
+  [`af64dcf`](https://github.com/DHI/blue_ml/commit/af64dcff37c83b1e5d6f20b9ab87dfad0bec0304))
+
+
 ## v0.5.1 (2026-03-26)
 
 ### Bug Fixes

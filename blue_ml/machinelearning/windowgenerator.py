@@ -3,7 +3,7 @@
 import numpy as np
 import tensorflow as tf
 
-from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
+from blue_ml.machinelearning.architectures.base_class import FLOAT_FORMAT
 
 
 class WindowGenerator:
@@ -118,10 +118,10 @@ class WindowGenerator:
             TensorFlow Dataset of windowed time series data.
         """
         if data_targets is None:
-            data = np.array(data, dtype=ONNX_FLOAT_FORMAT)
+            data = np.array(data, dtype=FLOAT_FORMAT)
         else:
             n_features = data.shape[1]
-            data = np.concatenate([data, data_targets], axis=1, dtype=ONNX_FLOAT_FORMAT)
+            data = np.concatenate([data, data_targets], axis=1, dtype=FLOAT_FORMAT)
 
         def split_window(features):
             """Given a list of consecutive inputs, the split_window method will convert them to a window of inputs and a window of targets."""

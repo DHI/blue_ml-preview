@@ -30,6 +30,7 @@ from blue_ml.timeseries.pipeline import BluePipeline
 from blue_ml.timeseries.timeseries import Timeseries
 from blue_ml.timeseries.factories import TimeseriesFactory
 from blue_ml.skill.modelskill import ModelSkillAssessor
+from blue_ml.modelframe import ModelFrame
 
 __version__ = get_version(__package__)
 
@@ -43,4 +44,5 @@ __all__ = [
     "datasets",
     "ModelSkillAssessor",
     "CONFIG",
+    "ModelFrame",
 ]

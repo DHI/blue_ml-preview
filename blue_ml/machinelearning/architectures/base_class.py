@@ -14,7 +14,7 @@ from blue_ml.timeseries import Timeseries, TimeseriesFactory
 from blue_ml.timeseries.timeseries_data import TimeseriesData
 
 
-ONNX_FLOAT_FORMAT = np.float32
+FLOAT_FORMAT = np.float32
 
 
 class MLUtilsMixin:
@@ -69,7 +69,7 @@ class MLUtilsMixin:
         """Split data into subsets, e.g. train, val and test."""
         if not split_train_test:
             self._train_ts = ts
-            self._test_ts = TimeseriesFactory.for_prediction(features=pd.DataFrame())
+            self._test_ts = TimeseriesFactory.empty()
             return
 
         i_cut = int(self.train_pct * ts.n_time)
@@ -171,7 +171,7 @@ class BlueMLModel(ABC, MLUtilsMixin):
 
         self._target_names = self._train_ts.targets.names
         self._feature_names = self._train_ts.features.names
-        # Onnx requires dtypes
+        # dtypes
         self._feature_dtypes = {
             d: v for d, v in self._train_ts.features.to_dataset().dtypes.items()
         }
@@ -217,8 +217,8 @@ class BlueMLModel(ABC, MLUtilsMixin):
         self, ts: Optional[Timeseries] = None, *, use_test: bool = False
     ) -> Timeseries:
         ts_features = self._set_ts_for_prediction(ts, use_test)
-        # Casting to float32 to comply with onnx requirements
-        X_ = ts_features.values.astype(ONNX_FLOAT_FORMAT)
+        # Casting to float32
+        X_ = ts_features.values.astype(FLOAT_FORMAT)
         # TODO: This step should not be necessary. There is a problem
         # when sklearn calls a transform method, that could be overwriting
         # our implementation. Then, sklearn require a specific formatting

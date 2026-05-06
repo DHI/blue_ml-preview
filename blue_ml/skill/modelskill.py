@@ -95,28 +95,32 @@ class ModelSkillAssessor:
             for name, prediction in predictions.items():
                 self.add_prediction(prediction, name=name)
 
-    def add_target(self, target, name="Target"):
-        self.target = ms.PointObservation(_parse_input(target), name=name)
+    def add_target(self, target, name="Target", quantity=None):
+        self.target = ms.PointObservation(
+            _parse_input(target), name=name, quantity=quantity
+        )
 
-    def add_baseline(self, baseline, name="Baseline"):
-        self.baseline = ms.PointModelResult(_parse_input(baseline), name=name)
+    def add_baseline(self, baseline, name="Baseline", quantity=None):
+        self.baseline = ms.PointModelResult(
+            _parse_input(baseline), name=name, quantity=quantity
+        )
 
-    def add_prediction(self, prediction, name="Prediction"):
+    def add_prediction(self, prediction, name="Prediction", quantity=None):
         self.predictions[name] = ms.PointModelResult(
-            _parse_input(prediction), name=name
+            _parse_input(prediction), name=name, quantity=quantity
         )
 
     @property
     def _modelskill_mod(self):
-        return [
-            self.baseline if self.baseline is not None else None,
-            self.predictions if self.predictions is not None else None,
-        ]
+        lst = []
+        if self.baseline:
+            lst.append(self.baseline)
+        if self.predictions:
+            lst.extend(self.predictions.values())
+        return lst
 
     def _match(self):
-        self._cc = ms.match(
-            obs=self.target, mod=[self.baseline] + list(self.predictions.values())
-        )
+        self._cc = ms.match(obs=self.target, mod=self._modelskill_mod)
 
     def plot_timeseries(self):
         self._match()

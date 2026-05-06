@@ -1,54 +1,54 @@
 <img src="images/logo.svg" width="450">
 
-# BlueML: machine learning for metocean models
+# BlueML: machine learning for metocean models  
+## [🚧 Pre-release version - expect breaking changes 🛠️]
 
-<!-- Badges will be enabled when repository is public
-![Python version](https://img.shields.io/pypi/pyversions/blue_ml.svg)
-[![Continuous Integration](https://github.com/DHI/blue_ml/actions/workflows/code_integration.yml/badge.svg)](https://github.com/DHI/blue_ml/actions/workflows/code_integration.yml)
-[![PyPI version](https://badge.fury.io/py/blue_ml.svg)](https://badge.fury.io/py/blue_ml)
-![OS](https://img.shields.io/badge/OS-Windows%20%7C%20Linux-blue)
-![Downloads](https://img.shields.io/pypi/dm/blue_ml)
--->
 
 The library for finetuning your metocean model results to real world observations. 
 
 ## Getting Started
 
 ```bash
-pip install blue_ml
+pip install git+https://github.com/DHI/blue_ml-preview.git
 ```
 
-- [Notebooks](./notebooks/README.md) - Interactive examples and tutorials
-- [Documentation](https://dhi.github.io/blue_ml/) - Detailed API reference
+## Example Workflow
 
-## Development
+- [Notebook: Workflow quick start](./notebooks/WorkflowExample.ipynb)
 
-### On Linux: 
+Start by defining a `Timeseries` object with your data.
 
-#### Quick Setup
+```python
+import blue_ml
+import pandas as pd
+timeseries = blue_ml.Timeseries(
+   features = pd.read_csv("coarse_model_data.csv")
+   targets = pd.read_csv("observed_hm0.csv")
+)
+```
 
-1. **Clone and install:**
-   ```bash
-   git clone https://github.com/DHI/blue_ml.git
-   cd blue_ml
-   make dev-install
-   ```
+Setup a `ModelFrame` with your choice of data transformations and machine learning architecture.
 
-2. **Before submitting a PR:**
-   ```bash
-   make check  # Runs lint, typecheck, test, doctest
-   ```
+```python
+model_frame = (
+    blue_ml.ModelFrame("Demo ML Framework")
+    .add_model(blue_ml.machinelearning.architectures.BlueDense())
+    .add_scaler(blue_ml.transforms.StandardScaler())
+)
+```
 
-### On Windows: 
+Fit and evaluate the model
+```python
+model_skill = model_frame.fit_evaluate(timeseries)
+model_skill.plot_scatter()
+```
+![alt text](images/modelskill.png)
 
-Don't. 
 
-### Essential Makefile Commands
 
-- `make format` - Format code
-- `make test` - Run tests
-- `make coverage` - Test coverage report
-- `make clean` - Clean build artifacts
+## Publications
+
+<img src="images/ECMWF-ESA_April2026_BlueML.jpg" width="1400">
 
 ## License
 
@@ -56,4 +56,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Support
 
-For questions, issues, or contributions, please visit our [GitHub repository](https://github.com/DHI/blue_ml) or open an issue.  
+For questions, issues, or contributions, please visit our [GitHub repository](https://github.com/DHI/blue_ml-preview) or open an issue.  

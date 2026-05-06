@@ -6,12 +6,9 @@ import sklearn.preprocessing as sk_scalers  # type: ignore[import-untyped]
 import xarray as xr
 from pandas import Timedelta
 from pandas.tseries.offsets import DateOffset
-from scipy.fft import fft, fftfreq  # type: ignore[import-untyped]
-from scipy.signal import find_peaks  # type: ignore[import-untyped]
 
 from blue_ml._utils import warn
-from blue_ml.analysis.utils import crosscorrelation
-from blue_ml.machinelearning.architectures.base_class import ONNX_FLOAT_FORMAT
+from blue_ml.machinelearning.architectures.base_class import FLOAT_FORMAT
 from blue_ml.timeseries.timeseries import ItemClass, Timeseries
 from blue_ml.timeseries.timeseries_item import ItemAlias
 from blue_ml.timeseries.transforms._base_class import (
@@ -92,131 +89,6 @@ class IncludeTemporalDifference(GenericVariableTransformer):
         return x_out.sel(time=x_out.time[self.order :])
 
 
-class CrossCorrelatedFeatures(GenericVariableTransformer):
-    """Transformer that finds relevant cross correlations and include lagged variables accordingly.
-
-    Parameters
-    ----------
-    cc_threshold : float, optional
-        Threshold to identify significant crosscorrelations, by default 0.5
-    max_n_lags : int, optional
-        Max number of lags to look for significant crosscorrelation, by default 48
-    include_only_max_corr: bool optional
-        Parameter indicating whether to include only the lagged feature that corresponds to the max
-        correlation
-    """
-
-    def __init__(
-        self,
-        cc_threshold: float = 0.5,
-        max_n_lags: int = 48,
-        include_only_max_corr: bool = True,
-        **kwargs,
-    ):
-        self._load_items_and_attr_equals(kwargs)
-        self.cc_threshold = cc_threshold
-        self.max_n_lags = max_n_lags
-        self.include_only_max_corr = include_only_max_corr
-
-    def _lags_to_include(self, max_lag: int) -> List:
-        if self.include_only_max_corr:
-            return [max_lag]
-        else:
-            return list(range(max_lag + 1))
-
-    @staticmethod
-    def _lagged_variable_name(item: ItemAlias, lag: int) -> str:
-        if lag > 0:
-            return item.update_name(suffix=f"L{lag}", appendix_sep=".")
-        else:
-            return item.name
-
-    def shift_feature(self, y: np.ndarray, feature: pd.Series) -> pd.DataFrame:
-        ccf_as_series = crosscorrelation(
-            x=np.asarray(feature.values), y=y, nlags=self.max_n_lags
-        )
-        ccf_as_series.name = feature.name
-        corr_is_significant = ccf_as_series.abs().max() > self.cc_threshold
-        # We only include features when their past values impact present target values
-        max_lag_idx = ccf_as_series.abs().idxmax()
-        if isinstance(max_lag_idx, (int, np.integer)):
-            max_lag = -int(max_lag_idx)
-        elif isinstance(max_lag_idx, str):
-            # Attempt to convert string index to int, or raise a descriptive error
-            try:
-                max_lag = -int(max_lag_idx)
-            except ValueError:
-                raise ValueError(
-                    f"Cannot convert string index '{max_lag_idx}' to int for lag calculation. "
-                    "Ensure that the crosscorrelation Series is indexed by integers."
-                )
-        else:
-            raise TypeError(
-                f"Unexpected type for idxmax result: {type(max_lag_idx)}. "
-                "Expected int or str."
-            )
-        corr_is_temporally_reasonable = max_lag > 0
-        if corr_is_significant and corr_is_temporally_reasonable:
-            item = ItemAlias.from_variable_name(str(feature.name))
-            shifted_features = {}
-            for lag in self._lags_to_include(max_lag):
-                new_name = self._lagged_variable_name(item, lag)
-                shifted_features[new_name] = feature.shift(lag)
-            return pd.DataFrame(shifted_features)
-        else:
-            return feature.to_frame()
-
-    @staticmethod
-    def _set_dataset_with_attributes(
-        data_as_df: pd.DataFrame, attributes: dict
-    ) -> xr.Dataset:
-        data_as_ds = xr.Dataset.from_dataframe(data_as_df)
-        names_to_update = set(data_as_ds.variables).intersection(set(attributes.keys()))
-        for name in names_to_update:
-            data_as_ds[name].attrs = attributes[name]
-        return data_as_ds
-
-    def transform(self, x: Timeseries, **params) -> Timeseries:
-        attributes = {var: x[var].attrs for var in x.names}
-
-        features_as_df = x.features.to_dataframe().copy()
-        targets_as_df = x.targets.to_dataframe().copy()
-
-        if x.n_time > self.max_n_lags:
-            if x.n_targets == 1:
-                list_of_lagged_features = []
-                y = np.asarray(targets_as_df.iloc[:, 0].values)
-                for name in x.features.names:
-                    x_i = pd.Series(x.features.to_dataframe()[name])
-                    shifted_feature = self.shift_feature(y, x_i)
-                    for new_name in shifted_feature.columns:
-                        if name != new_name:
-                            attributes[new_name] = attributes[name].copy()
-                            # Create mutable dict and assign name
-                            new_attrs = attributes[new_name]
-                            new_attrs["name"] = new_name  # type: ignore[assignment]
-
-                    list_of_lagged_features.append(shifted_feature)
-                features_as_df = pd.concat(list_of_lagged_features, axis=1).dropna()
-                targets_as_df = targets_as_df.loc[features_as_df.index].copy()
-                features_with_lags = self._set_dataset_with_attributes(
-                    features_as_df, attributes
-                )
-                targets_with_attrs = self._set_dataset_with_attributes(
-                    targets_as_df, attributes
-                )
-
-                return Timeseries(
-                    targets=targets_with_attrs, features=features_with_lags
-                )
-
-            else:
-                # TODO: Improve, this only works if there is only one target
-                raise NotImplementedError("Transformer only works with single targets")
-        else:
-            raise ValueError("Timeseries is too short for the max_n_lags")
-
-
 class IncludeLaggedFeatures(LimitedVariableTransformer):
     """Transformer that lags passed features.
 
@@ -293,89 +165,6 @@ class IncludeLaggedFeatures(LimitedVariableTransformer):
         return x_out
 
 
-class DeLagTargets(LimitedVariableTransformer):
-    """Transformer that inverse lags of targets.
-
-    Parameters
-    ----------
-    lags : Union[int, List[int]], optional
-        Range of lags to look for correlations, by default -6
-    grouped_order : bool, optional
-        _description_, by default False
-    """
-
-    def __init__(self, target_base_name: str, suffix: str = "_T", **kwargs):
-        self.target_base_name = target_base_name
-        self.suffix = suffix
-
-    def fit(self, x: Any = None, y: Any = None, **params):
-        raise NotImplementedError("DeLagTargets does not support fit")
-
-    def transform(self, x: Timeseries, **params) -> Timeseries:
-        df_out = self._get_forecast_ts(x.targets.copy())
-        return Timeseries(features=x.features, targets=df_out)
-
-    def fit_transform(self, X: Timeseries, y=None, apply_to_all=False, **params):  # type: ignore[override]
-        raise NotImplementedError("DeLagTargets does not support fit_transform")
-
-    def _to_forecast_dataframe(self, ts_pred_T):
-        """Convert the forecasted targets to a dataframe with the time axis extended."""
-        # Prelim
-        n_targets = ts_pred_T.n_items
-        split_item = self.target_base_name + self.suffix
-
-        if not np.any(
-            [self.target_base_name in target_name for target_name in ts_pred_T.names]
-        ):
-            raise ValueError(
-                f"Target base name '{self.target_base_name}' not found in targets names"
-            )
-
-        timesteps_forecast = [int(n.split(split_item)[1]) for n in ts_pred_T.names]
-
-        # Prep time axis
-        ## Checks:and we need to have a step of 1
-        forecast_steps = np.unique(np.diff(timesteps_forecast))
-        if len(forecast_steps) != 1 or forecast_steps[0] != 1:
-            raise ValueError("The forecast steps should be 1")
-
-        ## Extend time
-        time_ax = ts_pred_T.time
-        timestep = ts_pred_T.time[1] - ts_pred_T.time[0]
-
-        time_axs_shift = [tsf * timestep + time_ax for tsf in timesteps_forecast]
-
-        ## Check: that the time axis is correct
-        if len(np.unique(np.diff(time_ax))) != 1:
-            raise ValueError("The time axis is not correct")
-
-        # Apply forecast offsets
-        nd_targets_original = ts_pred_T.values
-
-        ds_series_lst = []
-        for i in range(n_targets):
-            ds_series = pd.Series(nd_targets_original[:, i], index=time_axs_shift[i])
-            ds_series_lst.append(ds_series)
-
-        columns = pd.Index(timesteps_forecast, name="ForecastSteps")
-        df_forecast = pd.concat(ds_series_lst, axis=1)
-        df_forecast.columns = columns
-
-        return df_forecast
-
-    def _forescast_dataframe_besttime(self, df_targets_aligned):
-        """Get the best time for the forecasted targets. Prioritieses nowcast, then forecast."""
-        ds = df_targets_aligned.bfill(axis=1).ffill(axis=1).loc[:, 0]
-        ds.name = self.target_base_name
-        return ds
-
-    def _get_forecast_ts(self, ts_pred_T):
-        """Get the forecasted targets from the forecasted timeseries."""
-        df_targets_aligned = self._to_forecast_dataframe(ts_pred_T)
-        df_forecast = self._forescast_dataframe_besttime(df_targets_aligned)
-        return df_forecast
-
-
 class ReplaceZerosWithValue(GenericVariableTransformer):
     """Replace exact zeros with a value.
 
@@ -410,119 +199,6 @@ class ReplaceZerosWithValue(GenericVariableTransformer):
         return x_out
 
 
-class FFTHarmonics(LimitedVariableTransformer):
-    """Extract peak oscilating signals from signal.
-
-    Parameters
-    ----------
-    item : str
-        Item from which to extract the harmonics
-    peak_prominence : float, optional
-        Required prominence of peaks, by default 0.01
-        `scipy.signal.find_peaks` kwarg
-    peak_distance : int, optional
-        Required minimal horizontal distance (>= 1) in samples between neighbouring peaks, by default 200
-        `scipy.signal.find_peaks` kwarg
-
-    See Also
-    --------
-    :class:`scipy.signal.find_peaks`
-
-    :class:`scipy.fft`
-    """
-
-    _PERIOD = 3600  # in seconds
-
-    # TODO: the parameters of peak_prominence and peak_distance were included ad-hoc
-    # by trial and error. We might need a better version to ensure that we capture the peaks
-    def __init__(
-        self,
-        peak_prominence: float = 0.01,
-        peak_distance: int = 200,
-        **kwargs,
-    ):
-        self._load_items_and_attr_equals(kwargs)
-        self._peak_distance = peak_distance
-        self._peak_prominence = peak_prominence
-
-    def _get_frequency_arrays(
-        self, signal: np.ndarray
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        def _extract_positive_frequencies(a: np.ndarray) -> np.ndarray:
-            n_steps = len(signal)
-            return a[: n_steps // 2]
-
-        yf = fft(signal)
-        xf = fftfreq(len(yf), self._PERIOD)
-
-        yf_plus = _extract_positive_frequencies(yf)
-        xf_plus = _extract_positive_frequencies(xf)
-
-        yf_plus_n = np.abs(yf_plus) / len(yf_plus)
-
-        return xf_plus, yf_plus, yf_plus_n
-
-    def _get_peak_indices(self, yf_n: np.ndarray) -> np.ndarray:
-        peak_indices, _ = find_peaks(
-            yf_n, prominence=self._peak_prominence, distance=self._peak_distance
-        )
-
-        return peak_indices
-
-    def _get_important_components(self, signal: np.ndarray) -> zip:
-        n_steps = len(signal)
-        xf, yf, yf_n = self._get_frequency_arrays(signal)
-        freq_peak_indices = self._get_peak_indices(yf_n)
-        important_freqs = [(xf * self._PERIOD) for xf in xf[freq_peak_indices]]
-        important_phases = [np.angle(yf) for yf in yf[freq_peak_indices]]
-        important_amplitudes = [
-            np.abs(yf) / (n_steps // 2) for yf in yf[freq_peak_indices]
-        ]
-
-        return zip(important_freqs, important_phases, important_amplitudes)
-
-    def transform(self, x: Timeseries, **params) -> Timeseries:
-        x_out = x.copy()
-        t = np.arange(0, x_out.to_dataframe().shape[0], 1)  # hours
-
-        item_names = self._get_items_to_transform(x_out)
-        assert all(
-            [isinstance(item, str) for item in item_names]
-        ), "For this transformer, items should be strings"
-
-        attributes = {}
-        new_data = []
-        for item_name in item_names:
-            signal = x_out[item_name].values
-            item = ItemAlias.from_variable_name(name=item_name)
-            important_components = self._get_important_components(signal)
-            for i, components_i in enumerate(important_components, start=1):
-                freq_i, phase_i, amp_i = components_i
-                # We only select the cosine columns since they correspond to the real component
-                # after the FFT decomposition
-                new_name = item.update_name(suffix=f"cos{i}")
-                attributes[new_name] = x_out[item_name].attrs.copy()
-                attributes[new_name]["name"] = new_name
-                attributes[new_name]["units"] = None
-                attributes[new_name]["eumUnit"] = None
-
-                new_data.append(
-                    xr.DataArray(
-                        data=amp_i * np.cos(2 * np.pi * freq_i * t + phase_i),
-                        dims=["time"],
-                        coords=dict(time=x_out.time),
-                        name=new_name,
-                    )
-                )
-
-            x_out = x_out.drop(item_name)
-
-        new_dataset = xr.merge(new_data)
-        x_out.add_features(data=new_dataset, attrs=attributes)
-        assert x_out is not None, "Transform should return a valid Timeseries"
-        return x_out
-
-
 class DecomposeDirections(LimitedVariableTransformer):
     """Transformer to convert a direction to vector components (x and y vectors).
 
@@ -537,6 +213,8 @@ class DecomposeDirections(LimitedVariableTransformer):
         New x item name is `original_name` + `suffix_x`, by default "_X"
     suffix_y : str, optional
         New y item name is `original_name` + `suffix_x`, by default "_Y"
+    units: str, optional
+        Units of the input direction, either "rad" for radians or "deg" for degrees, by default "rad"
 
     Raises
     ------
@@ -545,11 +223,16 @@ class DecomposeDirections(LimitedVariableTransformer):
         If `items` and `attr_equals` are provided at the same time
     """
 
-    def __init__(self, suffix_x: str = "X", suffix_y: str = "Y", **kwargs):
+    def __init__(
+        self, suffix_x: str = "X", suffix_y: str = "Y", units: str = "rad", **kwargs
+    ):
         self._load_items_and_attr_equals(kwargs)
         # Need to have all kwargs as self.attrs, otherwise sklearn's checks will fail
         self.suffix_x = suffix_x
         self.suffix_y = suffix_y
+        if units not in ["rad", "deg"]:
+            raise ValueError("Units should be either 'rad' or 'deg'")
+        self.units = units
 
     def transform(self, x: Timeseries, **params) -> Timeseries:
         x_out = x.copy()
@@ -564,13 +247,22 @@ class DecomposeDirections(LimitedVariableTransformer):
             item_attrs = x_out[name].attrs.copy()
             item_attrs["units"] = None  # type: ignore[assignment]
             item_attrs["eumUnit"] = None  # type: ignore[assignment]
-            transformed_data = pd.DataFrame(
-                {
-                    new_item_name_x: np.cos(values),
-                    new_item_name_y: np.sin(values),
-                },
-                index=x_out.time,
-            )
+            if self.units == "rad":
+                transformed_data = pd.DataFrame(
+                    {
+                        new_item_name_x: np.cos(values),
+                        new_item_name_y: np.sin(values),
+                    },
+                    index=x_out.time,
+                )
+            elif self.units == "deg":
+                transformed_data = pd.DataFrame(
+                    {
+                        new_item_name_x: np.cos(np.deg2rad(values)),
+                        new_item_name_y: np.sin(np.deg2rad(values)),
+                    },
+                    index=x_out.time,
+                )
             new_attrs = {
                 new_item_name_x: item_attrs,
                 new_item_name_y: item_attrs,
@@ -669,48 +361,6 @@ class ComposeDirections(LimitedVariableTransformer):
         x_out = x_out.drop(self.item_y)
 
         assert x_out is not None, "Transform should return a valid Timeseries"
-        return x_out
-
-
-# TODO: Delete? It looks redundant with MinMaxScaler
-class Scale(GenericVariableTransformer):
-    """Transformer to scale data.
-
-    Parameters
-    ----------
-    method : str, optional
-        Currently only supports "minmax"
-
-    See Also
-    --------
-    :class:`sklearn.preprocessing.MinMaxScaler`
-    """
-
-    def __init__(self, method: Literal["minmax"] = "minmax", **kwargs):
-        self._load_items_and_attr_equals(kwargs)
-        self.method = method
-
-        warn(
-            "the 'Scale' transform is deprecated. Use the 'MinMaxScaler'.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-
-    def transform(self, x: Timeseries, **params) -> pd.DataFrame:
-        def scale_value(x: float, x_min: float, x_max: float) -> float:
-            return (x - x_min) / (x_max - x_min)
-
-        # Convert to DataFrame for processing
-        if isinstance(x, Timeseries):
-            x_df = x.to_dataframe()
-        else:
-            x_df = x
-
-        x_out = x_df.copy()
-        for column in x_df.columns:
-            x_min, x_max = x_df[column].min(), x_df[column].max()
-            x_out[column] = x_df[column].apply(scale_value, args=(x_min, x_max))
-
         return x_out
 
 
@@ -1335,38 +985,6 @@ class RobustScaler(_SkScalerWrapper):
         )
 
 
-class CastTransformer(GenericVariableTransformer):
-    """Cast features into a specific type.
-
-    Adapted from skl2onnx.sklapi.CastTransformer.
-    This should be used to minimize the conversion
-    of a pipeline using float32 instead of double.
-
-    Parameters
-    ----------
-    dtype : numpy type,
-        output are cast into that type
-    """
-
-    def __init__(self, *, dtype=ONNX_FLOAT_FORMAT):
-        self.dtype = dtype
-
-    def _cast(self, ts: Timeseries, name: str):
-        try:
-            a2 = ts.as_xarray().astype(ONNX_FLOAT_FORMAT)
-        except ValueError as e:
-            # Use generic type description since Timeseries doesn't have dtype
-            raise ValueError(
-                "Unable to cast {} from original type into {}.".format(name, self.dtype)
-            ) from e
-        return a2
-
-    def transform(self, x, **params) -> Timeseries:
-        """Casts array X."""
-        X_out = self._cast(x, "X")
-        return Timeseries(X_out, features=x.features.names, targets=x.targets.names)
-
-
 class DropEmptyAttrs(GenericVariableTransformer):
     """Transformer clean attributes which may cause issues in serialization of the data.
 
@@ -1386,21 +1004,3 @@ class DropEmptyAttrs(GenericVariableTransformer):
     def transform(self, x, y=None, **params):
         """Casts array X."""
         raise NotImplementedError("Need to remove '_ds' calls from this transformation")
-        # ts_out = X.copy()
-        # for data_var in ts_out._ds.data_vars:
-        #     attrs = ts_out._ds[data_var].attrs
-
-        #     for k in list(attrs.keys()):
-        #         if attrs[k] is None:
-        #             if self.replacevalue:
-        #                 ts_out._ds[data_var].attrs[k] = self.replacevalue
-        #             else:
-        #                 del attrs[k]
-        # for k in list(ts_out._ds.attrs.keys()):
-        #     if ts_out._ds.attrs[k] is None:
-        #         if self.replacevalue:
-        #             ts_out._ds.attrs[k] = self.replacevalue
-        #         else:
-        #             del ts_out._ds.attrs[k]
-
-        # return ts_out

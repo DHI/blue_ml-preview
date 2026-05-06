@@ -38,6 +38,7 @@ class EdgeType(Enum):
 
     N = 1
     One = 2
+    F = 3  # Final
 
 
 _EDGE_ALIAS_TO_TYPE = {
@@ -73,7 +74,9 @@ def parse_edge_type(edge: int | str | EdgeType) -> EdgeType:
     if normalized in _EDGE_ALIAS_TO_TYPE:
         return _EDGE_ALIAS_TO_TYPE[normalized]
 
-    raise ValueError(f"Invalid edge element '{edge}', should be one of ['1', 'N']")
+    raise ValueError(
+        f"Invalid edge element '{edge}', should be one of ['1', 'N'] or their aliases."
+    )
 
 
 def _process_kwargs(
@@ -120,6 +123,7 @@ def _functional_model(
     n_targets: int,
     n_features: int,
     layer_type: type[Layer] = Dense,
+    end_model_kwargs: Optional[Mapping[str, Any]] = None,
 ) -> Model:
     """Create a functional Keras model with custom topology.
 
@@ -146,6 +150,9 @@ def _functional_model(
     Model
         Compiled Keras functional model
     """
+    activation_final = (
+        end_model_kwargs.get("activation", "linear") if end_model_kwargs else "linear"
+    )
 
     def _initial_step() -> List[Input]:
         """Create shared model input tensors."""
@@ -200,7 +207,13 @@ def _functional_model(
             source_tensor = (
                 edge_tensors[i] if len(edge_tensors) > 1 else edge_tensors[0]
             )
-            final_edges.append(Dense(1, name=f"output_{i}")(source_tensor))
+            final_edges.append(
+                Dense(
+                    1,
+                    name=f"output_{i}",
+                    activation=activation_final,
+                )(source_tensor),
+            )
         return final_edges
 
     # 1. Inputs is not an actual Layer but a list of inputs
@@ -232,6 +245,7 @@ def _compile_from_series(
     list_of_kwargs: List[Dict[str, Any]],
     tree: List[str],
     layer_type: type[Layer],
+    end_model_kwargs: Optional[Mapping[str, Any]] = None,
 ) -> None:
     """Build a functional model from series metadata and compile it."""
     model._target_names = series.targets.names
@@ -243,6 +257,7 @@ def _compile_from_series(
         n_targets=model.n_targets,
         n_features=model.n_features,
         layer_type=layer_type,
+        end_model_kwargs=end_model_kwargs,
     )
 
     model.compile(func_model)
@@ -266,6 +281,7 @@ class BlueKerasFunctionalTopologyModel(BlueKerasModel):
             activation=activation,
             **kwargs,
         )
+        self.end_model_kwargs = {"activation": "linear"}
         self.loss = loss
 
         super().__init__()
@@ -299,6 +315,7 @@ class BlueKerasFunctionalTopologyModel(BlueKerasModel):
             list_of_kwargs=self.seq_model_kwargs,
             tree=self.tree,
             layer_type=self._layer_type(),
+            end_model_kwargs=self.end_model_kwargs,
         )
 
 
@@ -423,6 +440,25 @@ class BlueLSTM(BlueKerasFunctionalTopologyModel):
             }
         )
 
+        return self
+
+    def add_final(
+        self,
+        activation: Literal["relu", "sigmoid", "tanh", "softmax", "linear"] = "linear",
+    ) -> Self:
+        """Add a final layer to the model.
+
+        Parameters
+        ----------
+        activation : Literal["relu", "sigmoid", "tanh", "softmax", "linear"]
+            Activation function for the layer.
+
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the added layer
+        """
+        self.end_model_kwargs.update({"activation": activation})
         return self
 
     def add_multi(
@@ -654,6 +690,25 @@ class BlueDense(BlueKerasFunctionalTopologyModel):
             }
         )
 
+        return self
+
+    def add_final(
+        self,
+        activation: Literal["relu", "sigmoid", "tanh", "softmax", "linear"] = "linear",
+    ) -> Self:
+        """Add a final layer to the model.
+
+        Parameters
+        ----------
+        activation : Literal["relu", "sigmoid", "tanh", "softmax", "linear"]
+            Activation function for the layer.
+
+        Returns
+        -------
+        BlueDense
+            New instance of BlueDense with the added layer
+        """
+        self.end_model_kwargs.update({"activation": activation})
         return self
 
     def add_multi(

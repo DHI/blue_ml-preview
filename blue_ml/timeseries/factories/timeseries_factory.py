@@ -350,3 +350,32 @@ class TimeseriesFactory:
             item_attrs=item_attrs,
             global_attrs=global_attrs,
         )
+
+    @staticmethod
+    def empty():
+        """Create an empty Timeseries.
+
+        This factory method makes it explicit that you're creating a timeseries
+        for making predictions in production, where only features are available
+        and no target values exist yet.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        Timeseries
+            Empty Timeseries
+
+        Returns
+        -------
+        Timeseries
+            Empty Timeseries
+
+        """
+        from blue_ml.timeseries.timeseries import Timeseries
+
+        return TimeseriesFactory.for_training(
+            features=pd.DataFrame(), targets=pd.DataFrame()
+        )

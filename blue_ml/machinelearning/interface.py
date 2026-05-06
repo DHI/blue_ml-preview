@@ -9,13 +9,11 @@ from blue_ml.machinelearning.architectures.base_class import BlueMLModel
 class BlueArchitecture(Enum):
     """Enumeration of available machine learning architectures in Blue ML."""
 
-    GlobalBaseline = "NumericalModelResults"
     LinearModel = "BlueLinearModel"
     RidgeRegression = "BlueRidge"
     GradientBoosting = "BlueGBoost"
     KerasDense = "BlueDense"
     KerasLSTM = "BlueLSTM"
-    BlueOnnx = "BlueOnnx"
 
 
 class Interface:

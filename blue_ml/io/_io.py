@@ -23,13 +23,11 @@ from io import BytesIO
 from typing import Any, Dict
 
 import numpy as np
-import onnx
 import pandas as pd
 import xarray as xr
 from keras.src.models.functional import Functional  # type: ignore[import-untyped]
 from keras.src.models.sequential import Sequential  # type: ignore[import-untyped]
 from keras.src.saving import saving_lib  # type: ignore[import-untyped]
-from onnx import ModelProto
 from sklearn.base import BaseEstimator  # type: ignore[import-untyped]
 from sklearn.pipeline import Pipeline  # type: ignore[import-untyped]
 
@@ -47,7 +45,6 @@ class _EncodeDecode(ABC):
     TYPENAME = "__type__.__name__"
     TYPEMODULE = "__type__.__module__"
     KERASMODEL = "__keras__model__"
-    ONNXMODEL = "__onnx__model__"
     SLICEOBJ = "__obj__.__slice__"
     MODELPATH = "FILEPATH:"
 
@@ -60,7 +57,6 @@ class _EncodeDecode(ABC):
         "numpy",
         "blue_ml.timeseries.pipeline._pipeline",
         "blue_ml.machinelearning.architectures.keras.keras",
-        "blue_ml.machinelearning.architectures.onnx.onnx",
         "blue_ml.machinelearning.architectures.regression.gradient_boosting",
         "blue_ml.machinelearning.architectures.regression.linear",
         "blue_ml.machinelearning.windowgenerator",
@@ -168,48 +164,7 @@ class SerializeKerasModel(_EncodeDecode):
         return model
 
 
-class SerializeOnnxModel(_EncodeDecode):
-    def _filepath(model):
-        """Get the filepath of the model."""
-        model_name = model.graph.name
-        filepath = f"{model_name}.onnx"
-        return filepath
-
-    def encode_to_filename(obj):
-        filepath = SerializeOnnxModel._filepath(obj)
-        return {_EncodeDecode.ONNXMODEL: f"{_EncodeDecode.MODELPATH}{filepath}"}
-
-    def write_to_zip(model, zipf):
-        filepath = SerializeOnnxModel._filepath(model)
-
-        # Serialize object to json
-        byte_io = BytesIO()
-        byte_io.write(model.SerializeToString())
-        byte_io.seek(0)
-        with zipf.open(filepath, "w") as fwrite:
-            # Save to zip file
-            fwrite.write(byte_io.getvalue())
-
-    def decode(dct, zipf):
-        """Find the filename of the model in the zip file and load it.
-
-        Replace the filename entry with the actual deserialized object.
-        """
-        filepath = dct.pop(_EncodeDecode.ONNXMODEL).split(_EncodeDecode.MODELPATH)[1]
-        with zipf.open(filepath, "r") as fopen:
-            byte_io = BytesIO(fopen.read())
-
-        model = onnx.load(byte_io)
-
-        return model
-
-
-class SerializeSklearnModel(_EncodeDecode):
-    def encode_as_onnx(obj):
-        # We just need to convert to BlueOnnx - the encoding will then catch
-        # the model as a SerializeOnnxModel inside BlueML serialization
-        model = obj.to_onnx_model()
-        return model
+class SerializeSklearnModel(_EncodeDecode): ...
 
 
 class SerializeSlice(_EncodeDecode):
@@ -265,7 +220,6 @@ class BlueEncoder(json.JSONEncoder):
             module in obj.__class__.__module__
             for module in (
                 "blue_ml.timeseries.transforms._transforms",
-                "blue_ml.machinelearning.architectures.onnx.onnx",
                 "blue_ml.machinelearning.architectures.keras.keras",
                 "blue_ml.machinelearning.windowgenerator",
                 "sklearn.preprocessing._data",
@@ -280,9 +234,6 @@ class BlueEncoder(json.JSONEncoder):
             module in obj.__class__.__mro__ for module in (Sequential, Functional)
         ):
             return SerializeKerasModel.encode_to_filename(obj)
-        ## Raw ONNX models
-        elif ModelProto in obj.__class__.__mro__:
-            return SerializeOnnxModel.encode_to_filename(obj)
 
         # Handling for class types
         elif isinstance(obj, type):
@@ -326,10 +277,6 @@ class BlueDecoder(json.JSONDecoder):
 
         if _EncodeDecode.KERASMODEL in dct:
             dct = SerializeKerasModel.decode(dct, self.zipf)
-            return dct
-
-        if _EncodeDecode.ONNXMODEL in dct:
-            dct = SerializeOnnxModel.decode(dct, self.zipf)
             return dct
 
         # Slice
@@ -433,31 +380,16 @@ class ZipIO:
         if isinstance(model, (Functional, Sequential)):
             SerializeKerasModel.write_to_zip(model, zipf)
 
-        elif (
-            "blue_ml.machinelearning.architectures.regression.gradient_boosting"
-            in model.__class__.__module__
-        ):
-            model_ = SerializeSklearnModel.encode_as_onnx(model)
-            SerializeOnnxModel.write_to_zip(model_, zipf)
-
-        elif (
-            "blue_ml.machinelearning.architectures.onnx.onnx"
-            in model.__class__.__module__
-        ):
-            SerializeOnnxModel.write_to_zip(model.onnx, zipf)
-
-        elif isinstance(model, ModelProto):
-            SerializeOnnxModel.write_to_zip(model, zipf)
-
-        elif isinstance(model, BaseEstimator):
-            # We need to convert to onnx model first
-            model_ = SerializeSklearnModel.encode_as_onnx(model)
-            SerializeOnnxModel.write_to_zip(model_, zipf)
+        else:
+            raise ValueError(
+                f"Model type {type(model)} not supported for serialization"
+            )
 
     @staticmethod
     def read_zip(filepath: str) -> Dict:
         # Import here to avoid circular imports
         from blue_ml import Timeseries
+        from blue_ml.timeseries import TimeseriesFactory
 
         with zipfile.ZipFile(filepath, "r") as zipf:
             # Ensure that the zip file is a blue_ml file (.bmf) object
@@ -490,11 +422,14 @@ class ZipIO:
                             features=feature_names,
                             targets=target_names,
                         )
-                        obj._test_ts = Timeseries(
-                            test_ds,
-                            features=feature_names,
-                            targets=target_names,
-                        )
+                        if len(test_ds["time"]) > 0:
+                            obj._test_ts = Timeseries(
+                                test_ds,
+                                features=feature_names,
+                                targets=target_names,
+                            )
+                        else:
+                            obj._test_ts = TimeseriesFactory.empty()
 
                     objects[name] = obj
 
